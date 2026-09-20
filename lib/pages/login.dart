@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_config.dart';
-import '../core/app_routes.dart';
-import '../services/auth_service.dart';
+import '../core/auth_store.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -15,10 +15,6 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _authService = AuthService();
-
-  bool _loading = false;
-  String? _message;
 
   @override
   void dispose() {
@@ -30,40 +26,16 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _loading = true;
-      _message = null;
-    });
-
-    final success = await _authService.debugLogin(
+    await context.read<AuthStore>().login(
       email: _emailController.text.trim(),
       password: _passwordController.text,
     );
-
-    if (!mounted) return;
-
-    setState(() {
-      _loading = false;
-      _message = success
-          ? null
-          : AppConfig.isDebugAuthEnabled
-          ? 'Credenciais invalidas.'
-          : 'Login mockado desabilitado. Ative APP_DEBUG e APP_DEBUG_AUTH.';
-    });
-
-    if (success) {
-      Navigator.pushReplacementNamed(context, AppRoutes.home);
-    }
-  }
-
-  void _fillMockCredentials() {
-    _emailController.text = AppConfig.mockUserEmail;
-    _passwordController.text = AppConfig.mockUserPassword;
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final auth = context.watch<AuthStore>();
 
     return Scaffold(
       body: SafeArea(
@@ -94,7 +66,7 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Login de desenvolvimento',
+                          'Entre para acompanhar seus habitos',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
@@ -129,7 +101,7 @@ class _LoginPageState extends State<LoginPage> {
                           },
                         ),
                         const SizedBox(height: 16),
-                        if (_message != null)
+                        if (auth.errorMessage != null)
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
@@ -137,14 +109,15 @@ class _LoginPageState extends State<LoginPage> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Text(
-                              _message!,
+                              auth.errorMessage!,
                               style: TextStyle(color: scheme.onErrorContainer),
                             ),
                           ),
-                        if (_message != null) const SizedBox(height: 16),
+                        if (auth.errorMessage != null)
+                          const SizedBox(height: 16),
                         ElevatedButton(
-                          onPressed: _loading ? null : _handleLogin,
-                          child: _loading
+                          onPressed: auth.isLoading ? null : _handleLogin,
+                          child: auth.status == AuthStatus.authenticating
                               ? const SizedBox(
                                   height: 18,
                                   width: 18,
@@ -154,13 +127,6 @@ class _LoginPageState extends State<LoginPage> {
                                 )
                               : const Text('Entrar'),
                         ),
-                        if (AppConfig.isDebugAuthEnabled) ...[
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _fillMockCredentials,
-                            child: const Text('Preencher credenciais mockadas'),
-                          ),
-                        ],
                       ],
                     ),
                   ),

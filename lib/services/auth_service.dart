@@ -1,26 +1,38 @@
-import '../core/app_config.dart';
-import '../core/auth_store.dart';
+import '../core/errors/api_exception.dart';
+import '../core/http/api_client.dart';
+import '../models/auth_models.dart';
 
 class AuthService {
-  Future<bool> debugLogin({
+  const AuthService(this._apiClient);
+  final ApiClient _apiClient;
+
+  Future<AuthSession> login({
     required String email,
     required String password,
   }) async {
-    if (!AppConfig.isDebugAuthEnabled) {
-      return false;
+    final response = await _apiClient.post(
+      '/api/v1/auth/login',
+      body: LoginRequest(email: email, password: password).toJson(),
+    );
+    final payload = response.payload;
+    if (payload is! Map<String, dynamic>) {
+      throw const ApiException(
+        type: ApiErrorType.invalidResponse,
+        message: 'A API retornou uma sessao invalida.',
+      );
     }
+    return AuthSession.fromJson(payload);
+  }
 
-    final normalizedEmail = email.trim().toLowerCase();
-    final expectedEmail = AppConfig.mockUserEmail.trim().toLowerCase();
-
-    final isValid =
-        normalizedEmail == expectedEmail &&
-        password == AppConfig.mockUserPassword;
-
-    if (isValid) {
-      AuthStore.instance.signIn(email: email.trim());
+  Future<SessionInfo> validateSession() async {
+    final response = await _apiClient.get('/api/v1/auth/session');
+    final payload = response.payload;
+    if (payload is! Map<String, dynamic>) {
+      throw const ApiException(
+        type: ApiErrorType.invalidResponse,
+        message: 'A API retornou uma sessao invalida.',
+      );
     }
-
-    return isValid;
+    return SessionInfo.fromJson(payload);
   }
 }

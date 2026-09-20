@@ -5,14 +5,22 @@ class AppConfig {
 
   static bool get isDebugEnabled => _parseBool(dotenv.env['APP_DEBUG']);
 
-  static bool get isDebugAuthEnabled =>
-      isDebugEnabled && _parseBool(dotenv.env['APP_DEBUG_AUTH']);
+  static String get apiBaseUrl {
+    final value = dotenv.env['API_BASE_URL']?.trim();
+    if (value == null || value.isEmpty) {
+      throw StateError('API_BASE_URL nao foi configurada no arquivo .env.');
+    }
+    final uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      throw StateError('API_BASE_URL possui formato invalido.');
+    }
+    return value.endsWith('/') ? value.substring(0, value.length - 1) : value;
+  }
 
-  static String get mockUserEmail =>
-      dotenv.env['MOCK_USER_EMAIL'] ?? 'admin@movemind.com';
-
-  static String get mockUserPassword =>
-      dotenv.env['MOCK_USER_PASSWORD'] ?? '123456';
+  static Duration get apiTimeout {
+    final seconds = int.tryParse(dotenv.env['API_TIMEOUT_SECONDS'] ?? '');
+    return Duration(seconds: seconds != null && seconds > 0 ? seconds : 15);
+  }
 
   static bool _parseBool(String? value) {
     final normalized = value?.trim().toLowerCase();

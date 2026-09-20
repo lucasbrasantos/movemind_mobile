@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_routes.dart';
 import '../core/auth_store.dart';
 import '../providers/app_provider.dart';
 import '../widgets/app_scaffold.dart';
@@ -12,17 +11,16 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
-    final userEmail = AuthStore.instance.userEmail ?? 'Usuario';
+    final auth = context.watch<AuthStore>();
+    final userEmail = auth.userEmail ?? 'Usuario';
+    final roles = auth.roles.isEmpty ? 'Sem perfil informado' : auth.roles.join(', ');
 
     return AppScaffold(
       title: app.brandName,
       actions: [
         IconButton(
           tooltip: 'Sair',
-          onPressed: () {
-            AuthStore.instance.signOut();
-            Navigator.pushReplacementNamed(context, AppRoutes.login);
-          },
+          onPressed: auth.logout,
           icon: const Icon(Icons.logout),
         ),
       ],
@@ -39,7 +37,7 @@ class HomePage extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Esta e a base inicial do MoveMind. O fluxo de autenticacao atual e mockado e controlado por variaveis no arquivo .env.',
+              'Sua autenticacao foi validada com a API do MoveMind.',
             ),
             const SizedBox(height: 24),
             Card(
@@ -50,13 +48,18 @@ class HomePage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Proximos passos previstos',
+                      'Sessao atual',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
-                    const Text('- Definir modelagem do backend'),
-                    const Text('- Integrar autenticacao real'),
-                    const Text('- Adicionar novas telas por necessidade real'),
+                    Text('Email: $userEmail'),
+                    Text('Perfis: $roles'),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: auth.logout,
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Sair da conta'),
+                    ),
                   ],
                 ),
               ),

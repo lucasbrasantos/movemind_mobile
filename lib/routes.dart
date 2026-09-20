@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 
 import 'core/app_routes.dart';
-import 'core/auth_store.dart';
 import 'pages/home.dart';
 import 'pages/login.dart';
 
 class RouteGenerator {
   static final Set<String> _publicRoutes = {AppRoutes.login};
 
-  static Route<dynamic> generateRoute(RouteSettings settings) {
+  static Route<dynamic> generateRoute(
+    RouteSettings settings, {
+    required bool isAuthenticated,
+  }) {
     final routeName = settings.name ?? AppRoutes.home;
     final isPublic = _publicRoutes.contains(routeName);
-    final isAuthed = AuthStore.instance.isAuthenticated;
-
-    if (!isPublic && !isAuthed) {
+    if (routeName == AppRoutes.login && isAuthenticated) {
+      return MaterialPageRoute(builder: (_) => const HomePage());
+    }
+    if (!isPublic && !isAuthenticated) {
       return MaterialPageRoute(builder: (_) => const LoginPage());
     }
 
