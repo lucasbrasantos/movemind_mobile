@@ -1,0 +1,277 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3200" height="2000" viewBox="0 0 3200 2000">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="2" fill="#CBD8E6" opacity="0.55"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#52637A"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#10213A" flood-opacity="0.12"/>
+    </filter>
+    <linearGradient id="screenGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EAF3FF"/>
+      <stop offset="1" stop-color="#F8FBFF"/>
+    </linearGradient>
+    <style>
+      .canvas-title { font: 700 46px 'Arial', sans-serif; fill: #10213A; }
+      .canvas-subtitle { font: 400 22px 'Arial', sans-serif; fill: #52637A; }
+      .section-title { font: 700 24px 'Arial', sans-serif; fill: #10213A; letter-spacing: 1px; }
+      .section-note { font: 400 17px 'Arial', sans-serif; fill: #52637A; }
+      .phone { fill: url(#screenGlow); stroke: #9FB2C8; stroke-width: 3; }
+      .phone-home { fill: #F2FBF5; stroke: #55A876; stroke-width: 4; }
+      .phone-top { fill: #DCEAF9; }
+      .phone-hero { fill: #C8DCF3; }
+      .phone-line { fill: #B5C7DA; }
+      .phone-card { fill: #E4EDF6; }
+      .phone-nav { fill: #D1DEEB; }
+      .node-id { font: 700 16px 'Arial', sans-serif; fill: #FFFFFF; text-anchor: middle; }
+      .node-title { font: 700 18px 'Arial', sans-serif; fill: #10213A; text-anchor: middle; }
+      .node-kind { font: 400 14px 'Arial', sans-serif; fill: #52637A; text-anchor: middle; }
+      .flow { fill: none; stroke: #52637A; stroke-width: 4; marker-end: url(#arrow); }
+      .branch { fill: none; stroke: #788CA3; stroke-width: 3; stroke-dasharray: 10 10; marker-end: url(#arrow); }
+      .branch-label { font: 600 15px 'Arial', sans-serif; fill: #52637A; text-anchor: middle; }
+      .legend { font: 500 17px 'Arial', sans-serif; fill: #10213A; }
+      .zone { stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect width="3200" height="2000" fill="#F3F7FC"/>
+  <rect width="3200" height="2000" fill="url(#grid)"/>
+
+  <text x="90" y="78" class="canvas-title">MoveMind · mapa de organização das telas</text>
+  <text x="90" y="116" class="canvas-subtitle">Template neutro — replique esta mesma disposição em dois blocos: DARK e LIGHT</text>
+
+  <g transform="translate(2450 52)">
+    <rect width="660" height="76" rx="20" fill="#FFFFFF" stroke="#CBD8E6" stroke-width="2"/>
+    <line x1="28" y1="26" x2="88" y2="26" class="flow"/>
+    <text x="106" y="32" class="legend">caminho principal</text>
+    <line x1="350" y1="26" x2="410" y2="26" class="branch"/>
+    <text x="430" y="32" class="legend">estado ou ramo</text>
+    <rect x="28" y="48" width="18" height="18" rx="5" fill="#187A47"/>
+    <text x="58" y="62" class="legend">tela central</text>
+    <text x="350" y="62" class="legend">ID = número do prompt</text>
+  </g>
+
+  <!-- ZONA 1 -->
+  <rect x="60" y="155" width="2520" height="760" rx="34" fill="#EAF3FC" stroke="#A8C6E5" class="zone"/>
+  <text x="95" y="205" class="section-title">01 · INICIALIZAÇÃO, ACESSO E ONBOARDING</text>
+  <text x="95" y="236" class="section-note">Fluxo principal da esquerda para a direita; estados alternativos ficam abaixo da tela de origem.</text>
+
+  <!-- Main arrows -->
+  <path d="M 330 438 H 400" class="flow"/>
+  <path d="M 640 438 H 710" class="flow"/>
+  <path d="M 950 438 H 1020" class="flow"/>
+  <path d="M 1260 438 H 1330" class="flow"/>
+  <path d="M 1570 438 H 1640" class="flow"/>
+  <path d="M 1880 438 H 1950" class="flow"/>
+  <text x="365" y="418" class="branch-label">sem sessão válida</text>
+  <path d="M 555 710 V 595" class="branch"/>
+  <text x="650" y="671" class="branch-label">retornar ao Login</text>
+  <path d="M 245 300 C 600 255 1650 255 2035 300" class="branch"/>
+  <text x="1110" y="268" class="branch-label">sessão válida → Home</text>
+
+  <!-- Screen 1 -->
+  <g transform="translate(160 285)" filter="url(#shadow)">
+    <rect width="170" height="300" rx="28" class="phone"/>
+    <rect x="16" y="16" width="138" height="28" rx="10" class="phone-top"/>
+    <rect x="20" y="62" width="130" height="92" rx="20" class="phone-hero"/>
+    <rect x="30" y="177" width="110" height="12" rx="6" class="phone-line"/>
+    <rect x="46" y="201" width="78" height="9" rx="5" class="phone-line"/>
+    <circle cx="85" cy="246" r="20" fill="#1769AA" opacity="0.25"/>
+    <rect x="69" y="282" width="32" height="5" rx="3" fill="#9FB2C8"/>
+  </g>
+  <rect x="180" y="262" width="62" height="30" rx="15" fill="#1769AA"/><text x="211" y="283" class="node-id">P03</text>
+  <text x="245" y="620" class="node-title">Restauração</text><text x="245" y="643" class="node-title">de sessão</text><text x="245" y="669" class="node-kind">inicialização</text>
+
+  <!-- Screen 2 -->
+  <g transform="translate(470 285)" filter="url(#shadow)">
+    <rect width="170" height="300" rx="28" class="phone"/>
+    <rect x="16" y="16" width="138" height="50" rx="14" class="phone-hero"/>
+    <rect x="25" y="90" width="120" height="12" rx="6" class="phone-line"/>
+    <rect x="25" y="119" width="120" height="42" rx="12" class="phone-card"/>
+    <rect x="25" y="174" width="120" height="42" rx="12" class="phone-card"/>
+    <rect x="25" y="234" width="120" height="44" rx="14" fill="#1769AA" opacity="0.75"/>
+  </g>
+  <rect x="490" y="262" width="62" height="30" rx="15" fill="#1769AA"/><text x="521" y="283" class="node-id">P02</text>
+  <text x="555" y="620" class="node-title">Login</text><text x="555" y="646" class="node-kind">acesso</text>
+
+  <!-- Screen 3 -->
+  <g transform="translate(780 285)" filter="url(#shadow)">
+    <rect width="170" height="300" rx="28" class="phone"/>
+    <rect x="14" y="14" width="142" height="122" rx="22" class="phone-hero"/>
+    <rect x="22" y="158" width="126" height="15" rx="7" class="phone-line"/>
+    <rect x="22" y="185" width="96" height="10" rx="5" class="phone-line"/>
+    <rect x="22" y="218" width="126" height="54" rx="16" fill="#6952BA" opacity="0.24"/>
+  </g>
+  <rect x="800" y="262" width="72" height="30" rx="15" fill="#6952BA"/><text x="836" y="283" class="node-id">P11A</text>
+  <text x="865" y="620" class="node-title">Boas-vindas</text><text x="865" y="646" class="node-kind">onboarding 1/4</text>
+
+  <!-- Screen 4 -->
+  <g transform="translate(1090 285)" filter="url(#shadow)">
+    <rect width="170" height="300" rx="28" class="phone"/>
+    <rect x="18" y="22" width="104" height="14" rx="7" class="phone-line"/>
+    <rect x="18" y="58" width="134" height="50" rx="15" fill="#6952BA" opacity="0.22"/>
+    <rect x="18" y="120" width="134" height="50" rx="15" class="phone-card"/>
+    <rect x="18" y="182" width="134" height="50" rx="15" class="phone-card"/>
+    <rect x="42" y="252" width="86" height="28" rx="14" fill="#6952BA" opacity="0.7"/>
+  </g>
+  <rect x="1110" y="262" width="72" height="30" rx="15" fill="#6952BA"/><text x="1146" y="283" class="node-id">P11B</text>
+  <text x="1175" y="620" class="node-title">Prioridades</text><text x="1175" y="646" class="node-kind">onboarding 2/4</text>
+
+  <!-- Screen 5 -->
+  <g transform="translate(1400 285)" filter="url(#shadow)">
+    <rect width="170" height="300" rx="28" class="phone"/>
+    <rect x="18" y="22" width="112" height="14" rx="7" class="phone-line"/>
+    <rect x="18" y="58" width="64" height="48" rx="12" class="phone-card"/>
+    <rect x="88" y="58" width="64" height="48" rx="12" class="phone-card"/>
+    <rect x="18" y="119" width="134" height="48" rx="12" class="phone-card"/>
+    <rect x="18" y="180" width="134" height="48" rx="12" class="phone-card"/>
+    <rect x="42" y="252" width="86" height="28" rx="14" fill="#6952BA" opacity="0.7"/>
+  </g>
+  <rect x="1420" y="262" width="72" height="30" rx="15" fill="#6952BA"/><text x="1456" y="283" class="node-id">P12A</text>
+  <text x="1485" y="620" class="node-title">Perfil de saúde</text><text x="1485" y="646" class="node-kind">onboarding 3/4</text>
+
+  <!-- Screen 6 -->
+  <g transform="translate(1710 285)" filter="url(#shadow)">
+    <rect width="170" height="300" rx="28" class="phone"/>
+    <rect x="18" y="22" width="112" height="14" rx="7" class="phone-line"/>
+    <circle cx="54" cy="103" r="30" fill="#66E48C" opacity="0.30"/>
+    <rect x="92" y="80" width="60" height="48" rx="12" class="phone-card"/>
+    <circle cx="54" cy="185" r="30" fill="#6952BA" opacity="0.25"/>
+    <rect x="92" y="162" width="60" height="48" rx="12" class="phone-card"/>
+    <rect x="42" y="252" width="86" height="28" rx="14" fill="#6952BA" opacity="0.7"/>
+  </g>
+  <rect x="1730" y="262" width="72" height="30" rx="15" fill="#6952BA"/><text x="1766" y="283" class="node-id">P12B</text>
+  <text x="1795" y="620" class="node-title">Metas iniciais</text><text x="1795" y="646" class="node-kind">onboarding 4/4</text>
+
+  <!-- Screen 7 HOME -->
+  <g transform="translate(2020 285)" filter="url(#shadow)">
+    <rect width="170" height="300" rx="28" class="phone-home"/>
+    <rect x="14" y="14" width="142" height="86" rx="22" fill="#B9E8C9"/>
+    <rect x="20" y="121" width="130" height="52" rx="15" fill="#D5F2DF"/>
+    <rect x="20" y="186" width="60" height="60" rx="16" fill="#C8E9F5"/>
+    <rect x="90" y="186" width="60" height="60" rx="16" fill="#E2DDF8"/>
+    <rect x="18" y="265" width="134" height="20" rx="10" fill="#C8DCCF"/>
+  </g>
+  <rect x="2040" y="262" width="112" height="30" rx="15" fill="#187A47"/><text x="2096" y="283" class="node-id">ÂNCORA / P01</text>
+  <text x="2105" y="620" class="node-title">Home diária</text><text x="2105" y="646" class="node-kind">destino principal</text>
+
+  <!-- Alternative session -->
+  <g transform="translate(470 710)" filter="url(#shadow)">
+    <rect width="170" height="150" rx="24" class="phone"/>
+    <circle cx="85" cy="48" r="25" fill="#FFB45B" opacity="0.35"/>
+    <rect x="37" y="84" width="96" height="12" rx="6" class="phone-line"/>
+    <rect x="50" y="112" width="70" height="20" rx="10" fill="#1769AA" opacity="0.65"/>
+  </g>
+  <rect x="490" y="687" width="72" height="30" rx="15" fill="#9A5600"/><text x="526" y="708" class="node-id">P14A</text>
+  <text x="555" y="886" class="node-title">Sessão expirada</text>
+
+  <!-- Home states -->
+  <path d="M 2105 585 V 700 H 1970" class="branch"/>
+  <path d="M 2105 700 H 2190" class="branch"/>
+  <path d="M 2105 700 H 2410" class="branch"/>
+  <g transform="translate(1885 710)" filter="url(#shadow)"><rect width="170" height="150" rx="24" class="phone"/><rect x="18" y="18" width="134" height="42" rx="13" class="phone-card"/><rect x="18" y="74" width="64" height="48" rx="13" class="phone-card"/><rect x="88" y="74" width="64" height="48" rx="13" class="phone-card"/></g>
+  <rect x="1905" y="687" width="72" height="30" rx="15" fill="#187A47"/><text x="1941" y="708" class="node-id">P14B</text><text x="1970" y="886" class="node-title">Home carregando</text>
+  <g transform="translate(2105 710)" filter="url(#shadow)"><rect width="170" height="150" rx="24" class="phone"/><circle cx="85" cy="55" r="30" fill="#66E48C" opacity="0.25"/><rect x="30" y="101" width="110" height="20" rx="10" fill="#187A47" opacity="0.45"/></g>
+  <rect x="2125" y="687" width="72" height="30" rx="15" fill="#187A47"/><text x="2161" y="708" class="node-id">P15A</text><text x="2190" y="886" class="node-title">Home primeiro dia</text>
+  <g transform="translate(2325 710)" filter="url(#shadow)"><rect width="170" height="150" rx="24" class="phone"/><rect x="18" y="18" width="134" height="50" rx="13" fill="#FFE3B8"/><rect x="35" y="87" width="100" height="12" rx="6" class="phone-line"/><rect x="50" y="114" width="70" height="20" rx="10" fill="#9A5600" opacity="0.5"/></g>
+  <rect x="2345" y="687" width="72" height="30" rx="15" fill="#9A5600"/><text x="2381" y="708" class="node-id">P15B</text><text x="2410" y="886" class="node-title">Home erro</text>
+
+  <!-- ZONA 2 REGISTROS -->
+  <rect x="60" y="955" width="1900" height="940" rx="34" fill="#FFF8ED" stroke="#E6C48C" class="zone"/>
+  <text x="95" y="1005" class="section-title">02 · REGISTROS RÁPIDOS E ALIMENTAÇÃO ASSISTIDA</text>
+  <text x="95" y="1036" class="section-note">O Hub abre três ramos paralelos; alimentação continua como fluxo sequencial.</text>
+
+  <!-- Hub -->
+  <g transform="translate(135 1160)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><rect x="15" y="160" width="140" height="124" rx="22" fill="#FFE4B8"/><rect x="30" y="183" width="110" height="14" rx="7" class="phone-line"/><circle cx="48" cy="235" r="17" fill="#66E48C" opacity="0.55"/><circle cx="85" cy="235" r="17" fill="#6952BA" opacity="0.4"/><circle cx="122" cy="235" r="17" fill="#B94C3D" opacity="0.4"/></g>
+  <rect x="155" y="1137" width="62" height="30" rx="15" fill="#9A5600"/><text x="186" y="1158" class="node-id">P04</text><text x="220" y="1495" class="node-title">Hub Registrar</text>
+
+  <!-- Branch arrows from hub -->
+  <path d="M 305 1265 H 385 V 1145 H 470" class="flow"/>
+  <path d="M 305 1310 H 470" class="flow"/>
+  <path d="M 305 1355 H 385 V 1650 H 470" class="flow"/>
+
+  <!-- Water -->
+  <g transform="translate(470 1055)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><circle cx="85" cy="82" r="48" fill="#A7DCF1"/><rect x="20" y="154" width="130" height="45" rx="14" class="phone-card"/><rect x="20" y="212" width="38" height="38" rx="12" fill="#C8E9F5"/><rect x="66" y="212" width="38" height="38" rx="12" fill="#C8E9F5"/><rect x="112" y="212" width="38" height="38" rx="12" fill="#C8E9F5"/></g>
+  <rect x="490" y="1032" width="62" height="30" rx="15" fill="#1769AA"/><text x="521" y="1053" class="node-id">P05</text><text x="555" y="1390" class="node-title">Água</text>
+  <path d="M 640 1205 H 720" class="flow"/>
+
+  <!-- Success -->
+  <g transform="translate(720 1055)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><circle cx="85" cy="90" r="48" fill="#B9E8C9"/><path d="M 62 91 L 78 106 L 110 72" fill="none" stroke="#187A47" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><rect x="24" y="165" width="122" height="58" rx="16" fill="#D5F2DF"/><rect x="40" y="244" width="90" height="20" rx="10" fill="#187A47" opacity="0.45"/></g>
+  <rect x="740" y="1032" width="62" height="30" rx="15" fill="#187A47"/><text x="771" y="1053" class="node-id">P16</text><text x="805" y="1390" class="node-title">Registro concluído</text>
+
+  <!-- Sleep -->
+  <g transform="translate(470 1540)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><circle cx="85" cy="82" r="48" fill="#DDD6FA"/><path d="M 96 47 A 38 38 0 1 0 118 111 A 45 45 0 0 1 96 47" fill="#6952BA" opacity="0.55"/><rect x="20" y="154" width="60" height="56" rx="14" class="phone-card"/><rect x="90" y="154" width="60" height="56" rx="14" class="phone-card"/><rect x="30" y="235" width="110" height="28" rx="14" fill="#6952BA" opacity="0.35"/></g>
+  <rect x="490" y="1517" width="62" height="30" rx="15" fill="#6952BA"/><text x="521" y="1538" class="node-id">P06</text><text x="555" y="1875" class="node-title">Sono</text>
+
+  <!-- Meal sequence -->
+  <g transform="translate(970 1055)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><rect x="15" y="15" width="140" height="118" rx="22" fill="#F5CFCA"/><circle cx="85" cy="73" r="28" fill="#B94C3D" opacity="0.35"/><rect x="22" y="156" width="126" height="46" rx="14" class="phone-card"/><rect x="22" y="215" width="126" height="46" rx="14" class="phone-card"/></g>
+  <rect x="990" y="1032" width="62" height="30" rx="15" fill="#B94C3D"/><text x="1021" y="1053" class="node-id">P07</text><text x="1055" y="1390" class="node-title">Entrada da refeição</text>
+  <path d="M 1140 1205 H 1220" class="flow"/>
+
+  <g transform="translate(1220 1055)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><circle cx="85" cy="88" r="52" fill="#F5CFCA"/><circle cx="85" cy="88" r="31" fill="none" stroke="#B94C3D" stroke-width="7" stroke-dasharray="28 14"/><rect x="30" y="166" width="110" height="13" rx="7" class="phone-line"/><rect x="44" y="194" width="82" height="10" rx="5" class="phone-line"/></g>
+  <rect x="1240" y="1032" width="62" height="30" rx="15" fill="#B94C3D"/><text x="1271" y="1053" class="node-id">P08</text><text x="1305" y="1390" class="node-title">Análise da refeição</text>
+  <path d="M 1390 1205 H 1470" class="flow"/>
+
+  <g transform="translate(1470 1055)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><rect x="18" y="18" width="134" height="58" rx="16" fill="#F5CFCA"/><rect x="18" y="92" width="134" height="55" rx="15" class="phone-card"/><rect x="18" y="160" width="134" height="55" rx="15" class="phone-card"/><rect x="38" y="240" width="94" height="30" rx="15" fill="#B94C3D" opacity="0.5"/></g>
+  <rect x="1490" y="1032" width="62" height="30" rx="15" fill="#B94C3D"/><text x="1521" y="1053" class="node-id">P09</text><text x="1555" y="1390" class="node-title">Revisão da refeição</text>
+
+  <!-- Fallback -->
+  <path d="M 1305 1355 V 1510" class="branch"/>
+  <g transform="translate(1220 1540)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><circle cx="85" cy="76" r="38" fill="#FFE3B8"/><rect x="28" y="136" width="114" height="13" rx="7" class="phone-line"/><rect x="20" y="177" width="130" height="38" rx="12" class="phone-card"/><rect x="20" y="227" width="130" height="38" rx="12" class="phone-card"/></g>
+  <rect x="1240" y="1517" width="62" height="30" rx="15" fill="#9A5600"/><text x="1271" y="1538" class="node-id">P10</text><text x="1305" y="1875" class="node-title">Baixa confiança</text>
+  <path d="M 1220 1688 C 1100 1688 1070 1420 1055 1355" class="branch"/>
+  <text x="1110" y="1622" class="branch-label">nova foto / manual</text>
+
+  <!-- ZONA 3 PERFIL -->
+  <rect x="2010" y="955" width="600" height="940" rx="34" fill="#F2EFFB" stroke="#C2B8E8" class="zone"/>
+  <text x="2045" y="1005" class="section-title">03 · PERFIL</text>
+  <text x="2045" y="1036" class="section-note">Acesso independente pela navegação.</text>
+  <path d="M 2220 1205 H 2290" class="flow"/>
+  <g transform="translate(2050 1055)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><circle cx="85" cy="72" r="40" fill="#DDD6FA"/><rect x="40" y="129" width="90" height="14" rx="7" class="phone-line"/><rect x="18" y="172" width="134" height="44" rx="13" class="phone-card"/><rect x="18" y="230" width="134" height="44" rx="13" class="phone-card"/></g>
+  <rect x="2070" y="1032" width="72" height="30" rx="15" fill="#6952BA"/><text x="2106" y="1053" class="node-id">P13A</text><text x="2135" y="1390" class="node-title">Perfil</text>
+  <g transform="translate(2290 1055)" filter="url(#shadow)"><rect width="170" height="300" rx="28" class="phone"/><rect x="18" y="22" width="100" height="14" rx="7" class="phone-line"/><rect x="18" y="58" width="134" height="48" rx="13" class="phone-card"/><rect x="18" y="119" width="134" height="48" rx="13" class="phone-card"/><rect x="18" y="180" width="134" height="48" rx="13" class="phone-card"/><rect x="18" y="241" width="134" height="30" rx="13" fill="#6952BA" opacity="0.25"/></g>
+  <rect x="2310" y="1032" width="72" height="30" rx="15" fill="#6952BA"/><text x="2346" y="1053" class="node-id">P13B</text><text x="2375" y="1390" class="node-title">Configurações</text>
+  <path d="M 2190 630 C 2280 760 2140 900 2135 1055" class="branch"/>
+  <text x="2208" y="930" class="branch-label">acesso pelo Perfil</text>
+
+  <!-- ZONA 4 AUXILIARES -->
+  <rect x="2660" y="155" width="480" height="740" rx="34" fill="#FFFFFF" stroke="#CBD8E6" stroke-width="2" stroke-dasharray="12 10"/>
+  <text x="2700" y="205" class="section-title">ASSETS AUXILIARES</text>
+  <text x="2700" y="238" class="section-note">Imagens, ilustrações e referências.</text>
+  <g opacity="0.55">
+    <rect x="2720" y="300" width="160" height="120" rx="18" fill="#DCEAF9"/>
+    <circle cx="2785" cy="350" r="25" fill="#A8C6E5"/>
+    <path d="M 2738 395 L 2782 362 L 2820 386 L 2860 345 L 2860 402 L 2738 402 Z" fill="#9FB2C8"/>
+    <rect x="2910" y="300" width="160" height="120" rx="18" fill="#E8E3F8"/>
+    <circle cx="2990" cy="360" r="38" fill="#C2B8E8"/>
+    <rect x="2720" y="460" width="350" height="48" rx="16" fill="#EAF1F8"/>
+    <rect x="2720" y="530" width="350" height="48" rx="16" fill="#EAF1F8"/>
+  </g>
+  <text x="2900" y="650" class="node-title">Não misturar com telas</text>
+
+  <rect x="2660" y="955" width="480" height="940" rx="34" fill="#FFF5F3" stroke="#D9A8A1" stroke-width="2" stroke-dasharray="12 10"/>
+  <text x="2700" y="1005" class="section-title">A REVISAR</text>
+  <text x="2700" y="1038" class="section-note">Duplicatas, variantes e versões incompletas.</text>
+  <g opacity="0.50">
+    <rect x="2725" y="1110" width="140" height="270" rx="25" class="phone"/>
+    <rect x="2780" y="1093" width="76" height="28" rx="14" fill="#B94C3D"/>
+    <text x="2818" y="1113" class="node-id">DUP.</text>
+    <rect x="2900" y="1110" width="140" height="270" rx="25" class="phone"/>
+    <rect x="2955" y="1093" width="76" height="28" rx="14" fill="#B94C3D"/>
+    <text x="2993" y="1113" class="node-id">VAR.</text>
+  </g>
+  <text x="2900" y="1440" class="node-title">Preservar · não excluir</text>
+  <text x="2900" y="1480" class="node-kind">Escolha a melhor versão para o fluxo</text>
+
+  <rect x="2025" y="1510" width="555" height="315" rx="26" fill="#FFFFFF" stroke="#C2B8E8" stroke-width="2"/>
+  <text x="2065" y="1560" class="section-title">COMO REPLICAR</text>
+  <circle cx="2080" cy="1615" r="18" fill="#050E1E"/><text x="2120" y="1622" class="legend">Bloco 1: todas as telas DARK</text>
+  <circle cx="2080" cy="1672" r="18" fill="#F3F7FC" stroke="#788CA3" stroke-width="2"/><text x="2120" y="1679" class="legend">Bloco 2: todas as telas LIGHT</text>
+  <text x="2065" y="1740" class="section-note">Use as mesmas coordenadas relativas nos dois blocos.</text>
+  <text x="2065" y="1772" class="section-note">Mantenha o nome e o ID visíveis acima de cada tela.</text>
+  <text x="2065" y="1804" class="section-note">Deixe um grande espaço entre Dark e Light.</text>
+
+  <text x="90" y="1960" class="canvas-subtitle">MoveMind · Vitalidade Imersiva · referência manual de organização do canvas</text>
+</svg>
