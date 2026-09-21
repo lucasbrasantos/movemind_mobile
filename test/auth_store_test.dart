@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:movemind/core/auth_store.dart';
 import 'package:movemind/core/storage/session_storage.dart';
-import 'package:movemind/models/auth_models.dart';
+import 'package:movemind/features/auth/models/auth_models.dart';
+import 'package:movemind/features/auth/providers/auth_store.dart';
 
 import 'test_helpers.dart';
 

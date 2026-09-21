@@ -1,5 +1,5 @@
-import '../core/errors/api_exception.dart';
-import '../core/http/api_client.dart';
+import '../../../core/errors/api_exception.dart';
+import '../../../core/http/api_client.dart';
 import '../models/auth_models.dart';
 
 class AuthService {

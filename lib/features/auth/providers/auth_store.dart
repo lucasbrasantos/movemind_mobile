@@ -1,17 +1,19 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/errors/api_exception.dart';
+import '../../../core/storage/session_storage.dart';
+import '../data/auth_service.dart';
 import '../models/auth_models.dart';
 import '../models/user_model.dart';
-import '../services/auth_service.dart';
-import 'errors/api_exception.dart';
-import 'storage/session_storage.dart';
 
 enum AuthStatus { initializing, unauthenticated, authenticating, authenticated }
 
 class AuthStore extends ChangeNotifier {
-  AuthStore({required AuthService authService, required SessionStorage sessionStorage})
-    : _authService = authService,
-      _sessionStorage = sessionStorage;
+  AuthStore({
+    required AuthService authService,
+    required SessionStorage sessionStorage,
+  }) : _authService = authService,
+       _sessionStorage = sessionStorage;
 
   final AuthService _authService;
   final SessionStorage _sessionStorage;
@@ -25,7 +27,9 @@ class AuthStore extends ChangeNotifier {
 
   AuthStatus get status => _status;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
-  bool get isLoading => _status == AuthStatus.initializing || _status == AuthStatus.authenticating;
+  bool get isLoading =>
+      _status == AuthStatus.initializing ||
+      _status == AuthStatus.authenticating;
   String? get token => _token;
   UserModel? get user => _user;
   SessionInfo? get sessionInfo => _sessionInfo;
@@ -44,7 +48,9 @@ class AuthStore extends ChangeNotifier {
       _token = stored.token;
       final session = await _authService.validateSession();
       if (!session.authenticated) {
-        await _clearSession(errorMessage: 'Sua sessao expirou. Entre novamente.');
+        await _clearSession(
+          errorMessage: 'Sua sessao expirou. Entre novamente.',
+        );
         return;
       }
       _sessionInfo = session;
@@ -60,7 +66,9 @@ class AuthStore extends ChangeNotifier {
       }
       await _clearSession(errorMessage: error.message);
     } catch (_) {
-      await _clearSession(errorMessage: 'Nao foi possivel validar sua sessao. Entre novamente.');
+      await _clearSession(
+        errorMessage: 'Nao foi possivel validar sua sessao. Entre novamente.',
+      );
     }
   }
 
@@ -87,7 +95,9 @@ class AuthStore extends ChangeNotifier {
       return true;
     } on ApiException catch (error) {
       _status = AuthStatus.unauthenticated;
-      _errorMessage = error.type == ApiErrorType.unauthorized ? 'Credenciais invalidas.' : error.message;
+      _errorMessage = error.type == ApiErrorType.unauthorized
+          ? 'Credenciais invalidas.'
+          : error.message;
       notifyListeners();
       return false;
     } catch (_) {
@@ -103,10 +113,14 @@ class AuthStore extends ChangeNotifier {
   Future<void> handleUnauthorized() {
     final ongoing = _unauthorizedOperation;
     if (ongoing != null) return ongoing;
-    final operation = _clearSession(errorMessage: 'Sua sessao expirou. Entre novamente.');
+    final operation = _clearSession(
+      errorMessage: 'Sua sessao expirou. Entre novamente.',
+    );
     _unauthorizedOperation = operation;
     return operation.whenComplete(() {
-      if (identical(_unauthorizedOperation, operation)) _unauthorizedOperation = null;
+      if (identical(_unauthorizedOperation, operation)) {
+        _unauthorizedOperation = null;
+      }
     });
   }
 

@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:movemind/core/auth_store.dart';
-import 'package:movemind/core/app_routes.dart';
-import 'package:movemind/main.dart';
-import 'package:movemind/pages/home.dart';
-import 'package:movemind/pages/login.dart';
-import 'package:movemind/providers/app_provider.dart';
-import 'package:movemind/routes.dart';
-import 'package:provider/provider.dart';
+import 'package:movemind/app/app.dart';
+import 'package:movemind/app/app_providers.dart';
+import 'package:movemind/app/routes/app_routes.dart';
+import 'package:movemind/app/routes/route_generator.dart';
+import 'package:movemind/features/auth/pages/login_page.dart';
+import 'package:movemind/features/auth/providers/auth_store.dart';
+import 'package:movemind/features/home/pages/home_page.dart';
 
 import 'test_helpers.dart';
 
@@ -59,13 +58,18 @@ void main() {
     );
     await store.initialize();
     await store.login(email: 'user@test.com', password: 'secret');
-    await tester.pumpWidget(_testApp(store, const HomePage()));
+    await tester.pumpWidget(
+      _testApp(store, const MyApp(), wrapMaterial: false),
+    );
+    expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Email: usuario@movemind.local'), findsOneWidget);
     expect(find.text('Perfis: Usuario'), findsOneWidget);
     await tester.tap(find.text('Sair da conta'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(store.status, AuthStatus.unauthenticated);
     expect(storage.value, isNull);
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
   });
 
   testWidgets('authenticated session cannot navigate back to login', (
@@ -80,11 +84,8 @@ void main() {
     await store.login(email: 'user@test.com', password: 'secret');
 
     await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: store),
-          ChangeNotifierProvider(create: (_) => AppProvider()..initialize()),
-        ],
+      AppProviders(
+        authStore: store,
         child: MaterialApp(
           initialRoute: AppRoutes.login,
           onGenerateRoute: (settings) => RouteGenerator.generateRoute(
@@ -101,10 +102,7 @@ void main() {
 }
 
 Widget _testApp(AuthStore store, Widget home, {bool wrapMaterial = true}) =>
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider.value(value: store),
-        ChangeNotifierProvider(create: (_) => AppProvider()..initialize()),
-      ],
+    AppProviders(
+      authStore: store,
       child: wrapMaterial ? MaterialApp(home: home) : home,
     );

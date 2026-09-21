@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'core/app_routes.dart';
-import 'pages/home.dart';
-import 'pages/login.dart';
+import '../../features/auth/pages/login_page.dart';
+import '../../features/home/pages/home_page.dart';
+import 'app_routes.dart';
 
 class RouteGenerator {
   static final Set<String> _publicRoutes = {AppRoutes.login};

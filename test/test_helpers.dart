@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:movemind/core/auth_store.dart';
 import 'package:movemind/core/http/api_client.dart';
 import 'package:movemind/core/storage/session_storage.dart';
-import 'package:movemind/services/auth_service.dart';
+import 'package:movemind/features/auth/data/auth_service.dart';
+import 'package:movemind/features/auth/providers/auth_store.dart';
 
 class MemorySessionStorage implements SessionStorage {
   StoredSession? value;

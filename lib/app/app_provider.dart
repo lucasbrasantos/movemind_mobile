@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_config.dart';
-import '../core/app_theme.dart';
+import '../core/config/app_config.dart';
+import 'theme/app_theme.dart';
 
 class AppProvider with ChangeNotifier {
   bool _initialized = false;
