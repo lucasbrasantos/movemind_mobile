@@ -1,0 +1,11 @@
+﻿{
+    "app":  "movemind",
+    "displayName":  "MoveMind",
+    "platform":  "android",
+    "format":  "apk",
+    "version":  "1.0.0+1",
+    "date":  "2026-09-28T12:15:29.8807432-03:00",
+    "apiBaseUrl":  "http://10.0.2.2:5013",
+    "signing":  "debug-local",
+    "gitCommit":  "2680693"
+}
