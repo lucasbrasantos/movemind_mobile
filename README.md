@@ -74,9 +74,35 @@ importar a feature de autenticação.
 
 ## Tema e shells
 
-O tema atual foi preservado durante a reorganização. A fundação visual
-Vitalidade Imersiva, as fontes, os tokens de medidas e os temas claro/escuro
-serão implementados na etapa visual.
+A base Vitalidade Imersiva está em `lib/app/theme`: paletas explícitas Dark e
+Light, Material 3, Montserrat para títulos, Be Vietnam Pro para corpo/interface
+e tokens de espaços, raios e durações. As fontes locais e suas licenças OFL
+ficam em `assets/fonts`; as licenças também são incluídas no bundle e registradas
+no catálogo de licenças do Flutter. O acabamento Light será refinado com sua referência.
+
+O `AppProvider` oferece Sistema → Dark → Light, com Sistema como padrão.
+`main.dart` restaura a preferência antes de `runApp`. O armazenamento
+`SharedPreferencesAsync` usa a chave `movemind_theme_mode`, separada da sessão;
+logout não apaga essa escolha. Sistema acompanha o celular; modos manuais
+prevalecem sobre ele. Splash e ícones de launcher continuam seguindo sua
+configuração nativa, independente da preferência interna.
+
+As flags `systemEnabled`, `darkEnabled` e `lightEnabled` são configuradas em
+`createAppProvider`, não são persistidas e controlam as escolhas disponíveis.
+Desabilitar Dark/Light manual não restringe a paleta usada por Sistema. Pelo
+menos um modo deve permanecer habilitado; ao remover a escolha atual, o
+provider seleciona e salva o primeiro disponível na ordem acima.
+
+Para os futuros controles de tema, usar `setThemeMode`, `cycleThemeMode`,
+`setThemeModeEnabled` ou `toggleThemeModeEnabled`. Retornam `Future<bool>`:
+`false` indica seleção/configuração recusada ou falha de gravação. Nesta última,
+a escolha continua ativa em memória; chamar `setThemeMode` novamente permite
+repetir a gravação. Escritas são sequenciais, inclusive em trocas rápidas.
+Falha de leitura inicia com o padrão; valores inválidos/desabilitados são
+corrigidos. Não há seletor visual nesta entrega.
+
+A troca global dura 250ms e respeita redução de animações. Ícones das barras do
+sistema acompanham o tema efetivo. Login e Home ainda mantêm o layout inicial.
 
 Ao consumir o tema, usar variáveis locais no início do build, declarando somente
 as necessárias:
@@ -102,7 +128,9 @@ foram removidos; esses fluxos não fazem parte da autenticação implementada.
 
 ## Desenvolvimento das telas
 
-As referências estão em [design/stitch-prompts](design/stitch-prompts/README.md).
+Os prompts estão em [design/stitch-prompts](design/stitch-prompts/README.md);
+prints e exports ficam em `design/references/screens` e
+`design/references/figma-generated`, fora do bundle e da análise do app.
 Para cada tela ou pequeno fluxo, comparar prints aprovadas, prompt, componentes
 e contratos existentes; apresentar a proposta e implementar o escopo autorizado.
 Usar tema e componentes comuns, extraindo padrões conforme a necessidade.
@@ -115,6 +143,7 @@ Com dependências resolvidas:
 ```powershell
 flutter analyze --no-pub
 flutter test --no-pub
+flutter build apk --debug --no-pub
 ```
 
 Execute `flutter pub get` no primeiro setup ou após alterações de dependências.

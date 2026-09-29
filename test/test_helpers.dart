@@ -4,8 +4,34 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:movemind/core/http/api_client.dart';
 import 'package:movemind/core/storage/session_storage.dart';
+import 'package:movemind/app/app_provider.dart';
+import 'package:movemind/core/storage/theme_preference_storage.dart';
 import 'package:movemind/features/auth/data/auth_service.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
+
+class MemoryThemeStorage implements ThemePreferenceStorage {
+  MemoryThemeStorage({this.value});
+  String? value;
+  final writes = <String>[];
+  bool failRead = false;
+  bool failWrite = false;
+
+  @override
+  Future<String?> read() async {
+    if (failRead) throw StateError('Preference read failed');
+    return value;
+  }
+
+  @override
+  Future<void> write(String mode) async {
+    if (failWrite) throw StateError('Preference write failed');
+    writes.add(mode);
+    value = mode;
+  }
+}
+
+AppProvider buildAppProvider({MemoryThemeStorage? storage}) =>
+    AppProvider(themeStorage: storage ?? MemoryThemeStorage());
 
 class MemorySessionStorage implements SessionStorage {
   StoredSession? value;

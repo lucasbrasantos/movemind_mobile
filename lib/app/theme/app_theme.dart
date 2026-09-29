@@ -1,89 +1,211 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'app_tokens.dart';
 
 class AppTheme {
-  static const Color primaryColor = Color(0xFF325666);
-  static const Color secondaryColor = Color(0xFFFFFFFF);
-  static const Color tertiaryColor = Color(0xFF252525);
+  const AppTheme._();
 
-  // static const Color primaryColor = Color(0xFF0A0A0A);
-  // static const Color secondaryColor = Color(0xFFF18524);
-  // static const Color tertiaryColor = Color(0xFF616161);
+  static const _light = _Palette(
+    background: Color(0xFFF3F7FC),
+    surface: Color(0xFFFFFFFF),
+    input: Color(0xFFEAF1F8),
+    text: Color(0xFF10213A),
+    muted: Color(0xFF52637A),
+    primary: Color(0xFF1769AA),
+    onPrimary: Color(0xFFFFFFFF),
+    outline: Color(0xFF788CA3),
+    decorativeOutline: Color(0xFFCBD8E6),
+  );
+  static const _dark = _Palette(
+    background: Color(0xFF050E1E),
+    surface: Color(0xFF071326),
+    input: Color(0xFF102644),
+    text: Color(0xFFDAE6FF),
+    muted: Color(0xFF98ACD1),
+    primary: Color(0xFF81B6FF),
+    onPrimary: Color(0xFF003362),
+    outline: Color(0xFF627DA5),
+    decorativeOutline: Color(0xFF354868),
+  );
 
-  // static const Color primaryColor = Color(0xFFEA0B1E);
-  // static const Color secondaryColor = Color(0xFFFFFFFF);
-  // static const Color tertiaryColor = Color(0xFF000000);
+  static ThemeData light() => _build(_light, Brightness.light);
+  static ThemeData dark() => _build(_dark, Brightness.dark);
 
-  static ThemeData movemind() {
-    return _buildTheme(
-      primary: primaryColor,
-      secondary: secondaryColor,
-      tertiary: tertiaryColor,
-    );
-  }
+  static SystemUiOverlayStyle systemOverlayStyle(Brightness brightness) =>
+      (brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark)
+          .copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness: brightness == Brightness.dark
+                ? Brightness.light
+                : Brightness.dark,
+          );
 
-  static ThemeData custom({
-    required Color primary,
-    required Color secondary,
-    required Color tertiary,
-  }) {
-    return _buildTheme(
-      primary: primary,
-      secondary: secondary,
-      tertiary: tertiary,
-    );
-  }
-
-  static ThemeData _buildTheme({
-    required Color primary,
-    required Color secondary,
-    required Color tertiary,
-  }) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: primary,
-      primary: primary,
-      secondary: secondary,
-      tertiary: tertiary,
-    );
-
-    final inputRadius = BorderRadius.circular(24);
-    final buttonRadius = BorderRadius.circular(24);
-
-    return ThemeData(
+  static ThemeData _build(_Palette palette, Brightness brightness) {
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xFF81B6FF),
+          brightness: brightness,
+        ).copyWith(
+          primary: palette.primary,
+          onPrimary: palette.onPrimary,
+          surface: palette.surface,
+          onSurface: palette.text,
+          onSurfaceVariant: palette.muted,
+          outline: palette.outline,
+          outlineVariant: palette.decorativeOutline,
+          surfaceContainerLowest: palette.background,
+          surfaceContainerLow: palette.surface,
+          surfaceContainer: palette.input,
+          surfaceContainerHigh: palette.input,
+          surfaceContainerHighest: palette.input,
+        );
+    final base = ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
+      colorScheme: scheme,
+      fontFamily: 'BeVietnamPro',
+    );
+    final text = base.textTheme;
+    TextStyle heading(TextStyle? style, FontWeight weight) => style!.copyWith(
+      fontFamily: 'Montserrat',
+      fontWeight: weight,
+      color: scheme.onSurface,
+    );
+    final textTheme = text.copyWith(
+      displayLarge: heading(text.displayLarge, FontWeight.w700),
+      displayMedium: heading(text.displayMedium, FontWeight.w700),
+      displaySmall: heading(text.displaySmall, FontWeight.w700),
+      headlineLarge: heading(text.headlineLarge, FontWeight.w700),
+      headlineMedium: heading(text.headlineMedium, FontWeight.w700),
+      headlineSmall: heading(text.headlineSmall, FontWeight.w700),
+      titleLarge: heading(text.titleLarge, FontWeight.w600),
+      titleMedium: heading(text.titleMedium, FontWeight.w600),
+      titleSmall: heading(text.titleSmall, FontWeight.w600),
+      bodyLarge: text.bodyLarge!.copyWith(color: scheme.onSurface),
+      bodyMedium: text.bodyMedium!.copyWith(color: scheme.onSurface),
+      bodySmall: text.bodySmall!.copyWith(color: scheme.onSurfaceVariant),
+      labelLarge: text.labelLarge!.copyWith(fontWeight: FontWeight.w600),
+      labelMedium: text.labelMedium!.copyWith(fontWeight: FontWeight.w600),
+      labelSmall: text.labelSmall!.copyWith(
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurfaceVariant,
+      ),
+    );
+    const controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(AppRadii.control)),
+    );
+    const buttonPadding = EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.md,
+    );
+    return base.copyWith(
+      scaffoldBackgroundColor: palette.background,
+      textTheme: textTheme,
+      appBarTheme: AppBarTheme(
+        backgroundColor: palette.background,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        systemOverlayStyle: systemOverlayStyle(brightness),
+        titleTextStyle: textTheme.titleLarge,
+      ),
+      cardTheme: CardThemeData(
+        color: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: BorderSide(color: primary.withValues(alpha: 0.2)),
+        fillColor: scheme.surfaceContainerHigh,
+        constraints: const BoxConstraints(minHeight: minimumTouchTarget),
+        contentPadding: buttonPadding,
+        labelStyle: textTheme.bodyMedium!.copyWith(
+          color: scheme.onSurfaceVariant,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: BorderSide(color: primary.withValues(alpha: 0.2)),
+        floatingLabelStyle: textTheme.bodyMedium!.copyWith(
+          color: scheme.primary,
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: BorderSide(color: primary.withValues(alpha: 1)),
+        hintStyle: textTheme.bodyMedium!.copyWith(
+          color: scheme.onSurfaceVariant,
         ),
+        prefixIconColor: scheme.onSurfaceVariant,
+        suffixIconColor: scheme.onSurfaceVariant,
+        border: _inputBorder(scheme.outline),
+        enabledBorder: _inputBorder(scheme.outline),
+        focusedBorder: _inputBorder(scheme.primary, width: 1.5),
+        errorBorder: _inputBorder(scheme.error),
+        focusedErrorBorder: _inputBorder(scheme.error, width: 1.5),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: secondary,
-          foregroundColor: tertiary,
-          minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(borderRadius: buttonRadius),
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          disabledBackgroundColor: scheme.onSurface.withValues(alpha: 0.12),
+          disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
+          minimumSize: const Size.fromHeight(minimumTouchTarget),
+          padding: buttonPadding,
+          shape: controlShape,
+          elevation: 0,
+          textStyle: textTheme.labelLarge,
+          animationDuration: AppMotion.fast,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
-          side: BorderSide(color: secondary),
-          backgroundColor: tertiary,
-          foregroundColor: secondary,
-          shape: RoundedRectangleBorder(borderRadius: buttonRadius),
+          foregroundColor: scheme.primary,
+          minimumSize: const Size.fromHeight(minimumTouchTarget),
+          padding: buttonPadding,
+          shape: controlShape,
+          side: BorderSide(color: scheme.outline),
+          textStyle: textTheme.labelLarge,
+          animationDuration: AppMotion.fast,
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          minimumSize: const Size(minimumTouchTarget, minimumTouchTarget),
+          textStyle: textTheme.labelLarge,
+          animationDuration: AppMotion.fast,
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
     );
   }
+
+  static OutlineInputBorder _inputBorder(Color color, {double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        borderSide: BorderSide(color: color, width: width),
+      );
+}
+
+class _Palette {
+  const _Palette({
+    required this.background,
+    required this.surface,
+    required this.input,
+    required this.text,
+    required this.muted,
+    required this.primary,
+    required this.onPrimary,
+    required this.outline,
+    required this.decorativeOutline,
+  });
+  final Color background;
+  final Color surface;
+  final Color input;
+  final Color text;
+  final Color muted;
+  final Color primary;
+  final Color onPrimary;
+  final Color outline;
+  final Color decorativeOutline;
 }

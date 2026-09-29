@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:movemind/app/app.dart';
+import 'package:movemind/app/app_provider.dart';
 import 'package:movemind/app/app_providers.dart';
 import 'package:movemind/app/routes/app_routes.dart';
 import 'package:movemind/app/routes/route_generator.dart';
@@ -13,7 +14,7 @@ import 'test_helpers.dart';
 
 void main() {
   setUp(() {
-    dotenv.testLoad(fileInput: 'APP_NAME=MoveMind');
+    dotenv.loadFromString(envString: 'APP_NAME=MoveMind');
   });
 
   testWidgets('shows loading and then login after session initialization', (
@@ -51,6 +52,9 @@ void main() {
   });
 
   testWidgets('home displays the real session and logs out', (tester) async {
+    final themeStorage = MemoryThemeStorage(value: 'dark');
+    final app = buildAppProvider(storage: themeStorage);
+    await app.initialize();
     final storage = MemorySessionStorage();
     final store = buildAuthStore(
       storage: storage,
@@ -59,7 +63,7 @@ void main() {
     await store.initialize();
     await store.login(email: 'user@test.com', password: 'secret');
     await tester.pumpWidget(
-      _testApp(store, const MyApp(), wrapMaterial: false),
+      _testApp(store, const MyApp(), wrapMaterial: false, appProvider: app),
     );
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Email: usuario@movemind.local'), findsOneWidget);
@@ -70,6 +74,8 @@ void main() {
     expect(storage.value, isNull);
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
+    expect(app.themeMode, ThemeMode.dark);
+    expect(themeStorage.value, 'dark');
   });
 
   testWidgets('authenticated session cannot navigate back to login', (
@@ -85,6 +91,7 @@ void main() {
 
     await tester.pumpWidget(
       AppProviders(
+        appProvider: buildAppProvider(),
         authStore: store,
         child: MaterialApp(
           initialRoute: AppRoutes.login,
@@ -101,8 +108,13 @@ void main() {
   });
 }
 
-Widget _testApp(AuthStore store, Widget home, {bool wrapMaterial = true}) =>
-    AppProviders(
-      authStore: store,
-      child: wrapMaterial ? MaterialApp(home: home) : home,
-    );
+Widget _testApp(
+  AuthStore store,
+  Widget home, {
+  bool wrapMaterial = true,
+  AppProvider? appProvider,
+}) => AppProviders(
+  appProvider: appProvider ?? buildAppProvider(),
+  authStore: store,
+  child: wrapMaterial ? MaterialApp(home: home) : home,
+);

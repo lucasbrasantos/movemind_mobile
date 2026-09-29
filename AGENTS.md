@@ -3,12 +3,13 @@
 ## Estado atual
 
 Aplicativo Flutter organizado por features, com Provider, http, flutter_dotenv,
-flutter_secure_storage e flutter_svg. Autenticação real pela API, persistência
+flutter_secure_storage, shared_preferences e flutter_svg. Autenticação real pela API, persistência
 segura de sessão, restauração inicial e logout já estão implementados.
 
 Login e Home ainda usam a interface inicial. A direção visual Vitalidade Imersiva
-está documentada em `design/stitch-prompts/`; os layouts do Stitch, tokens de
-medidas, fontes e temas claro/escuro ainda serão implementados.
+está documentada em `design/stitch-prompts/`. A base global de temas Sistema,
+Dark e Light, fontes locais e tokens já está implementada em `app/theme`;
+os layouts do Stitch e o seletor visual de tema ainda serão implementados.
 
 ## Organização
 
@@ -20,7 +21,7 @@ lib/
     app_providers.dart      # composição das dependências e providers globais
     app_provider.dart       # estado global de apresentação existente
     routes/                 # nomes de rotas e geração centralizada
-    theme/                  # tema e, futuramente, tokens visuais
+    theme/                  # paletas, tipografia, controles e tokens visuais
   core/
     config/
     errors/
@@ -73,6 +74,12 @@ final textTheme = theme.textTheme;
   build. Não guardar ThemeData em singleton, variável estática ou initState:
   a interface precisa reagir a mudanças de tema e ao contexto mais próximo.
 - Antes de criar uma tela, consultar o tema, tokens e componentes existentes.
+- Usar o AppProvider para escolher o modo; a preferência é restaurada antes do
+  primeiro frame e persistida separadamente da sessão. Logout não a apaga.
+  Flags de disponibilidade são apenas de código. Desabilitar uma escolha manual
+  não restringe as paletas usadas por Sistema; manter ao menos um modo habilitado.
+- Os métodos de alteração retornam Future<bool>. Tratar falhas de persistência
+  sem desfazer a escolha em memória nem bloquear a inicialização do aplicativo.
 - Na implementação da fundação visual, centralizar cores semânticas, tipografia,
   espaçamentos, raios e durações em `app/theme`. Usar ThemeExtension para valores
   específicos do MoveMind que não se encaixem em ColorScheme/TextTheme.
@@ -105,6 +112,11 @@ negócio nem um componente obrigatório para toda página.
   AuthShell e AppShell ainda não foram implementados; surgirão com os protótipos.
 
 ## Fluxo de implementação das telas
+
+Para o processo enxuto e a organização das referências, consulte
+[`design/SCREEN-IMPLEMENTATION-WORKFLOW.md`](design/SCREEN-IMPLEMENTATION-WORKFLOW.md).
+Em telas simples já autorizadas, não exigir uma etapa formal de proposta;
+esclarecer apenas decisões pendentes que possam mudar o resultado.
 
 1. Ler a print aprovada, o prompt correspondente em `design/stitch-prompts` e o
    código atual. Analisar uma tela ou um pequeno fluxo relacionado, incluindo

@@ -3,13 +3,23 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'app/app.dart';
 import 'app/app_providers.dart';
+import 'app/theme/app_font_licenses.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerAppFontLicenses();
   await dotenv.load(fileName: '.env');
 
+  final appProvider = createAppProvider();
+  await appProvider.initialize();
   final authStore = createAuthStore();
-  runApp(AppProviders(authStore: authStore, child: const MyApp()));
+  runApp(
+    AppProviders(
+      appProvider: appProvider,
+      authStore: authStore,
+      child: const MyApp(),
+    ),
+  );
 
   await authStore.initialize();
 }
