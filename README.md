@@ -49,7 +49,7 @@ Copie `.env.example` para `.env` e configure a URL acessível pelo dispositivo:
 ```env
 APP_NAME=MoveMind
 APP_DEBUG=true
-API_BASE_URL=http://10.0.2.2:7077
+API_BASE_URL=http://10.0.2.2:5013
 API_TIMEOUT_SECONDS=15
 ```
 
@@ -57,6 +57,30 @@ API_TIMEOUT_SECONDS=15
 físico, configure o endereço acessível da API. HTTP sem TLS está liberado somente
 no manifesto de debug do Android. O `.env` não é versionado e não deve conter
 segredos de servidor; ele é incluído como asset do aplicativo.
+
+### Desenvolvimento com ngrok
+
+Com a API MoveMind executando no perfil `Development` (HTTPS `7077`, HTTP
+`5013`), abra um túnel em outro terminal, usando seu domínio atribuído:
+
+```powershell
+ngrok http https://localhost:7077 --host-header=localhost:7077 --url=https://seu-dominio.ngrok-free.dev
+```
+
+Defina `API_BASE_URL=https://seu-dominio.ngrok-free.dev` no `.env`. O comando
+fica comentado nesse arquivo e no `.env.example`; não é executado pelo app.
+Após mudar a URL, reinicie o aplicativo para recarregar o ambiente.
+
+O `ApiClient` inclui `ngrok-skip-browser-warning: true` em GET/POST/PUT/DELETE
+para subdomínios de `ngrok-free.dev`, `ngrok-free.app`, `ngrok.dev`, `ngrok.app`
+e `ngrok.io`, preservando os headers JSON/Bearer. Isso evita a página de aviso
+do ngrok, conforme sua [documentação](https://ngrok.com/docs/pricing-limits/free-plan-limits).
+URLs normais não recebem esse header. Não há mudança nos services de features.
+
+O túnel deve apontar para o backend MoveMind, não para a UB. Ao reutilizar o
+mesmo domínio entre projetos, confira qual backend ele está expondo. O `.env`
+continua fora do Git; não copie authtokens do ngrok para o app. O ngrok deve
+estar instalado e autenticado na máquina, sem desativar a validação TLS no app.
 
 ## Autenticação atual
 

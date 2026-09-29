@@ -12,13 +12,77 @@ void main() {
     String? token,
     Future<void> Function()? unauthorized,
     Duration timeout = const Duration(seconds: 1),
+    String baseUrl = 'http://localhost:5013',
   }) => ApiClient(
-    baseUrl: 'http://localhost:5013',
+    baseUrl: baseUrl,
     timeout: timeout,
     tokenProvider: () => token,
     onUnauthorized: unauthorized ?? () async {},
     httpClient: MockClient(handler),
   );
+
+  for (final host in [
+    'movemind.ngrok-free.dev',
+    'movemind.ngrok-free.app',
+    'movemind.ngrok.dev',
+    'movemind.ngrok.app',
+    'MOVEMIND.NGROK.IO',
+  ]) {
+    test('sends ngrok bypass for $host', () async {
+      final client = clientFor((request) async {
+        expect(request.headers['ngrok-skip-browser-warning'], 'true');
+        expect(request.headers['Accept'], 'application/json');
+        expect(request.headers.containsKey('Authorization'), isFalse);
+        return jsonResponse(envelope(null));
+      }, baseUrl: 'https://$host');
+      await client.get('/api/v1/auth/session');
+    });
+  }
+
+  for (final baseUrl in [
+    'http://localhost:5013',
+    'https://api.example.com',
+    'https://ngrok-service.example.com',
+    'https://movemind.ngrok-free.dev.example.com',
+  ]) {
+    test(
+      'omits ngrok bypass for $baseUrl, even with ngrok in the path',
+      () async {
+        final client = clientFor((request) async {
+          expect(
+            request.headers.containsKey('ngrok-skip-browser-warning'),
+            isFalse,
+          );
+          return jsonResponse(envelope(null));
+        }, baseUrl: baseUrl);
+        await client.get('/ngrok/resource');
+      },
+    );
+  }
+
+  test('ngrok bypass covers all verbs and preserves JSON and Bearer', () async {
+    final methods = <String>[];
+    final client = clientFor(
+      (request) async {
+        methods.add(request.method);
+        expect(request.headers['ngrok-skip-browser-warning'], 'true');
+        expect(request.headers['Authorization'], 'Bearer test-token');
+        expect(request.headers['Accept'], 'application/json');
+        if (request.method == 'POST' || request.method == 'PUT') {
+          expect(request.headers['Content-Type'], contains('application/json'));
+          expect(request.body, '{"id":1}');
+        }
+        return jsonResponse(envelope(null));
+      },
+      baseUrl: 'https://movemind.ngrok-free.dev',
+      token: 'test-token',
+    );
+    await client.get('/resource');
+    await client.post('/resource', body: {'id': 1});
+    await client.put('/resource', body: {'id': 1});
+    await client.delete('/resource');
+    expect(methods, ['GET', 'POST', 'PUT', 'DELETE']);
+  });
 
   test('parses a successful envelope', () async {
     final client = clientFor((_) async => jsonResponse(envelope({'id': 1})));
@@ -69,26 +133,29 @@ void main() {
     expect(notifications, 1);
   });
 
-  test('notifies an authenticated 401 even when its body is malformed', () async {
-    var notifications = 0;
-    final client = clientFor(
-      (_) async => http.Response('not-json', 401),
-      token: 'token',
-      unauthorized: () async => notifications++,
-    );
+  test(
+    'notifies an authenticated 401 even when its body is malformed',
+    () async {
+      var notifications = 0;
+      final client = clientFor(
+        (_) async => http.Response('not-json', 401),
+        token: 'token',
+        unauthorized: () async => notifications++,
+      );
 
-    await expectLater(
-      client.get('/private'),
-      throwsA(
-        isA<ApiException>().having(
-          (e) => e.type,
-          'type',
-          ApiErrorType.invalidResponse,
+      await expectLater(
+        client.get('/private'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiErrorType.invalidResponse,
+          ),
         ),
-      ),
-    );
-    expect(notifications, 1);
-  });
+      );
+      expect(notifications, 1);
+    },
+  );
 
   test('maps ProblemDetails and malformed success responses', () async {
     final problem = clientFor(

@@ -50,8 +50,11 @@ class ApiClient {
     if (hasToken) headers['Authorization'] = 'Bearer $token';
 
     try {
-      final request = http.Request(method, _buildUri(path))
-        ..headers.addAll(headers);
+      final uri = _buildUri(path);
+      if (_isNgrokHost(uri.host)) {
+        headers['ngrok-skip-browser-warning'] = 'true';
+      }
+      final request = http.Request(method, uri)..headers.addAll(headers);
       if (body != null) request.body = jsonEncode(body);
       final streamed = await _httpClient.send(request).timeout(_timeout);
       final response = await http.Response.fromStream(streamed);
@@ -94,6 +97,17 @@ class ApiClient {
   Uri _buildUri(String path) {
     final normalizedPath = path.startsWith('/') ? path : '/$path';
     return Uri.parse('$_baseUrl$normalizedPath');
+  }
+
+  static bool _isNgrokHost(String host) {
+    final normalized = host.toLowerCase();
+    return const [
+      'ngrok-free.dev',
+      'ngrok-free.app',
+      'ngrok.dev',
+      'ngrok.app',
+      'ngrok.io',
+    ].any((domain) => normalized.endsWith('.$domain'));
   }
 
   Future<ApiResponse<dynamic>> _handleResponse(
