@@ -27,8 +27,12 @@ void main() {
     await tester.pumpWidget(
       _testApp(store, const MyApp(), wrapMaterial: false),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Preparando seu dia'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
     await store.initialize();
+    await tester.pump(const Duration(milliseconds: 399));
+    expect(find.text('Preparando seu dia'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Entrar'), findsOneWidget);
     expect(find.text('Login de desenvolvimento'), findsNothing);
@@ -65,6 +69,8 @@ void main() {
     await tester.pumpWidget(
       _testApp(store, const MyApp(), wrapMaterial: false, appProvider: app),
     );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Email: usuario@movemind.local'), findsOneWidget);
     expect(find.text('Perfis: Usuario'), findsOneWidget);
@@ -95,10 +101,8 @@ void main() {
         authStore: store,
         child: MaterialApp(
           initialRoute: AppRoutes.login,
-          onGenerateRoute: (settings) => RouteGenerator.generateRoute(
-            settings,
-            isAuthenticated: store.isAuthenticated,
-          ),
+          onGenerateRoute: (settings) =>
+              RouteGenerator.generateRoute(settings, authStatus: store.status),
         ),
       ),
     );

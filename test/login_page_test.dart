@@ -64,12 +64,22 @@ void main() {
       (brand.image as AssetImage).assetName,
       'assets/brand/logo-horizontal-dark.png',
     );
+    expect(
+      tester.getCenter(find.byKey(const Key('login.logo'))).dx,
+      closeTo(tester.getCenter(find.byKey(const Key('login.hero'))).dx, 0.1),
+    );
     expect(find.text('Bem-vindo de volta'), findsOneWidget);
     expect(find.text('Entre para continuar seu ritmo.'), findsOneWidget);
     expect(find.text('Seus dados permanecem protegidos.'), findsOneWidget);
     expect(find.text('Esqueceu a senha?'), findsNothing);
     expect(find.textContaining('Google'), findsNothing);
     expect(find.textContaining('Criar agora'), findsNothing);
+    expect(find.text('seu@email.com'), findsOneWidget);
+    expect(find.text('Digite sua senha'), findsOneWidget);
+    final photoRect = tester.getRect(find.byKey(const Key('login.hero')));
+    final formRect = tester.getRect(find.byKey(const Key('login.form')));
+    expect(photoRect.bottom, greaterThan(formRect.top));
+    expect(photoRect.bottom, lessThan(formRect.bottom));
     expect(
       tester
           .widget<TextFormField>(find.byType(TextFormField).first)
@@ -96,6 +106,10 @@ void main() {
     expect(
       (brand.image as AssetImage).assetName,
       'assets/brand/logo-horizontal-light.png',
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('login.logo'))).dx,
+      closeTo(tester.getCenter(find.byKey(const Key('login.hero'))).dx, 0.1),
     );
     expect(find.byKey(const Key('login.form')), findsOneWidget);
     expect(find.text('Bem-vindo de volta'), findsOneWidget);
@@ -323,7 +337,12 @@ void main() {
     });
   }
 
-  for (final size in [const Size(360, 780), const Size(390, 844)]) {
+  for (final size in [
+    const Size(360, 780),
+    const Size(375, 812),
+    const Size(390, 844),
+    const Size(844, 390),
+  ]) {
     for (final brightness in [Brightness.dark, Brightness.light]) {
       testWidgets(
         '${brightness.name} login works at ${size.width}dp with keyboard',

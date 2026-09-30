@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,11 @@ import 'package:movemind/features/auth/models/auth_models.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 
 import 'test_helpers.dart';
+
+class _FailingClearStorage extends MemorySessionStorage {
+  @override
+  Future<void> clear() async => throw StateError('Secure storage failed');
+}
 
 void main() {
   test('serializes login using the backend contract', () {
@@ -97,13 +103,56 @@ void main() {
     await store.initialize();
     expect(requests, 0);
     expect(storage.value, isNull);
+    expect(store.status, AuthStatus.sessionExpired);
+  });
+
+  test('missing session goes to login without an expiration warning', () async {
+    final store = buildAuthStore(
+      storage: MemorySessionStorage(),
+      handler: (_) async => jsonResponse(envelope(sessionPayload())),
+    );
+    await store.initialize();
     expect(store.status, AuthStatus.unauthenticated);
+    expect(store.errorMessage, isNull);
+  });
+
+  test('API denial of a saved session shows expiration', () async {
+    final storage = MemorySessionStorage()
+      ..value = StoredSession(
+        token: 'saved-token',
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      );
+    final store = buildAuthStore(
+      storage: storage,
+      handler: (_) async =>
+          jsonResponse(envelope({...sessionPayload(), 'autenticado': false})),
+    );
+    await store.initialize();
+    expect(store.status, AuthStatus.sessionExpired);
+    expect(storage.value, isNull);
+  });
+
+  test('failed secure deletion never reopens the protected session', () async {
+    final storage = _FailingClearStorage()
+      ..value = StoredSession(
+        token: 'saved-token',
+        expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+      );
+    final store = buildAuthStore(
+      storage: storage,
+      handler: (_) async => jsonResponse(envelope(sessionPayload())),
+    );
+    await store.initialize();
+    expect(store.status, AuthStatus.sessionExpired);
+    expect(store.token, isNull);
+    expect(store.isAuthenticated, isFalse);
   });
 
   test('rejected or unreachable session clears local authentication', () async {
-    for (final response in <http.Response>[
-      http.Response('', 401),
-      http.Response('', 503),
+    for (final (response, expectedStatus) in <(http.Response, AuthStatus)>[
+      (http.Response('', 401), AuthStatus.sessionExpired),
+      (http.Response('<html>not json</html>', 401), AuthStatus.sessionExpired),
+      (http.Response('', 503), AuthStatus.unauthenticated),
     ]) {
       final storage = MemorySessionStorage()
         ..value = StoredSession(
@@ -115,10 +164,39 @@ void main() {
         handler: (_) async => response,
       );
       await store.initialize();
-      expect(store.status, AuthStatus.unauthenticated);
+      expect(store.status, expectedStatus);
       expect(storage.value, isNull);
+      expect(storage.clearCount, 1);
     }
   });
+
+  test(
+    'late validation success cannot reopen a session invalidated by 401',
+    () async {
+      final storage = MemorySessionStorage()
+        ..value = StoredSession(
+          token: 'saved-token',
+          expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+        );
+      final requestStarted = Completer<void>();
+      final response = Completer<http.Response>();
+      final store = buildAuthStore(
+        storage: storage,
+        handler: (_) {
+          requestStarted.complete();
+          return response.future;
+        },
+      );
+      final initialization = store.initialize();
+      await requestStarted.future;
+      await store.handleUnauthorized();
+      response.complete(jsonResponse(envelope(sessionPayload())));
+      await initialization;
+      expect(store.status, AuthStatus.sessionExpired);
+      expect(store.token, isNull);
+      expect(storage.clearCount, 1);
+    },
+  );
 
   test('401 during bootstrap clears and notifies only once', () async {
     final storage = MemorySessionStorage()
@@ -136,18 +214,29 @@ void main() {
 
     expect(storage.clearCount, 1);
     expect(notifications, 1);
-    expect(store.status, AuthStatus.unauthenticated);
-    expect(store.errorMessage, 'Sua sessao expirou. Entre novamente.');
+    expect(store.status, AuthStatus.sessionExpired);
+    expect(store.errorMessage, isNull);
   });
 
   test('concurrent unauthorized notifications share a single clear', () async {
-    final storage = MemorySessionStorage();
+    final storage = MemorySessionStorage()
+      ..value = StoredSession(
+        token: 'saved-token',
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      );
     final store = buildAuthStore(
       storage: storage,
-      handler: (_) async => jsonResponse(envelope(null)),
+      handler: (_) async => jsonResponse(envelope(sessionPayload())),
     );
+    await store.initialize();
     final before = storage.clearCount;
     await Future.wait([store.handleUnauthorized(), store.handleUnauthorized()]);
+    expect(storage.clearCount, before + 1);
+    expect(store.status, AuthStatus.sessionExpired);
+    store.acknowledgeSessionExpiration();
+    expect(store.status, AuthStatus.unauthenticated);
+    await store.handleUnauthorized();
+    expect(store.status, AuthStatus.unauthenticated);
     expect(storage.clearCount, before + 1);
   });
 

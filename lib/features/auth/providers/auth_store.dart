@@ -6,7 +6,13 @@ import '../data/auth_service.dart';
 import '../models/auth_models.dart';
 import '../models/user_model.dart';
 
-enum AuthStatus { initializing, unauthenticated, authenticating, authenticated }
+enum AuthStatus {
+  initializing,
+  unauthenticated,
+  authenticating,
+  authenticated,
+  sessionExpired,
+}
 
 class AuthStore extends ChangeNotifier {
   AuthStore({
@@ -41,16 +47,21 @@ class AuthStore extends ChangeNotifier {
     if (_status != AuthStatus.initializing) return;
     try {
       final stored = await _sessionStorage.read();
-      if (stored == null || !stored.expiresAt.isAfter(DateTime.now().toUtc())) {
+      if (stored == null) {
         await _clearSession(errorMessage: null);
+        return;
+      }
+      if (!stored.expiresAt.isAfter(DateTime.now().toUtc())) {
+        await _clearSession(nextStatus: AuthStatus.sessionExpired);
         return;
       }
       _token = stored.token;
       final session = await _authService.validateSession();
+      // Outra requisicao pode ter invalidado a sessao enquanto a validacao
+      // ainda aguardava resposta. Nunca reabra a area protegida nesse caso.
+      if (_status != AuthStatus.initializing) return;
       if (!session.authenticated) {
-        await _clearSession(
-          errorMessage: 'Sua sessao expirou. Entre novamente.',
-        );
+        await _clearSession(nextStatus: AuthStatus.sessionExpired);
         return;
       }
       _sessionInfo = session;
@@ -58,14 +69,12 @@ class AuthStore extends ChangeNotifier {
       _errorMessage = null;
       notifyListeners();
     } on ApiException catch (error) {
-      // O ApiClient ja invalidou a sessao quando recebeu 401 com Bearer.
-      // Evita uma segunda limpeza e uma segunda notificacao no bootstrap.
-      if (error.type == ApiErrorType.unauthorized &&
-          _status == AuthStatus.unauthenticated) {
-        return;
-      }
+      // O ApiClient pode ter invalidado a sessao antes mesmo de interpretar
+      // um corpo 401 malformado. Nao reverta a expiracao nem limpe duas vezes.
+      if (_status != AuthStatus.initializing) return;
       await _clearSession(errorMessage: error.message);
     } catch (_) {
+      if (_status != AuthStatus.initializing) return;
       await _clearSession(
         errorMessage: 'Nao foi possivel validar sua sessao. Entre novamente.',
       );
@@ -73,7 +82,7 @@ class AuthStore extends ChangeNotifier {
   }
 
   Future<bool> login({required String email, required String password}) async {
-    if (_status == AuthStatus.authenticating) return false;
+    if (_status != AuthStatus.unauthenticated) return false;
     _status = AuthStatus.authenticating;
     _errorMessage = null;
     notifyListeners();
@@ -110,12 +119,18 @@ class AuthStore extends ChangeNotifier {
 
   Future<void> logout() => _clearSession(errorMessage: null);
 
+  void acknowledgeSessionExpiration() {
+    if (_status != AuthStatus.sessionExpired) return;
+    _status = AuthStatus.unauthenticated;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   Future<void> handleUnauthorized() {
     final ongoing = _unauthorizedOperation;
     if (ongoing != null) return ongoing;
-    final operation = _clearSession(
-      errorMessage: 'Sua sessao expirou. Entre novamente.',
-    );
+    if (_token == null) return Future<void>.value();
+    final operation = _clearSession(nextStatus: AuthStatus.sessionExpired);
     _unauthorizedOperation = operation;
     return operation.whenComplete(() {
       if (identical(_unauthorizedOperation, operation)) {
@@ -124,14 +139,21 @@ class AuthStore extends ChangeNotifier {
     });
   }
 
-  Future<void> _clearSession({required String? errorMessage}) async {
+  Future<void> _clearSession({
+    String? errorMessage,
+    AuthStatus nextStatus = AuthStatus.unauthenticated,
+  }) async {
     _token = null;
     _user = null;
     _sessionInfo = null;
     _userRoles = const [];
     _errorMessage = errorMessage;
-    _status = AuthStatus.unauthenticated;
-    await _sessionStorage.clear();
+    _status = nextStatus;
+    try {
+      await _sessionStorage.clear();
+    } catch (_) {
+      // A sessão em memória permanece inválida mesmo se a exclusão falhar.
+    }
     notifyListeners();
   }
 }

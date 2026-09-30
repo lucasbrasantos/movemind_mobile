@@ -1,8 +1,8 @@
 # MoveMind Mobile
 
 Cliente Flutter do MoveMind, organizado por features. A base atual integra
-login e sessão à API. O Login usa a direção Vitalidade Imersiva; as demais
-telas do protótipo Stitch serão implementadas a partir dessa estrutura.
+login e sessão à API. Login, Startup e Sessão expirada usam a direção
+Vitalidade Imersiva; as demais telas do protótipo Stitch virão depois.
 
 ## Estrutura
 
@@ -13,6 +13,7 @@ lib/
     app.dart
     app_providers.dart
     app_provider.dart
+    debug/
     routes/
     theme/
   core/
@@ -51,12 +52,25 @@ APP_NAME=MoveMind
 APP_DEBUG=true
 API_BASE_URL=http://10.0.2.2:5013
 API_TIMEOUT_SECONDS=15
+DEBUG_SCREENS=false
+CURRENT_SCREEN=1
 ```
 
 `10.0.2.2` referencia a máquina hospedeira no emulador Android. Em dispositivo
 físico, configure o endereço acessível da API. HTTP sem TLS está liberado somente
 no manifesto de debug do Android. O `.env` não é versionado e não deve conter
 segredos de servidor; ele é incluído como asset do aplicativo.
+
+### Prévia de telas em desenvolvimento
+
+Defina `DEBUG_SCREENS=true` no `.env` para mostrar o botão de prévia (ícone de
+olho) na barra superior da Home, após login. `CURRENT_SCREEN=1` mostra Sessão
+expirada; `CURRENT_SCREEN=2` mostra Startup. Outros números exibem uma instrução
+de configuração. A prévia não expira nem limpa a sessão: “Entrar novamente”
+fecha apenas a prévia. Ela também pode ser fechada pelo botão superior ou pelo
+gesto de voltar. Reinicie o app após alterar o `.env`; hot reload não recarrega
+esse asset. O botão e a rota só existem em builds debug, mesmo se a flag for
+ativada por engano em release.
 
 ### Desenvolvimento com ngrok
 
@@ -84,13 +98,17 @@ estar instalado e autenticado na máquina, sem desativar a validação TLS no ap
 
 ## Autenticação atual
 
-1. O app apresenta carregamento enquanto verifica a sessão armazenada.
+1. A Startup aparece por pelo menos 400 ms após o primeiro frame, enquanto a
+   sessão é verificada sem atrasar a requisição.
 2. Um token local não expirado é validado em `GET /api/v1/auth/session`.
-3. Sem sessão válida, apresenta o login por e-mail e senha.
+3. Sem sessão armazenada, apresenta o login por e-mail e senha. Token local
+   vencido, sessão negada pela API ou 401 autenticado exibem Sessão expirada;
+   “Entrar novamente” leva ao Login sem retornar à área protegida.
 4. O login usa `POST /api/v1/auth/login` e salva token/expiração com
    `flutter_secure_storage`.
-5. O estado autenticado apresenta a Home inicial. Logout ou 401 autenticado
-   encerram a sessão e limpam o armazenamento.
+5. O estado autenticado apresenta a Home inicial. Logout vai ao Login. Falhas
+   de rede/5xx na validação mantêm o comportamento atual: limpam a sessão e
+   mostram o erro no Login, sem classificá-lo como expiração.
 
 Os providers recebem dependências pela composição em `app/app_providers.dart`.
 O cliente HTTP mantém callbacks para obter o token e invalidar a sessão, sem
@@ -168,6 +186,22 @@ e pode perder nitidez em telas de alta densidade; será revisada com a referênc
 visual. O layout é único para Dark e Light, sem seletor de tema nesta etapa.
 Cadastro, recuperação de senha e login social exibidos na referência não
 foram adicionados, pois não integram o fluxo real aprovado.
+
+A Startup usa o logomark e `assets/images/water-molecule.png` como arte
+decorativa com pulso suave, além de um indicador indeterminado. Com redução de
+movimento, arte e indicador ficam estáticos.
+Sessão expirada usa uma ilustração vetorial construída em Flutter e uma única
+ação real. Ambas compartilham a composição entre Dark e Light; splash e ícones
+nativos continuam seguindo a aparência do sistema.
+
+No Login, a foto continua atrás do início do card e desvanece gradualmente.
+Os controles do efeito estão no início de `login_page.dart`:
+`_formOverlap` sobe o card sobre a foto (reduzido automaticamente em espaços
+apertados), `_photoFadeIntoForm` prolonga a foto atrás dele, `scrimAlphas`
+controla quanto o fundo cobre a imagem (menor = foto mais visível) e os
+`stops` do gradiente definem onde a transição acelera. O valor intermediário
+`0.55` é o ajuste visual atual; diminuir esse ponto antecipa a transição e
+aumentá-lo a desloca para mais perto do fim da foto.
 
 ## Validação
 

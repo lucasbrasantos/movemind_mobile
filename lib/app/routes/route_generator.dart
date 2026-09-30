@@ -1,31 +1,29 @@
 import 'package:flutter/material.dart';
 
+import '../../core/config/app_config.dart';
 import '../../features/auth/pages/login_page.dart';
+import '../../features/auth/pages/session_expired_page.dart';
+import '../../features/auth/providers/auth_store.dart';
 import '../../features/home/pages/home_page.dart';
+import '../../features/startup/pages/session_loading_page.dart';
+import '../debug/debug_screen_preview_page.dart';
 import 'app_routes.dart';
 
 class RouteGenerator {
-  static final Set<String> _publicRoutes = {AppRoutes.login};
-
   static Route<dynamic> generateRoute(
     RouteSettings settings, {
-    required bool isAuthenticated,
+    required AuthStatus authStatus,
   }) {
-    final routeName = settings.name ?? AppRoutes.home;
-    final isPublic = _publicRoutes.contains(routeName);
-    if (routeName == AppRoutes.login && isAuthenticated) {
-      return MaterialPageRoute(builder: (_) => const HomePage());
-    }
-    if (!isPublic && !isAuthenticated) {
-      return MaterialPageRoute(builder: (_) => const LoginPage());
-    }
-
-    switch (routeName) {
-      case AppRoutes.login:
-        return MaterialPageRoute(builder: (_) => const LoginPage());
-      case AppRoutes.home:
-      default:
-        return MaterialPageRoute(builder: (_) => const HomePage());
-    }
+    final page = switch (authStatus) {
+      AuthStatus.initializing => const SessionLoadingPage(),
+      AuthStatus.sessionExpired => const SessionExpiredPage(),
+      AuthStatus.unauthenticated ||
+      AuthStatus.authenticating => const LoginPage(),
+      AuthStatus.authenticated =>
+        settings.name == AppRoutes.debugPreview && AppConfig.debugScreensEnabled
+            ? const DebugScreenPreviewPage()
+            : const HomePage(),
+    };
+    return MaterialPageRoute(settings: settings, builder: (_) => page);
   }
 }

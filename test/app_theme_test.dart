@@ -33,7 +33,7 @@ Future<void> _pumpApp(WidgetTester tester, AppProvider app) async {
 }
 
 Brightness _brightness(WidgetTester tester) =>
-    Theme.of(tester.element(find.byType(LoginPage))).brightness;
+    Theme.of(tester.element(find.byType(Scaffold).first)).brightness;
 
 void main() {
   testWidgets('bundles and registers the local font licenses', (tester) async {
@@ -80,6 +80,10 @@ void main() {
         );
         expect(_contrast(scheme.outline, input), greaterThanOrEqualTo(3));
         expect(_contrast(scheme.primary, input), greaterThanOrEqualTo(3));
+        expect(
+          _contrast(scheme.tertiary, theme.scaffoldBackgroundColor),
+          greaterThanOrEqualTo(3),
+        );
         expect(theme.textTheme.headlineSmall!.fontFamily, 'Montserrat');
         expect(theme.textTheme.bodyMedium!.fontFamily, 'BeVietnamPro');
         final overlay = AppTheme.systemOverlayStyle(theme.brightness);
@@ -128,6 +132,8 @@ void main() {
       await app.initialize();
       await _pumpApp(tester, app);
       expect(_brightness(tester), Brightness.dark);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await app.setThemeMode(ThemeMode.light);
       await tester.pumpAndSettle();
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;

@@ -13,6 +13,7 @@ class AppTheme {
     text: Color(0xFF10213A),
     muted: Color(0xFF52637A),
     primary: Color(0xFF1769AA),
+    vitalAccent: Color(0xFF187A47),
     onPrimary: Color(0xFFFFFFFF),
     outline: Color(0xFF788CA3),
     decorativeOutline: Color(0xFFCBD8E6),
@@ -24,6 +25,7 @@ class AppTheme {
     text: Color(0xFFDAE6FF),
     muted: Color(0xFF98ACD1),
     primary: Color(0xFF81B6FF),
+    vitalAccent: Color(0xFF66E48C),
     onPrimary: Color(0xFF003362),
     outline: Color(0xFF627DA5),
     decorativeOutline: Color(0xFF354868),
@@ -51,6 +53,7 @@ class AppTheme {
           brightness: brightness,
         ).copyWith(
           primary: palette.primary,
+          tertiary: palette.vitalAccent,
           onPrimary: palette.onPrimary,
           surface: palette.surface,
           onSurface: palette.text,
@@ -195,6 +198,7 @@ class _Palette {
     required this.text,
     required this.muted,
     required this.primary,
+    required this.vitalAccent,
     required this.onPrimary,
     required this.outline,
     required this.decorativeOutline,
@@ -205,6 +209,7 @@ class _Palette {
   final Color text;
   final Color muted;
   final Color primary;
+  final Color vitalAccent;
   final Color onPrimary;
   final Color outline;
   final Color decorativeOutline;

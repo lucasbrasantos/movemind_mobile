@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../features/auth/pages/login_page.dart';
+import '../features/auth/pages/session_expired_page.dart';
 import '../features/auth/providers/auth_store.dart';
 import '../features/home/pages/home_page.dart';
 import '../features/startup/pages/session_loading_page.dart';
@@ -11,19 +14,60 @@ import 'routes/route_generator.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_tokens.dart';
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  static const _minimumStartupDuration = Duration(milliseconds: 400);
+  final _startupNavigatorKey = GlobalKey<NavigatorState>();
+  final _loginNavigatorKey = GlobalKey<NavigatorState>();
+  final _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  final _expiredNavigatorKey = GlobalKey<NavigatorState>();
+  Timer? _startupTimer;
+  bool _minimumStartupElapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _startupTimer = Timer(_minimumStartupDuration, () {
+        if (mounted) setState(() => _minimumStartupElapsed = true);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _startupTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Consumer2<AppProvider, AuthStore>(
       builder: (context, app, auth, _) {
+        final visibleStatus = _minimumStartupElapsed
+            ? auth.status
+            : AuthStatus.initializing;
+        final navigatorKey = switch (visibleStatus) {
+          AuthStatus.initializing => _startupNavigatorKey,
+          AuthStatus.unauthenticated ||
+          AuthStatus.authenticating => _loginNavigatorKey,
+          AuthStatus.authenticated => _authenticatedNavigatorKey,
+          AuthStatus.sessionExpired => _expiredNavigatorKey,
+        };
         return MaterialApp(
           title: app.brandName,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: app.themeMode,
+          navigatorKey: navigatorKey,
           themeAnimationDuration:
               (MediaQuery.maybeOf(context)?.disableAnimations ?? false)
               ? Duration.zero
@@ -35,16 +79,15 @@ class MyApp extends StatelessWidget {
               child: child ?? const SizedBox.shrink(),
             );
           },
-          home: switch (auth.status) {
+          home: switch (visibleStatus) {
             AuthStatus.initializing => const SessionLoadingPage(),
             AuthStatus.unauthenticated ||
             AuthStatus.authenticating => const LoginPage(),
             AuthStatus.authenticated => const HomePage(),
+            AuthStatus.sessionExpired => const SessionExpiredPage(),
           },
-          onGenerateRoute: (settings) => RouteGenerator.generateRoute(
-            settings,
-            isAuthenticated: auth.isAuthenticated,
-          ),
+          onGenerateRoute: (settings) =>
+              RouteGenerator.generateRoute(settings, authStatus: visibleStatus),
         );
       },
     );

@@ -1,9 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppConfig {
   static String get appName => dotenv.env['APP_NAME'] ?? 'MoveMind';
 
   static bool get isDebugEnabled => _parseBool(dotenv.env['APP_DEBUG']);
+
+  /// Previews exist only in debug builds and behind an explicit local flag.
+  static bool get debugScreensEnabled =>
+      kDebugMode && _parseBool(dotenv.env['DEBUG_SCREENS']);
+
+  static int? get currentDebugScreen =>
+      int.tryParse(dotenv.env['CURRENT_SCREEN']?.trim() ?? '');
 
   static String get apiBaseUrl {
     final value = dotenv.env['API_BASE_URL']?.trim();

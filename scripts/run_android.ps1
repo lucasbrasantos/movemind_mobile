@@ -18,10 +18,10 @@ Show-ContextSummary `
     -Version $version `
     -ApiBaseUrl $apiBaseUrl
 
-if (-not (Read-Confirmation 'Iniciar o aplicativo?')) {
-    Write-Host 'Operacao cancelada pelo usuario.' -ForegroundColor Yellow
-    exit 0
-}
+# if (-not (Read-Confirmation 'Iniciar o aplicativo?')) {
+#     Write-Host 'Operacao cancelada pelo usuario.' -ForegroundColor Yellow
+#     exit 0
+# }
 
 Invoke-Flutter -WorkingDirectory $context.AppPath -Arguments @('pub', 'get')
 Invoke-Flutter -WorkingDirectory $context.AppPath -Arguments (Get-RunArguments -Context $context)

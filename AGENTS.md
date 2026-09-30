@@ -6,11 +6,15 @@ Aplicativo Flutter organizado por features, com Provider, http, flutter_dotenv,
 flutter_secure_storage, shared_preferences e flutter_svg. Autenticação real pela API, persistência
 segura de sessão, restauração inicial e logout já estão implementados.
 
-O Login usa uma composição única Vitalidade Imersiva em Dark e Light, com imagem
-local e autenticação real; a Home ainda usa a interface inicial. A direção
+Login, Startup e Sessão expirada usam composições únicas Vitalidade Imersiva em
+Dark e Light; a Home ainda usa a interface inicial. A direção
 visual está documentada em `design/stitch-prompts/`. A base global de temas
 Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; os demais
 layouts e o seletor visual de tema ainda serão implementados.
+
+Para conferir telas sem alterar autenticação, builds debug aceitam
+`DEBUG_SCREENS=true` e `CURRENT_SCREEN=1` (Sessão expirada) ou `2` (Startup)
+no `.env`. A prévia é acessada na Home autenticada e não entra em release.
 
 ## Organização
 

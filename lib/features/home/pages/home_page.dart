@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/app_provider.dart';
+import '../../../app/routes/app_routes.dart';
+import '../../../core/config/app_config.dart';
 import '../../../shared/widgets/app_scaffold.dart';
 import '../../auth/providers/auth_store.dart';
 
@@ -21,6 +23,13 @@ class HomePage extends StatelessWidget {
     return AppScaffold(
       title: app.brandName,
       actions: [
+        if (AppConfig.debugScreensEnabled)
+          IconButton(
+            tooltip: 'Visualizar tela de teste',
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRoutes.debugPreview),
+            icon: const Icon(Icons.visibility_outlined),
+          ),
         IconButton(
           tooltip: 'Sair',
           onPressed: auth.logout,
