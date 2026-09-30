@@ -1,8 +1,8 @@
 # MoveMind Mobile
 
 Cliente Flutter do MoveMind, organizado por features. A base atual integra
-login e sessão à API; as telas do protótipo Stitch serão implementadas a partir
-dessa estrutura.
+login e sessão à API. O Login usa a direção Vitalidade Imersiva; as demais
+telas do protótipo Stitch serão implementadas a partir dessa estrutura.
 
 ## Estrutura
 
@@ -126,7 +126,8 @@ Falha de leitura inicia com o padrão; valores inválidos/desabilitados são
 corrigidos. Não há seletor visual nesta entrega.
 
 A troca global dura 250ms e respeita redução de animações. Ícones das barras do
-sistema acompanham o tema efetivo. Login e Home ainda mantêm o layout inicial.
+sistema acompanham o tema efetivo. O Login usa a mesma composição visual
+Vitalidade Imersiva em Dark e Light; a Home ainda mantém o layout inicial.
 
 Ao consumir o tema, usar variáveis locais no início do build, declarando somente
 as necessárias:
@@ -159,6 +160,14 @@ Para cada tela ou pequeno fluxo, comparar prints aprovadas, prompt, componentes
 e contratos existentes; apresentar a proposta e implementar o escopo autorizado.
 Usar tema e componentes comuns, extraindo padrões conforme a necessidade.
 As regras permanentes estão em [AGENTS.md](AGENTS.md).
+
+O Login usa a fotografia local `assets/images/drinking-water-1.png` e a variante
+da marca apropriada ao tema. Os caminhos ficam centralizados em `lib/app/app_images.dart`;
+o `pubspec.yaml` registra a pasta `assets/images/`. A fotografia atual tem 390×552px
+e pode perder nitidez em telas de alta densidade; será revisada com a referência
+visual. O layout é único para Dark e Light, sem seletor de tema nesta etapa.
+Cadastro, recuperação de senha e login social exibidos na referência não
+foram adicionados, pois não integram o fluxo real aprovado.
 
 ## Validação
 

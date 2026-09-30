@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/config/app_config.dart';
+import '../../../app/app_images.dart';
+import '../../../app/theme/app_tokens.dart';
 import '../providers/auth_store.dart';
 
 class LoginPage extends StatefulWidget {
@@ -15,6 +16,7 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _passwordVisible = false;
 
   @override
   void dispose() {
@@ -24,6 +26,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _handleLogin() async {
+    if (context.read<AuthStore>().isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     await context.read<AuthStore>().login(
@@ -38,104 +41,255 @@ class _LoginPageState extends State<LoginPage> {
     final scheme = theme.colorScheme;
     final auth = context.watch<AuthStore>();
 
+    final isDark = theme.brightness == Brightness.dark;
+    final scrimAlphas = isDark
+        ? const [0.52, 0.62, 0.97]
+        : const [0.78, 0.84, 0.98];
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: BorderSide(color: scheme.outlineVariant),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          AppConfig.appName,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Entre para acompanhar seus habitos',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: 'Email',
-                            prefixIcon: Icon(Icons.email_outlined),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Informe o email.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Senha',
-                            prefixIcon: Icon(Icons.lock_outline),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Informe a senha.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        if (auth.errorMessage != null)
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: scheme.errorContainer,
-                              borderRadius: BorderRadius.circular(16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(1);
+            final minimumHeroHeight = 260.0 + (textScale - 1).clamp(0, 2) * 300;
+            final heroHeight = (constraints.maxHeight * 0.38).clamp(
+              minimumHeroHeight,
+              minimumHeroHeight > 340 ? minimumHeroHeight : 340.0,
+            );
+            return SingleChildScrollView(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: heroHeight,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: Image.asset(
+                                AppImages.loginHero,
+                                key: const Key('login.hero'),
+                                fit: BoxFit.cover,
+                                alignment: Alignment.topCenter,
+                                excludeFromSemantics: true,
+                              ),
                             ),
-                            child: Text(
-                              auth.errorMessage!,
-                              style: TextStyle(color: scheme.onErrorContainer),
-                            ),
-                          ),
-                        if (auth.errorMessage != null)
-                          const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: auth.isLoading ? null : _handleLogin,
-                          child: auth.status == AuthStatus.authenticating
-                              ? const SizedBox(
-                                  height: 18,
-                                  width: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      scheme.surfaceContainerLowest.withValues(
+                                        alpha: scrimAlphas[0],
+                                      ),
+                                      scheme.surfaceContainerLowest.withValues(
+                                        alpha: scrimAlphas[1],
+                                      ),
+                                      scheme.surfaceContainerLowest.withValues(
+                                        alpha: scrimAlphas[2],
+                                      ),
+                                    ],
+                                    stops: const [0, 0.5, 1],
                                   ),
-                                )
-                              : const Text('Entrar'),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.xl,
+                                AppSpacing.xl,
+                                AppSpacing.xl,
+                                AppSpacing.lg,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Image.asset(
+                                    AppImages.logoHorizontal(theme.brightness),
+                                    key: const Key('login.logo'),
+                                    width: 200,
+                                    fit: BoxFit.contain,
+                                    alignment: Alignment.centerLeft,
+                                    semanticLabel: 'MoveMind',
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    'Bem-vindo de volta',
+                                    style: theme.textTheme.headlineMedium,
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    'Entre para continuar seu ritmo.',
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      Container(
+                        key: const Key('login.form'),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xl,
+                        ),
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          borderRadius: BorderRadius.circular(AppRadii.card),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text('E-mail', style: theme.textTheme.labelLarge),
+                              const SizedBox(height: AppSpacing.sm),
+                              Semantics(
+                                label: 'E-mail',
+                                child: TextFormField(
+                                  controller: _emailController,
+                                  keyboardType: TextInputType.emailAddress,
+                                  textInputAction: TextInputAction.next,
+                                  autofillHints: const [AutofillHints.email],
+                                  autovalidateMode: AutovalidateMode.onUnfocus,
+                                  decoration: const InputDecoration(
+                                    hintText: 'lucas@email.com',
+                                    prefixIcon: Icon(Icons.mail_outline),
+                                  ),
+                                  validator: (value) {
+                                    final email = value?.trim() ?? '';
+                                    if (email.isEmpty) {
+                                      return 'Informe o e-mail.';
+                                    }
+                                    if (!RegExp(
+                                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                                    ).hasMatch(email)) {
+                                      return 'Informe um e-mail válido.';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xl),
+                              Text('Senha', style: theme.textTheme.labelLarge),
+                              const SizedBox(height: AppSpacing.sm),
+                              Semantics(
+                                label: 'Senha',
+                                child: TextFormField(
+                                  controller: _passwordController,
+                                  obscureText: !_passwordVisible,
+                                  textInputAction: TextInputAction.done,
+                                  autofillHints: const [AutofillHints.password],
+                                  autovalidateMode: AutovalidateMode.onUnfocus,
+                                  onFieldSubmitted: (_) => _handleLogin(),
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(Icons.lock_outline),
+                                    suffixIcon: IconButton(
+                                      tooltip: _passwordVisible
+                                          ? 'Ocultar senha'
+                                          : 'Mostrar senha',
+                                      onPressed: () => setState(() {
+                                        _passwordVisible = !_passwordVisible;
+                                      }),
+                                      icon: Icon(
+                                        _passwordVisible
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                      ),
+                                    ),
+                                  ),
+                                  validator: (value) =>
+                                      value == null || value.isEmpty
+                                      ? 'Informe a senha.'
+                                      : null,
+                                ),
+                              ),
+                              if (auth.errorMessage != null) ...[
+                                const SizedBox(height: AppSpacing.lg),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.md,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: scheme.errorContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.control,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      auth.errorMessage!,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: scheme.onErrorContainer,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: AppSpacing.xl),
+                              ElevatedButton(
+                                onPressed: auth.isLoading ? null : _handleLogin,
+                                style: ElevatedButton.styleFrom(
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: auth.status == AuthStatus.authenticating
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: scheme.primary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: AppSpacing.sm),
+                                          Text(
+                                            'Entrando…',
+                                            style: theme.textTheme.labelLarge
+                                                ?.copyWith(
+                                                  color: scheme.onSurface,
+                                                ),
+                                          ),
+                                        ],
+                                      )
+                                    : const Text('Entrar'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.xl,
+                          AppSpacing.xxl,
+                          AppSpacing.xl,
+                          AppSpacing.xl,
+                        ),
+                        child: Text(
+                          'Seus dados permanecem protegidos.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

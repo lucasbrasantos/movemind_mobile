@@ -6,10 +6,11 @@ Aplicativo Flutter organizado por features, com Provider, http, flutter_dotenv,
 flutter_secure_storage, shared_preferences e flutter_svg. Autenticação real pela API, persistência
 segura de sessão, restauração inicial e logout já estão implementados.
 
-Login e Home ainda usam a interface inicial. A direção visual Vitalidade Imersiva
-está documentada em `design/stitch-prompts/`. A base global de temas Sistema,
-Dark e Light, fontes locais e tokens já está implementada em `app/theme`;
-os layouts do Stitch e o seletor visual de tema ainda serão implementados.
+O Login usa uma composição única Vitalidade Imersiva em Dark e Light, com imagem
+local e autenticação real; a Home ainda usa a interface inicial. A direção
+visual está documentada em `design/stitch-prompts/`. A base global de temas
+Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; os demais
+layouts e o seletor visual de tema ainda serão implementados.
 
 ## Organização
 
@@ -18,6 +19,7 @@ lib/
   main.dart                 # inicialização do Flutter, ambiente e sessão
   app/
     app.dart                # MaterialApp e seleção da tela conforme sessão
+    app_images.dart         # caminhos de imagens e variantes por tema
     app_providers.dart      # composição das dependências e providers globais
     app_provider.dart       # estado global de apresentação existente
     routes/                 # nomes de rotas e geração centralizada
@@ -74,6 +76,8 @@ final textTheme = theme.textTheme;
   build. Não guardar ThemeData em singleton, variável estática ou initState:
   a interface precisa reagir a mudanças de tema e ao contexto mais próximo.
 - Antes de criar uma tela, consultar o tema, tokens e componentes existentes.
+- Usar `AppImages` para caminhos de imagens; selecionar variantes da marca pela
+  luminosidade efetiva do tema, sem duplicar a composição da página.
 - Usar o AppProvider para escolher o modo; a preferência é restaurada antes do
   primeiro frame e persistida separadamente da sessão. Logout não a apaga.
   Flags de disponibilidade são apenas de código. Desabilitar uma escolha manual

@@ -32,13 +32,13 @@ necessária.
 
 - O prompt oficial está em
   `design/stitch-prompts/02-auth-session/login-dark-light.md`.
-- Implementar primeiro a versão Dark e depois refinar a Light, mantendo o mesmo
-  conteúdo e comportamento. Consumir a base existente em `app/theme`; não
+- Manter uma única composição para Dark e Light, refinando a expressão visual
+  de cada tema sem duplicar layout ou comportamento. Consumir a base em `app/theme`; não
   duplicar cores e medidas do export nem criar um sistema visual completo.
 - Manter a autenticação pelo `AuthStore`, com e-mail, senha, loading e erro.
   Não acrescentar cadastro, recuperação de senha ou login social.
-- O prompt prevê revelar/ocultar senha; a página atual ainda não oferece esse
-  controle. É um ajuste local da tela, sem mudança no contrato da API.
+- O Login já oferece revelar/ocultar senha como estado visual local, sem mudança
+  no contrato da API.
 
 ## Base de tema disponível
 

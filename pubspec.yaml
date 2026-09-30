@@ -30,6 +30,7 @@ flutter:
   assets:
     - .env
     - assets/brand/
+    - assets/images/
     - assets/fonts/montserrat/OFL.txt
     - assets/fonts/be-vietnam-pro/OFL.txt
   fonts:
