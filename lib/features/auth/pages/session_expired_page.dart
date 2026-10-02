@@ -33,7 +33,7 @@ class SessionExpiredPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Align(
-                            alignment: Alignment.centerLeft,
+                            alignment: Alignment.center,
                             child: Image.asset(
                               AppImages.logoHorizontal(theme.brightness),
                               width: 200,

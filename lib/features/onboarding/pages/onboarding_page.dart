@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -422,15 +424,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
         (
           'agua',
           'Hidratação',
-          'Acompanhe seu consumo de água.',
+          'Equilíbrio e fluidez',
           Icons.water_drop_outlined,
         ),
-        (
-          'sono',
-          'Sono',
-          'Observe suas noites e seu descanso.',
-          Icons.nightlight_outlined,
-        ),
+        ('sono', 'Sono', 'Descanso e recuperação', Icons.nightlight_outlined),
       ]) ...[
         _priorityCard(
           theme: theme,
@@ -466,49 +463,35 @@ class _OnboardingPageState extends State<OnboardingPage> {
       button: true,
       selected: selected,
       label: '$title, ${selected ? 'selecionado' : 'não selecionado'}',
-      child: AnimatedContainer(
-        duration: reducedMotion ? Duration.zero : AppMotion.standard,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          border: Border.all(
-            color: selected ? color : scheme.outlineVariant,
-            width: selected ? 1.5 : 1,
-          ),
-          gradient: LinearGradient(
-            colors: [
-              color.withValues(alpha: selected ? 0.17 : 0.07),
-              scheme.surfaceContainerLow,
-            ],
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.10),
-                    blurRadius: 16,
-                  ),
-                ]
-              : null,
-        ),
+      child: _featureCardSurface(
+        scheme: scheme,
+        accent: color,
+        active: selected,
+        reducedMotion: reducedMotion,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadii.card),
             onTap: () => setState(() {
               selected ? _selected.remove(type) : _selected.add(type);
               _localError = null;
             }),
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
               child: Row(
                 children: [
                   Container(
                     width: minimumTouchTarget,
                     height: minimumTouchTarget,
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.14),
+                      color: color.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(AppRadii.control),
                     ),
-                    child: Icon(icon, color: color),
+                    child: Icon(icon, color: color, size: 22),
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
@@ -517,27 +500,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       children: [
                         Text(title, style: theme.textTheme.titleMedium),
                         Text(subtitle, style: theme.textTheme.bodySmall),
-                        if (selected)
-                          Text(
-                            'Selecionado',
-                            style: theme.textTheme.labelMedium,
-                          ),
                       ],
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: 28,
+                    height: 28,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: selected ? color : scheme.surfaceContainerHigh,
-                      border: Border.all(color: color),
+                      border: Border.all(
+                        color: selected ? color : scheme.outline,
+                      ),
                     ),
                     child: Icon(
                       selected ? Icons.check_rounded : Icons.add_rounded,
-                      size: 20,
-                      color: selected ? scheme.surface : color,
+                      size: 18,
+                      color: selected
+                          ? scheme.surface
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -548,6 +530,39 @@ class _OnboardingPageState extends State<OnboardingPage> {
       ),
     );
   }
+
+  Widget _featureCardSurface({
+    required ColorScheme scheme,
+    required Color accent,
+    required bool active,
+    required bool reducedMotion,
+    required Widget child,
+  }) => AnimatedContainer(
+    duration: reducedMotion ? Duration.zero : AppMotion.standard,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      color: Color.alphaBlend(
+        accent.withValues(alpha: active ? 0.07 : 0.025),
+        scheme.surfaceContainerLow,
+      ),
+      border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+    ),
+    child: Stack(
+      children: [
+        Positioned(
+          top: 0,
+          bottom: 0,
+          left: 0,
+          child: Container(
+            width: 5,
+            color: accent.withValues(alpha: active ? 1 : 0.55),
+          ),
+        ),
+        child,
+      ],
+    ),
+  );
 
   Widget _profile(ThemeData theme, ColorScheme scheme) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -593,29 +608,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: AppSpacing.sm),
-      Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        children: [
-          for (final pref in const [
-            ('lembretes_discretos', 'Lembretes discretos'),
-            ('registros_rapidos', 'Registros rápidos'),
-            ('ritmo_livre', 'Ritmo livre'),
-            ('foco_matinal', 'Foco matinal'),
-          ])
-            FilterChip(
-              label: Text(pref.$2),
-              selected: _preferences.contains(pref.$1),
-              onSelected: (selected) => setState(() {
-                _profileDirty = true;
-                if (selected) {
-                  _preferences.add(pref.$1);
-                } else {
-                  _preferences.remove(pref.$1);
-                }
-              }),
-            ),
-        ],
+      LayoutBuilder(
+        builder: (context, constraints) => Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final pref in const [
+              ('lembretes_discretos', 'Lembretes discretos'),
+              ('registros_rapidos', 'Registros rápidos'),
+              ('ritmo_livre', 'Ritmo livre'),
+              ('foco_matinal', 'Foco matinal'),
+            ])
+              _preferenceChip(
+                theme,
+                scheme,
+                pref.$1,
+                pref.$2,
+                constraints.maxWidth,
+              ),
+          ],
+        ),
       ),
       const SizedBox(height: AppSpacing.xl),
       _field(
@@ -631,6 +643,80 @@ class _OnboardingPageState extends State<OnboardingPage> {
       ),
     ],
   );
+
+  Widget _preferenceChip(
+    ThemeData theme,
+    ColorScheme scheme,
+    String id,
+    String label,
+    double maxWidth,
+  ) {
+    final selected = _preferences.contains(id);
+    final labelStyle = theme.textTheme.labelMedium!;
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final constrainLabel = painter.width + 40 > maxWidth;
+    painter.dispose();
+    final labelWidget = Text(
+      label,
+      style: labelStyle,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+    );
+    return Semantics(
+      key: ValueKey('preference.$id'),
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.12)
+            : scheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          side: BorderSide(
+            color: selected
+                ? scheme.primary.withValues(alpha: 0.55)
+                : scheme.outlineVariant,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          onTap: () => setState(() {
+            _profileDirty = true;
+            selected ? _preferences.remove(id) : _preferences.add(id);
+          }),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: minimumTouchTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                    size: 18,
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  if (constrainLabel)
+                    Flexible(fit: FlexFit.loose, child: labelWidget)
+                  else
+                    labelWidget,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _field(
     TextEditingController controller,
@@ -706,134 +792,271 @@ class _OnboardingPageState extends State<OnboardingPage> {
     bool reducedMotion,
     bool enabled,
     ValueChanged<bool> onEnabled,
-  ) => AnimatedContainer(
-    duration: reducedMotion ? Duration.zero : AppMotion.standard,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(AppRadii.card),
-      border: Border.all(
-        color: enabled ? accent.withValues(alpha: 0.8) : scheme.outlineVariant,
-      ),
-      gradient: LinearGradient(
-        colors: [
-          accent.withValues(alpha: enabled ? 0.13 : 0.05),
-          scheme.surface,
-        ],
-      ),
-      boxShadow: enabled
-          ? [BoxShadow(color: accent.withValues(alpha: 0.07), blurRadius: 16)]
-          : null,
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(goal.icon, color: accent),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(goal.title, style: theme.textTheme.titleLarge),
-                    if (goal.existing)
+  ) {
+    final compactOptions =
+        MediaQuery.textScalerOf(context).scale(1) > 1.2 ||
+        MediaQuery.sizeOf(context).width < 380;
+    return _featureCardSurface(
+      scheme: scheme,
+      accent: accent,
+      active: enabled,
+      reducedMotion: reducedMotion,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: minimumTouchTarget,
+                  height: minimumTouchTarget,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                  ),
+                  child: Icon(goal.icon, color: accent, size: 24),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        'Meta existente',
-                        style: theme.textTheme.labelMedium,
+                        goal.periodicity == 2
+                            ? '${goal.title} por semana'
+                            : goal.type == 'sono'
+                            ? 'Sono por noite'
+                            : 'Água por dia',
+                        style: theme.textTheme.titleMedium,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                  ],
-                ),
-              ),
-              if (!goal.existing)
-                Semantics(
-                  label: 'Criar meta de ${goal.title}',
-                  child: Switch(value: enabled, onChanged: onEnabled),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Diminuir meta de ${goal.title}',
-                onPressed: enabled && goal.canAdjust(-1)
-                    ? () => setState(() => goal.adjust(-1))
-                    : null,
-                icon: const Icon(Icons.remove_rounded),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: goal.value,
-                  readOnly: !enabled,
-                  canRequestFocus: enabled,
-                  onChanged: (_) => setState(() => goal.dirty = true),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
-                  ],
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    labelText: 'Valor alvo (${goal.shortUnit})',
+                      Text(
+                        goal.type == 'sono'
+                            ? 'Descanso restaurador'
+                            : 'Hidratação contínua',
+                        style: theme.textTheme.bodySmall,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Aumentar meta de ${goal.title}',
-                onPressed: enabled && goal.canAdjust(1)
-                    ? () => setState(() => goal.adjust(1))
-                    : null,
-                icon: const Icon(Icons.add_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            goal.periodicity == 2
-                ? 'Meta por semana'
-                : goal.type == 'sono'
-                ? 'Meta por noite'
-                : 'Meta por dia',
-            style: theme.textTheme.bodySmall,
-          ),
-          if (goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ||
-              goal.end != null)
-            Text(
-              '${goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ? 'Início: ${_date(goal.start)}' : 'Início: hoje'}${goal.end != null ? ' · Fim: ${_date(goal.end!)}' : ''}',
-              style: theme.textTheme.bodySmall,
+                if (enabled)
+                  _goalOptionsButton(goal, accent, theme, compactOptions),
+              ],
             ),
-          if (!enabled)
-            Text(
-              'Ative para ajustar e salvar.',
-              style: theme.textTheme.bodySmall,
-            ),
-          if (enabled) ...[
-            TextButton.icon(
-              onPressed: () => setState(() => goal.advanced = !goal.advanced),
-              icon: Icon(
-                goal.advanced ? Icons.expand_less_rounded : Icons.tune_rounded,
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(AppRadii.control),
               ),
-              label: Text(goal.advanced ? 'Ocultar opções' : 'Mais opções'),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Diminuir meta de ${goal.title}',
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.surfaceContainerHigh,
+                      foregroundColor: scheme.onSurface,
+                      minimumSize: const Size.square(minimumTouchTarget),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.control),
+                      ),
+                    ),
+                    onPressed: enabled && goal.canAdjust(-1)
+                        ? () => setState(() => goal.adjust(-1))
+                        : null,
+                    icon: const Icon(Icons.remove_rounded),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _goalValueInput(goal, theme, accent, enabled),
+                        Text(
+                          enabled ? 'Toque para digitar' : 'Ative para ajustar',
+                          style: theme.textTheme.labelSmall,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  IconButton(
+                    tooltip: 'Aumentar meta de ${goal.title}',
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.surfaceContainerHigh,
+                      foregroundColor: scheme.onSurface,
+                      minimumSize: const Size.square(minimumTouchTarget),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.control),
+                      ),
+                    ),
+                    onPressed: enabled && goal.canAdjust(1)
+                        ? () => setState(() => goal.adjust(1))
+                        : null,
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ],
+              ),
             ),
-            if (reducedMotion)
-              goal.advanced
-                  ? _goalAdvancedOptions(goal)
-                  : const SizedBox.shrink()
-            else
-              AnimatedSize(
-                duration: AppMotion.standard,
-                alignment: Alignment.topCenter,
-                child: goal.advanced
+            const SizedBox(height: AppSpacing.sm),
+            if (!goal.existing)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Usar esta meta',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  Semantics(
+                    label: 'Criar meta de ${goal.title}',
+                    child: Switch(value: enabled, onChanged: onEnabled),
+                  ),
+                ],
+              ),
+            if (goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ||
+                goal.end != null)
+              Text(
+                '${goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ? 'Início: ${_date(goal.start)}' : 'Início: hoje'}${goal.end != null ? ' · Fim: ${_date(goal.end!)}' : ''}',
+                style: theme.textTheme.bodySmall,
+              ),
+            if (enabled) ...[
+              if (reducedMotion)
+                goal.advanced
                     ? _goalAdvancedOptions(goal)
-                    : const SizedBox.shrink(),
-              ),
+                    : const SizedBox.shrink()
+              else
+                AnimatedSize(
+                  duration: AppMotion.standard,
+                  alignment: Alignment.topCenter,
+                  child: goal.advanced
+                      ? _goalAdvancedOptions(goal)
+                      : const SizedBox.shrink(),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _goalOptionsButton(
+    _GoalDraft goal,
+    Color accent,
+    ThemeData theme,
+    bool compact,
+  ) => compact
+      ? IconButton(
+          tooltip: goal.advanced ? 'Ocultar opções' : 'Mais opções',
+          onPressed: () => setState(() => goal.advanced = !goal.advanced),
+          icon: Icon(
+            goal.advanced ? Icons.expand_less_rounded : Icons.tune_rounded,
+            color: accent,
+            size: 20,
+          ),
+        )
+      : Tooltip(
+          message: goal.advanced ? 'Ocultar opções' : 'Mais opções',
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: accent,
+              minimumSize: const Size(0, minimumTouchTarget),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              textStyle: theme.textTheme.labelSmall,
+            ),
+            onPressed: () => setState(() => goal.advanced = !goal.advanced),
+            icon: Icon(
+              goal.advanced ? Icons.expand_less_rounded : Icons.tune_rounded,
+              size: 16,
+            ),
+            label: const Text('Mais opções'),
+          ),
+        );
+
+  Widget _goalValueInput(
+    _GoalDraft goal,
+    ThemeData theme,
+    Color accent,
+    bool enabled,
+  ) {
+    final valueStyle = theme.textTheme.headlineMedium!;
+    final unitStyle = theme.textTheme.titleLarge!.copyWith(color: accent);
+    double measuredWidth(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final unitWidth = measuredWidth(goal.shortUnit, unitStyle);
+        final valueWidth = measuredWidth(
+          goal.value.text.isEmpty ? '0' : goal.value.text,
+          valueStyle,
+        );
+        final available = math.max(
+          0.0,
+          constraints.maxWidth - unitWidth - AppSpacing.xs,
+        );
+        final fieldWidth = math.min(
+          math.max(valueWidth + 16, minimumTouchTarget),
+          available,
+        );
+        return Row(
+          key: ValueKey('goal.value.${goal.type}'),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: fieldWidth,
+              child: Semantics(
+                label: 'Valor alvo de ${goal.title} em ${goal.shortUnit}',
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: minimumTouchTarget,
+                  ),
+                  child: TextField(
+                    controller: goal.value,
+                    readOnly: !enabled,
+                    canRequestFocus: enabled,
+                    onChanged: (_) => setState(() => goal.dirty = true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
+                    ],
+                    textAlign: TextAlign.center,
+                    style: valueStyle,
+                    decoration: const InputDecoration.collapsed(hintText: '0'),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Text(goal.shortUnit, style: unitStyle),
+          ],
+        );
+      },
+    );
+  }
 
   Widget _goalAdvancedOptions(_GoalDraft goal) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

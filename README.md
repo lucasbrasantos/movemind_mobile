@@ -134,6 +134,11 @@ periodicidade 1=diaria, 2=semanal e datas de vigencia em Brasilia. Resumos
 semanais cobrem domingo a sabado. O efeito Liquid Glass fica reservado para a
 futura navegacao e AppBar da Home, nao para estes cards.
 
+Nos cards do onboarding, hidratacao usa verde e sono usa azul, conforme as
+referencias visuais aprovadas nesta iteracao. Essa escolha prevalece sobre o
+violeta dos prompts conceituais anteriores. As barras segmentadas do mockup
+nao foram implementadas: ainda nao representam progresso real nessa etapa.
+
 Os providers recebem dependências pela composição em `app/app_providers.dart`.
 O cliente HTTP mantém callbacks para obter o token e invalidar a sessão, sem
 importar a feature de autenticação.

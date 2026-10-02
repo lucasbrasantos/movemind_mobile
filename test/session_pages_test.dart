@@ -111,6 +111,10 @@ void main() {
             ? 'assets/brand/logo-horizontal-dark.png'
             : 'assets/brand/logo-horizontal-light.png',
       );
+      expect(
+        tester.getCenter(find.byType(Image).first).dx,
+        closeTo(tester.getCenter(find.byType(Scaffold)).dx, 1),
+      );
       expect(find.text('Sua sessão terminou'), findsOneWidget);
       expect(find.text('Entrar novamente'), findsOneWidget);
       expect(find.byKey(const Key('sessionExpired.artwork')), findsOneWidget);
