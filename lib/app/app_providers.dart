@@ -7,6 +7,10 @@ import '../core/storage/session_storage.dart';
 import '../core/storage/theme_preference_storage.dart';
 import '../features/auth/data/auth_service.dart';
 import '../features/auth/providers/auth_store.dart';
+import '../features/onboarding/data/onboarding_service.dart';
+import '../features/onboarding/providers/onboarding_gate.dart';
+import '../features/onboarding/providers/onboarding_store.dart';
+import '../core/storage/onboarding_storage.dart';
 import 'app_provider.dart';
 
 AppProvider createAppProvider({
@@ -36,16 +40,38 @@ AuthStore createAuthStore() {
   return authStore;
 }
 
+OnboardingGate createOnboardingGate(AuthStore authStore) => OnboardingGate(
+  authStore: authStore,
+  storage: SharedOnboardingStorage(),
+  enabled: AppConfig.onboardingEnabled,
+  force: AppConfig.onboardingForce,
+);
+
+OnboardingStore createOnboardingStore(AuthStore authStore) => OnboardingStore(
+  OnboardingService(
+    ApiClient(
+      baseUrl: AppConfig.apiBaseUrl,
+      timeout: AppConfig.apiTimeout,
+      tokenProvider: () => authStore.token,
+      onUnauthorized: authStore.handleUnauthorized,
+    ),
+  ),
+);
+
 class AppProviders extends StatelessWidget {
   const AppProviders({
     required this.appProvider,
     required this.authStore,
+    this.onboardingGate,
+    this.onboardingStore,
     required this.child,
     super.key,
   });
 
   final AppProvider appProvider;
   final AuthStore authStore;
+  final OnboardingGate? onboardingGate;
+  final OnboardingStore? onboardingStore;
   final Widget child;
 
   @override
@@ -54,6 +80,10 @@ class AppProviders extends StatelessWidget {
       providers: [
         ChangeNotifierProvider.value(value: appProvider),
         ChangeNotifierProvider.value(value: authStore),
+        if (onboardingGate != null)
+          ChangeNotifierProvider.value(value: onboardingGate!),
+        if (onboardingStore != null)
+          ChangeNotifierProvider.value(value: onboardingStore!),
       ],
       child: child,
     );

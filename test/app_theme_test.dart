@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:movemind/app/app.dart';
 import 'package:movemind/app/app_provider.dart';
 import 'package:movemind/app/app_providers.dart';
+import 'package:movemind/app/theme/app_feature_colors.dart';
 import 'package:movemind/app/theme/app_font_licenses.dart';
 import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/features/auth/pages/login_page.dart';
@@ -84,6 +85,18 @@ void main() {
           _contrast(scheme.tertiary, theme.scaffoldBackgroundColor),
           greaterThanOrEqualTo(3),
         );
+        final features = theme.extension<AppFeatureColors>()!;
+        expect(features.water, isNot(features.sleep));
+        for (final accent in [features.water, features.sleep]) {
+          expect(_contrast(accent, scheme.surface), greaterThanOrEqualTo(3));
+          expect(
+            _contrast(
+              accent,
+              Color.alphaBlend(accent.withValues(alpha: 0.14), scheme.surface),
+            ),
+            greaterThanOrEqualTo(3),
+          );
+        }
         expect(theme.textTheme.headlineSmall!.fontFamily, 'Montserrat');
         expect(theme.textTheme.bodyMedium!.fontFamily, 'BeVietnamPro');
         final overlay = AppTheme.systemOverlayStyle(theme.brightness);

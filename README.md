@@ -29,6 +29,10 @@ lib/
       pages/
     home/
       pages/
+    onboarding/
+      data/
+      providers/
+      pages/
     startup/
       pages/
   shared/
@@ -54,6 +58,8 @@ API_BASE_URL=http://10.0.2.2:5013
 API_TIMEOUT_SECONDS=15
 DEBUG_SCREENS=false
 CURRENT_SCREEN=1
+ONBOARDING_ENABLED=true
+ONBOARDING_FORCE=false
 ```
 
 `10.0.2.2` referencia a máquina hospedeira no emulador Android. Em dispositivo
@@ -106,9 +112,27 @@ estar instalado e autenticado na máquina, sem desativar a validação TLS no ap
    “Entrar novamente” leva ao Login sem retornar à área protegida.
 4. O login usa `POST /api/v1/auth/login` e salva token/expiração com
    `flutter_secure_storage`.
-5. O estado autenticado apresenta a Home inicial. Logout vai ao Login. Falhas
+5. A primeira entrada autenticada por conta/instalacao apresenta as quatro
+   etapas do onboarding antes da Home. Prioridades sao obrigatorias no fluxo;
+   perfil e metas podem ser preenchidos depois, sem gravar dados ficticios.
+   A conclusao e armazenada por ID de usuario no aparelho, separadamente do
+   token, e permanece apos logout. Limpar os dados do app reinicia o fluxo.
+6. O estado autenticado apresenta a Home inicial. Logout vai ao Login. Falhas
    de rede/5xx na validação mantêm o comportamento atual: limpam a sessão e
    mostram o erro no Login, sem classificá-lo como expiração.
+
+`ONBOARDING_ENABLED=false` ignora o fluxo. `ONBOARDING_FORCE=true` ignora o
+marcador local somente em build debug, uma vez por nova entrada autenticada ou
+abertura do app. Reinicie apos editar `.env`. O backend precisa estar atualizado
+com a migration de prioridades/preferencias antes de usar o novo fluxo; a Home
+continua com o layout atual. As preferencias de uso sao apenas armazenadas nesta
+entrega. Os cards usam acentos semanticos para agua e sono; uma meta nova precisa
+ser ativada antes de ser salva. Valor e ajustes rapidos ficam visiveis, enquanto
+unidade, periodicidade e vigencia ficam em **Mais opcoes**. Metas ja cadastradas
+continuam editaveis sem um falso controle de exclusao. Metas avancadas usam
+periodicidade 1=diaria, 2=semanal e datas de vigencia em Brasilia. Resumos
+semanais cobrem domingo a sabado. O efeito Liquid Glass fica reservado para a
+futura navegacao e AppBar da Home, nao para estes cards.
 
 Os providers recebem dependências pela composição em `app/app_providers.dart`.
 O cliente HTTP mantém callbacks para obter o token e invalidar a sessão, sem

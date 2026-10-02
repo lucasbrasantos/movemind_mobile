@@ -8,6 +8,8 @@ import '../features/auth/pages/login_page.dart';
 import '../features/auth/pages/session_expired_page.dart';
 import '../features/auth/providers/auth_store.dart';
 import '../features/home/pages/home_page.dart';
+import '../features/onboarding/pages/onboarding_page.dart';
+import '../features/onboarding/providers/onboarding_gate.dart';
 import '../features/startup/pages/session_loading_page.dart';
 import 'app_provider.dart';
 import 'routes/route_generator.dart';
@@ -26,6 +28,7 @@ class _MyAppState extends State<MyApp> {
   final _startupNavigatorKey = GlobalKey<NavigatorState>();
   final _loginNavigatorKey = GlobalKey<NavigatorState>();
   final _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  final _onboardingNavigatorKey = GlobalKey<NavigatorState>();
   final _expiredNavigatorKey = GlobalKey<NavigatorState>();
   Timer? _startupTimer;
   bool _minimumStartupElapsed = false;
@@ -49,16 +52,27 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
+    final onboarding = context.watch<OnboardingGate?>();
     return Consumer2<AppProvider, AuthStore>(
       builder: (context, app, auth, _) {
-        final visibleStatus = _minimumStartupElapsed
+        final gateReady =
+            onboarding?.readyFor(auth.sessionInfo?.userId) ?? true;
+        final visibleStatus =
+            _minimumStartupElapsed &&
+                (auth.status != AuthStatus.authenticated || gateReady)
             ? auth.status
             : AuthStatus.initializing;
+        final showOnboarding =
+            visibleStatus == AuthStatus.authenticated &&
+            (onboarding?.shouldShow ?? false);
         final navigatorKey = switch (visibleStatus) {
           AuthStatus.initializing => _startupNavigatorKey,
           AuthStatus.unauthenticated ||
           AuthStatus.authenticating => _loginNavigatorKey,
-          AuthStatus.authenticated => _authenticatedNavigatorKey,
+          AuthStatus.authenticated =>
+            showOnboarding
+                ? _onboardingNavigatorKey
+                : _authenticatedNavigatorKey,
           AuthStatus.sessionExpired => _expiredNavigatorKey,
         };
         return MaterialApp(
@@ -83,11 +97,15 @@ class _MyAppState extends State<MyApp> {
             AuthStatus.initializing => const SessionLoadingPage(),
             AuthStatus.unauthenticated ||
             AuthStatus.authenticating => const LoginPage(),
-            AuthStatus.authenticated => const HomePage(),
+            AuthStatus.authenticated =>
+              showOnboarding ? const OnboardingPage() : const HomePage(),
             AuthStatus.sessionExpired => const SessionExpiredPage(),
           },
-          onGenerateRoute: (settings) =>
-              RouteGenerator.generateRoute(settings, authStatus: visibleStatus),
+          onGenerateRoute: (settings) => RouteGenerator.generateRoute(
+            settings,
+            authStatus: visibleStatus,
+            onboardingRequired: showOnboarding,
+          ),
         );
       },
     );

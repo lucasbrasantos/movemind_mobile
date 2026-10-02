@@ -13,6 +13,12 @@ class AppConfig {
   static int? get currentDebugScreen =>
       int.tryParse(dotenv.env['CURRENT_SCREEN']?.trim() ?? '');
 
+  static bool get onboardingEnabled =>
+      !_parseFalse(dotenv.env['ONBOARDING_ENABLED']);
+
+  static bool get onboardingForce =>
+      kDebugMode && _parseBool(dotenv.env['ONBOARDING_FORCE']);
+
   static String get apiBaseUrl {
     final value = dotenv.env['API_BASE_URL']?.trim();
     if (value == null || value.isEmpty) {
@@ -33,5 +39,10 @@ class AppConfig {
   static bool _parseBool(String? value) {
     final normalized = value?.trim().toLowerCase();
     return normalized == 'true' || normalized == '1' || normalized == 'yes';
+  }
+
+  static bool _parseFalse(String? value) {
+    final normalized = value?.trim().toLowerCase();
+    return normalized == 'false' || normalized == '0' || normalized == 'no';
   }
 }
