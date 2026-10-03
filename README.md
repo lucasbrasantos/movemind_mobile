@@ -195,6 +195,11 @@ reais e a escala de fonte. Os valores do resumo usam a largura inteira do card;
 o card editorial move a foto para cima quando sua posição lateral comprime o texto.
 Não há redução global de fonte nem bloqueio da escala de acessibilidade.
 
+O próximo fluxo, Perfil e Configurações, está descrito no
+[guia de planejamento](design/PROFILE-IMPLEMENTATION-PLAN.md), junto às três
+referências em `design/references/screens/profile/`. As telas ainda não foram
+implementadas; o guia separa dados reais dos recursos conceituais dos prints.
+
 ## Tema e shells
 
 A base Vitalidade Imersiva está em `lib/app/theme`: paletas explícitas Dark e
