@@ -158,9 +158,9 @@ cada fluxo for implementado, mantendo coerência com o TCC.
 
 ## Verificação e preservação do trabalho
 
-- O fluxo acordado usa `master` como branch principal e `lucas` para desenvolvimento.
-- Commits e pushes autorizados vão para `lucas`, preservando `master` como base.
-- Abrir um pull request de `lucas` para `master` exige confirmação explícita do usuário.
+- O fluxo acordado mantém `main` como branch principal do mobile e `master` no backend.
+- Commits e pushes autorizados vão para `lucas`, preservando a branch principal.
+- Abrir um pull request de `lucas` para `main` no mobile exige confirmação explícita do usuário.
 - Consultar git status antes de editar e preservar alterações existentes.
 - Não fazer commit automaticamente.
 - Executar `flutter analyze --no-pub` após mudanças de código quando o ambiente

@@ -240,11 +240,10 @@ foram removidos; esses fluxos não fazem parte da autenticação implementada.
 
 ## Desenvolvimento das telas
 
-O fluxo de versionamento acordado usa `master` como principal e `lucas` para
-desenvolvimento, nos repositórios mobile e backend. Alterações autorizadas são
-publicadas em `lucas`; um PR para `master` só é aberto após confirmação explícita
-do usuário. No mobile, a renomeação de `main` no GitHub precisa ser concluída
-antes de usar `master` como destino remoto.
+O fluxo de versionamento mantém `main` como principal no mobile, `master` no
+backend e `lucas` para desenvolvimento nos dois repositórios. Alterações
+autorizadas são publicadas em `lucas`; um PR para a respectiva branch principal
+só é aberto após confirmação explícita do usuário.
 
 Os prompts estão em [design/stitch-prompts](design/stitch-prompts/README.md);
 prints e exports ficam em `design/references/screens` e
