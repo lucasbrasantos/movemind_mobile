@@ -501,6 +501,8 @@ void main() {
         },
       );
       final initialCalls = methods.length;
+      expect(find.textContaining('Em breve'), findsNothing);
+      expect(find.text('Ainda não disponível'), findsNothing);
       for (final label in ['Registros', 'Registrar', 'Insights']) {
         await tester.tap(find.byKey(Key('home.nav.$label')));
         await tester.pumpAndSettle();
@@ -521,9 +523,19 @@ void main() {
         await tester.tap(find.text('Entendi'));
         await tester.pumpAndSettle();
       }
+      await tester.ensureVisible(find.text('Ver insights'));
+      await tester.tap(find.text('Ver insights'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ainda não implementado'), findsOneWidget);
+      expect(
+        find.textContaining('Insights: esta funcionalidade'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Entendi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('home.nav.Hoje')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Notificações (em breve)'));
+      await tester.tap(find.byTooltip('Notificações'));
       await tester.pumpAndSettle();
       expect(find.text('Ainda não implementado'), findsOneWidget);
       expect(methods.length, initialCalls);

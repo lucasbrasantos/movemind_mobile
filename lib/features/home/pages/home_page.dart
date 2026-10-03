@@ -253,7 +253,7 @@ class _HomeHeader extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Notificações (em breve)',
+              tooltip: 'Notificações',
               onPressed: () => onUnavailable('Notificações'),
               icon: const Icon(Icons.notifications_none_rounded),
             ),

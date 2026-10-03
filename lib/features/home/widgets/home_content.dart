@@ -346,7 +346,7 @@ class _PendingCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final textTheme = theme.textTheme;
     return Semantics(
-      label: '$label, ainda não implementado',
+      label: label,
       button: true,
       child: HomeCard(
         key: Key('home.pending.$label'),
@@ -358,11 +358,7 @@ class _PendingCard extends StatelessWidget {
             children: [
               Icon(icon, color: scheme.onSurfaceVariant, size: 28),
               const SizedBox(height: AppSpacing.md),
-              const HomeBadge(label: 'Em breve'),
-              const SizedBox(height: AppSpacing.lg),
               Text(label, style: textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              Text('Ainda não disponível', style: textTheme.bodyMedium),
             ],
           ),
         ),
@@ -482,7 +478,7 @@ class HomeInsightCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 TextButton(
                   onPressed: onUnavailable,
-                  child: const Text('Insights · Em breve'),
+                  child: const Text('Ver insights'),
                 ),
               ],
             ),

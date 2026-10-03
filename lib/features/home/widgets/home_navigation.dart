@@ -76,9 +76,7 @@ class HomeNavigation extends StatelessWidget {
                         SizedBox(
                           width: constraints.maxWidth / labels.length,
                           child: Semantics(
-                            label: index == 0 || index == 4
-                                ? labels[index]
-                                : '${labels[index]}, em breve',
+                            label: labels[index],
                             selected: index == 0,
                             button: true,
                             onTap: index == 0
@@ -88,9 +86,7 @@ class HomeNavigation extends StatelessWidget {
                                 : () => onUnavailable(labels[index]),
                             child: ExcludeSemantics(
                               child: Tooltip(
-                                message: index == 0 || index == 4
-                                    ? labels[index]
-                                    : '${labels[index]} (em breve)',
+                                message: labels[index],
                                 child: Material(
                                   color: Colors.transparent,
                                   child: InkWell(
@@ -153,12 +149,6 @@ class HomeNavigation extends StatelessWidget {
                                                               .onSurfaceVariant,
                                                   ),
                                             ),
-                                            if (index != 0 && index != 4)
-                                              Text(
-                                                'Em breve',
-                                                textAlign: TextAlign.center,
-                                                style: textTheme.bodySmall,
-                                              ),
                                           ],
                                         ],
                                       ),
@@ -171,17 +161,6 @@ class HomeNavigation extends StatelessWidget {
                         ),
                     ],
                   ),
-                  if (largeText)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                      child: Text(
-                        'Hoje · outras opções em breve',
-                        textAlign: TextAlign.center,
-                        style: textTheme.bodySmall,
-                      ),
-                    ),
                 ],
               );
             },
