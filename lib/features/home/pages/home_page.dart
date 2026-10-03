@@ -5,25 +5,22 @@ import 'package:provider/provider.dart';
 
 import '../../../app/app_images.dart';
 import '../../../app/app_provider.dart';
-import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
-import '../../auth/providers/auth_store.dart';
 import '../models/home_models.dart';
 import '../providers/home_store.dart';
 import '../widgets/home_content.dart';
 import '../widgets/home_format.dart';
 import '../widgets/home_navigation.dart';
-import '../widgets/home_profile_dialog.dart';
 import '../widgets/home_states.dart';
 import '../widgets/home_summary.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<HomePage> createState() => HomePageState();
 }
 
-class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _scrollController = ScrollController();
   final _summaryKey = GlobalKey();
   final _habitKeys = {for (final habit in HomeHabit.values) habit: GlobalKey()};
@@ -81,7 +78,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  void _scrollToTop() {
+  void scrollToTop() {
     if (!_scrollController.hasClients) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _scrollController.jumpTo(0);
@@ -99,20 +96,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _unavailable(String feature) =>
       unawaited(showHomeUnavailable(context, feature));
 
-  Future<void> _showProfile() async {
-    final auth = context.read<AuthStore>();
-    final action = await showHomeProfile(context);
-    if (!mounted || !auth.isAuthenticated) return;
-    switch (action) {
-      case HomeProfileAction.logout:
-        await auth.logout();
-      case HomeProfileAction.debugPreview:
-        await Navigator.of(context).pushNamed(AppRoutes.debugPreview);
-      case null:
-        break;
-    }
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -128,90 +111,83 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         : AppSpacing.xl;
     final data = store.data;
     final loading = store.status == HomeStatus.initial || store.isLoading;
-    return Scaffold(
-      bottomNavigationBar: HomeNavigation(
-        onHome: _scrollToTop,
-        onProfile: () => unawaited(_showProfile()),
-        onUnavailable: _unavailable,
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: SingleChildScrollView(
-            key: const Key('home.scroll'),
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    horizontalPadding,
-                    AppSpacing.md,
-                    horizontalPadding,
-                    AppSpacing.xl,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _HomeHeader(
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: SingleChildScrollView(
+          key: const Key('home.scroll'),
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  AppSpacing.md,
+                  horizontalPadding,
+                  AppSpacing.xl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _HomeHeader(
+                      data: data,
+                      loading: loading,
+                      onUnavailable: _unavailable,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    if (loading)
+                      const HomeLoading(key: Key('home.loading'))
+                    else if (store.status == HomeStatus.error) ...[
+                      if (!_errorDismissed) ...[
+                        HomeErrorBanner(
+                          message: store.errorMessage!,
+                          onRetry: () => unawaited(_refresh()),
+                          onDismiss: () =>
+                              setState(() => _errorDismissed = true),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      HomeUnavailableSummary(
+                        onRetry: () => unawaited(_refresh()),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      HomeInsightCard(
+                        onUnavailable: () => _unavailable('Insights'),
+                      ),
+                    ] else if (data != null) ...[
+                      HomeHero(
+                        empty: !data.hasRecords,
+                        onSummary: () => _scrollTo(_summaryKey),
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+                      HomeQuickCards(
                         data: data,
-                        loading: loading,
+                        onHabit: (habit) => _scrollTo(_habitKeys[habit]!),
                         onUnavailable: _unavailable,
                       ),
                       const SizedBox(height: AppSpacing.xl),
-                      if (loading)
-                        const HomeLoading(key: Key('home.loading'))
-                      else if (store.status == HomeStatus.error) ...[
-                        if (!_errorDismissed) ...[
-                          HomeErrorBanner(
-                            message: store.errorMessage!,
-                            onRetry: () => unawaited(_refresh()),
-                            onDismiss: () =>
-                                setState(() => _errorDismissed = true),
-                          ),
-                          const SizedBox(height: AppSpacing.xl),
-                        ],
-                        HomeUnavailableSummary(
-                          onRetry: () => unawaited(_refresh()),
+                      HomeContextCard(
+                        habit: data.priorities.visibleHabits.first,
+                        onSummary: () => _scrollTo(
+                          _habitKeys[data.priorities.visibleHabits.first]!,
                         ),
-                        const SizedBox(height: AppSpacing.xl),
-                        HomeInsightCard(
-                          onUnavailable: () => _unavailable('Insights'),
-                        ),
-                      ] else if (data != null) ...[
-                        HomeHero(
-                          empty: !data.hasRecords,
-                          onSummary: () => _scrollTo(_summaryKey),
-                        ),
-                        const SizedBox(height: AppSpacing.xxl),
-                        HomeQuickCards(
-                          data: data,
-                          onHabit: (habit) => _scrollTo(_habitKeys[habit]!),
-                          onUnavailable: _unavailable,
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                        HomeContextCard(
-                          habit: data.priorities.visibleHabits.first,
-                          onSummary: () => _scrollTo(
-                            _habitKeys[data.priorities.visibleHabits.first]!,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xxl),
-                        HomeSummary(
-                          key: _summaryKey,
-                          data: data,
-                          habitKeys: _habitKeys,
-                        ),
-                        const SizedBox(height: AppSpacing.xxl),
-                        HomeInsightCard(
-                          onUnavailable: () => _unavailable('Insights'),
-                        ),
-                      ],
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+                      HomeSummary(
+                        key: _summaryKey,
+                        data: data,
+                        habitKeys: _habitKeys,
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+                      HomeInsightCard(
+                        onUnavailable: () => _unavailable('Insights'),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),

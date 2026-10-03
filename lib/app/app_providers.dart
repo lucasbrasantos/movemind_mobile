@@ -12,6 +12,8 @@ import '../features/home/providers/home_store.dart';
 import '../features/onboarding/data/onboarding_service.dart';
 import '../features/onboarding/providers/onboarding_gate.dart';
 import '../features/onboarding/providers/onboarding_store.dart';
+import '../features/profile/data/profile_service.dart';
+import '../features/profile/providers/profile_store.dart';
 import '../core/storage/onboarding_storage.dart';
 import 'app_provider.dart';
 
@@ -54,6 +56,20 @@ HomeStore createHomeStore(AuthStore authStore) => HomeStore(
   authStore: authStore,
 );
 
+ProfileStore createProfileStore(AuthStore authStore, HomeStore homeStore) =>
+    ProfileStore(
+      service: ProfileService(
+        ApiClient(
+          baseUrl: AppConfig.apiBaseUrl,
+          timeout: AppConfig.apiTimeout,
+          tokenProvider: () => authStore.token,
+          onUnauthorized: authStore.handleUnauthorized,
+        ),
+      ),
+      authStore: authStore,
+      onSaved: () => homeStore.refresh(force: true),
+    );
+
 OnboardingGate createOnboardingGate(AuthStore authStore) => OnboardingGate(
   authStore: authStore,
   storage: SharedOnboardingStorage(),
@@ -77,6 +93,7 @@ class AppProviders extends StatelessWidget {
     required this.appProvider,
     required this.authStore,
     required this.homeStore,
+    this.profileStore,
     this.onboardingGate,
     this.onboardingStore,
     required this.child,
@@ -86,6 +103,7 @@ class AppProviders extends StatelessWidget {
   final AppProvider appProvider;
   final AuthStore authStore;
   final HomeStore homeStore;
+  final ProfileStore? profileStore;
   final OnboardingGate? onboardingGate;
   final OnboardingStore? onboardingStore;
   final Widget child;
@@ -97,6 +115,12 @@ class AppProviders extends StatelessWidget {
         ChangeNotifierProvider.value(value: appProvider),
         ChangeNotifierProvider.value(value: authStore),
         ChangeNotifierProvider.value(value: homeStore),
+        if (profileStore != null)
+          ChangeNotifierProvider.value(value: profileStore!)
+        else
+          ChangeNotifierProvider(
+            create: (_) => createProfileStore(authStore, homeStore),
+          ),
         if (onboardingGate != null)
           ChangeNotifierProvider.value(value: onboardingGate!),
         if (onboardingStore != null)

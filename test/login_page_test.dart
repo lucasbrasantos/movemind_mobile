@@ -12,6 +12,7 @@ import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
 
 import 'test_helpers.dart';
+import 'profile_test_helpers.dart';
 
 Future<AuthStore> _pumpLogin(
   WidgetTester tester, {
@@ -29,6 +30,7 @@ Future<AuthStore> _pumpLogin(
       appProvider: buildAppProvider(),
       authStore: store,
       homeStore: buildHomeStore(store),
+      profileStore: buildProfileStore(store),
       child: MaterialApp(
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
@@ -137,6 +139,7 @@ void main() {
           appProvider: app,
           authStore: store,
           homeStore: buildHomeStore(store),
+          profileStore: buildProfileStore(store),
           child: MaterialApp(
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
@@ -290,6 +293,7 @@ void main() {
           appProvider: app,
           authStore: store,
           homeStore: buildHomeStore(store),
+          profileStore: buildProfileStore(store),
           child: const MyApp(),
         ),
       );
@@ -302,7 +306,14 @@ void main() {
       expect(find.byType(HomePage), findsOneWidget);
       await tester.tap(find.byKey(const Key('home.nav.Perfil')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home.profile.logout')));
+      await tester.tap(find.byKey(const Key('profile.settings')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('settings.logout')));
+      await tester.tap(find.byKey(const Key('settings.logout')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings.logout.dialog')), findsOneWidget);
+      expect(store.status, AuthStatus.authenticated);
+      await tester.tap(find.byKey(const Key('settings.logout.confirm')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('login.hero')), findsOneWidget);
       expect(themeStorage.value, mode);
@@ -330,6 +341,7 @@ void main() {
             appProvider: buildAppProvider(),
             authStore: store,
             homeStore: buildHomeStore(store),
+            profileStore: buildProfileStore(store),
             child: MaterialApp(
               theme: AppTheme.light(),
               darkTheme: AppTheme.dark(),

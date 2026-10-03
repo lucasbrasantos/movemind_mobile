@@ -11,6 +11,9 @@ import 'package:http/http.dart' as http;
 import 'package:movemind/app/app.dart';
 import 'package:movemind/app/app_providers.dart';
 import 'package:movemind/app/routes/app_routes.dart';
+import 'package:movemind/app/shell/app_shell.dart';
+import 'package:movemind/features/profile/pages/profile_page.dart';
+import 'package:movemind/features/profile/pages/settings_page.dart';
 import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/core/storage/session_storage.dart';
 import 'package:movemind/features/auth/pages/login_page.dart';
@@ -21,6 +24,7 @@ import 'package:movemind/features/home/providers/home_store.dart';
 import 'package:movemind/features/home/widgets/home_summary.dart';
 
 import 'test_helpers.dart';
+import 'profile_test_helpers.dart';
 
 Object _payload(
   http.Request request, {
@@ -79,6 +83,7 @@ Future<({AuthStore auth, HomeStore home})> _pump(
         appProvider: app,
         authStore: auth,
         homeStore: home,
+        profileStore: buildProfileStore(auth),
         child: protectedApp
             ? const MyApp()
             : MaterialApp(
@@ -97,7 +102,7 @@ Future<({AuthStore auth, HomeStore home})> _pump(
                   ),
                   child: child!,
                 ),
-                home: const HomePage(),
+                home: const AppShell(),
               ),
       ),
     ),
@@ -429,24 +434,23 @@ void main() {
     },
   );
 
-  testWidgets('Profile can be closed or dismissed without ending the session', (
+  testWidgets('Profile keeps the session and back returns to Home', (
     tester,
   ) async {
     final result = await _pump(tester, protectedApp: true);
     for (final closeWithButton in [true, false]) {
       await tester.tap(find.byKey(const Key('home.nav.Perfil')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('home.profile.dialog')), findsOneWidget);
-      expect(find.text('Sair da conta'), findsOneWidget);
-      expect(find.byKey(const Key('home.profile.debug')), findsNothing);
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(find.byKey(const Key('home.profile.dialog')), findsNothing);
       expect(result.auth.status, AuthStatus.authenticated);
       if (closeWithButton) {
-        await tester.tap(find.text('Fechar'));
+        await tester.tap(find.byKey(const Key('home.nav.Hoje')));
       } else {
         await tester.binding.handlePopRoute();
       }
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('home.profile.dialog')), findsNothing);
+      expect(find.byType(ProfilePage), findsNothing);
       expect(result.auth.status, AuthStatus.authenticated);
       expect(find.byType(HomePage), findsOneWidget);
     }
@@ -543,7 +547,7 @@ void main() {
   );
 
   testWidgets(
-    '401 closes the Home and its Profile modal; routes remain protected',
+    '401 closes Home, Settings and its logout dialog; routes remain protected',
     (tester) async {
       var unauthorized = false;
       final result = await _pump(
@@ -558,13 +562,19 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('home.nav.Perfil')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('home.profile.dialog')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('profile.settings')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('settings.logout')));
+      await tester.tap(find.byKey(const Key('settings.logout')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings.logout.dialog')), findsOneWidget);
       unauthorized = true;
       await result.home.refresh();
       await tester.pumpAndSettle();
       expect(find.byType(SessionExpiredPage), findsOneWidget);
       expect(find.byType(HomePage), findsNothing);
-      expect(find.byKey(const Key('home.profile.dialog')), findsNothing);
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(find.byKey(const Key('settings.logout.dialog')), findsNothing);
       expect(result.home.data, isNull);
       await tester.tap(find.text('Entrar novamente'));
       await tester.pumpAndSettle();
@@ -657,12 +667,6 @@ void main() {
             }
             if (width == 390 && scale == 1) {
               await _renderFullPage(tester, 'home-${brightness.name}-full.png');
-            } else if (width == 320 && scale == 1.2 ||
-                width == 360 && scale == 1.8) {
-              await _renderFullPage(
-                tester,
-                'home-${brightness.name}-${width.toInt()}-$scale.png',
-              );
             }
             final semantics = tester.ensureSemantics();
             await expectLater(
@@ -675,10 +679,7 @@ void main() {
             );
             await tester.tap(find.byKey(const Key('home.nav.Perfil')));
             await tester.pumpAndSettle();
-            expect(
-              find.byKey(const Key('home.profile.dialog')),
-              findsOneWidget,
-            );
+            expect(find.byType(ProfilePage), findsOneWidget);
             expect(tester.takeException(), isNull);
             await expectLater(
               tester,
@@ -688,7 +689,7 @@ void main() {
               tester,
               meetsGuideline(labeledTapTargetGuideline),
             );
-            await tester.tap(find.text('Fechar'));
+            await tester.tap(find.byKey(const Key('home.nav.Hoje')));
             await tester.pumpAndSettle();
             semantics.dispose();
             await tester.ensureVisible(find.text('Ver resumo de hoje'));

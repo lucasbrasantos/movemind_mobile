@@ -8,14 +8,16 @@ segura de sessão, restauração inicial e logout já estão implementados.
 
 Login, Startup, Sessão expirada e Home usam composições únicas Vitalidade Imersiva
 em Dark e Light. A Home diária consulta prioridades e resumos reais de água/sono,
-com loading, ausência de registros, falha e nova tentativa. A direção
+com loading, ausência de registros, falha e nova tentativa. Perfil e Configurações
+integram identidade, saúde, prioridades, metas e aparência; os editores reutilizam
+controles do onboarding. A direção
 visual está documentada em `design/stitch-prompts/`. A base global de temas
-Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; os demais
-layouts e o seletor visual de tema ainda serão implementados.
+Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; o seletor
+visual de aparência está em Configurações.
 
 Para conferir telas sem alterar autenticação, builds debug aceitam
 `DEBUG_SCREENS=true` e `CURRENT_SCREEN=1` (Sessão expirada) ou `2` (Startup)
-no `.env`. A prévia é acessada na Home autenticada e não entra em release.
+no `.env`. A prévia é acessada em Perfil → Configurações → Conta e não entra em release.
 
 ## Organização
 
@@ -28,6 +30,7 @@ lib/
     app_providers.dart      # composição das dependências e providers globais
     app_provider.dart       # estado global de apresentação existente
     routes/                 # nomes de rotas e geração centralizada
+    shell/                  # Hoje/Perfil e barra compacta compartilhada
     theme/                  # paletas, tipografia, controles e tokens visuais
   core/
     config/
@@ -52,6 +55,12 @@ lib/
       data/
       providers/
       pages/
+    profile/
+      data/
+      models/
+      providers/
+      pages/
+      widgets/
     startup/
       pages/
 ```
@@ -126,15 +135,29 @@ negócio nem um componente obrigatório para toda página.
 - Evitar um shell por tela e um shell único com condicionais de todas as telas.
   A barra principal pertence ao AppShell; não duplicá-la em cada feature.
 - O AppScaffold atual é apenas um wrapper de Scaffold com AppBar e SafeArea.
-  AuthShell e AppShell ainda não foram implementados; surgirão com os protótipos.
+  AppShell já estrutura Hoje/Perfil; AuthShell continua reservado à reutilização
+  real dos fluxos de autenticação.
 
-A Home é o único destino autenticado com navegação visual nesta entrega. Seu
-widget `HomeNavigation` mantém Hoje selecionado e explica os destinos pendentes
-por popup, sem avisos de disponibilidade na tela. Perfil abre `home_profile_dialog`
-para sair da conta ou acessar a prévia debug quando habilitada. O topo contém
-logo e notificações; a atualização acontece por gesto, retry ou ao retomar o app.
-Ao implementar outro destino principal real, mover a estrutura para um AppShell
-compartilhado.
+O `AppShell` em `app/shell` possui a única `AppNavigation` compacta. Hoje e
+Perfil têm seleção real e preservam estado/rolagem; Perfil carrega no primeiro
+acesso. Tocar Hoje já selecionado leva ao topo; voltar do Perfil retorna à Home.
+Configurações e os três editores são rotas protegidas sem barra inferior, que
+retornam ao Perfil. Logout/prévia debug ficam em Conta, em Configurações.
+Logout/401 e troca de token descartam também rotas e dialogs da sessão anterior.
+
+Perfil usa `ProfileService`/`ProfileStore` com contratos distintos de GET/PUT.
+Saúde envia o snapshot completo; metas vigentes/agendadas vêm da classificação
+da API e cada PUT altera um hábito. Não ajustar datas históricas silenciosamente
+nos editores do Perfil. Rascunhos não compartilham o estado do onboarding.
+Um PUT confirmado seguido de falha de leitura mostra um aviso de atualização,
+sem indicar que a gravação falhou; a nova tentativa realiza somente GET.
+Salvar força uma nova consulta da Home, descartando GETs iniciados antes do PUT.
+Não adicionar cálculo de metas, gravação offline ou campos cadastrais sem contrato.
+
+Notificações, Privacidade e destinos pendentes da barra explicam a
+indisponibilidade por popup ao toque, sem switches nem rótulos na composição.
+O topo da Home contém logo e notificações; atualiza por gesto, retry ou retomada.
+Ícones tonais e glows suaves usam `AppFeatureColors` e `TonalCard`/`TonalIcon`.
 
 ## Fluxo de implementação das telas
 

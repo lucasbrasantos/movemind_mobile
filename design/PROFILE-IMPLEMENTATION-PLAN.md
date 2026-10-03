@@ -1,10 +1,10 @@
-# Perfil e Configurações — planejamento na nuvem
+# Perfil e Configurações — implementação na nuvem
 
 ## Objetivo e contexto
 
-Planejar o próximo destino autenticado: Perfil, com Configurações como tela
-focada. Este documento orienta a análise; essas telas ainda não foram
-implementadas. O ambiente da nuvem já foi configurado: não repetir o setup,
+Perfil e Configurações foram implementados em seis etapas após aprovação do
+plano. Este documento mantém as referências e decisões do escopo e registra
+a entrega validada ao final. O ambiente da nuvem já foi configurado: não repetir o setup,
 apenas conferir o checkout e a disponibilidade dos serviços.
 
 Trabalhar na branch `lucas`, preservando `main` no mobile e `master` no backend.
@@ -89,9 +89,9 @@ Conferidos no `MeController` local em 03/10/2026; reconfirmar na nuvem:
 | Metas | `GET/PUT /api/v1/me/metas` | Vigentes e agendadas; preservar o outro hábito ao editar. |
 | Meta individual | `GET/PUT /api/v1/me/metas/{tipoHabito}` | `agua`/`sono`; conferir DTO, vigência e versionamento. |
 
-Reutilizar `UserModel`, services e padrão de stores existentes. Drafts/editores
-de metas ainda são privados em `OnboardingPage`: extraí-los só na medida da
-reutilização real. Não misturar a instância de estado do assistente com o editor
+A implementação reutiliza `UserModel`, services e o padrão de stores existentes.
+`GoalDraft` e os controles de metas/saúde/prioridades foram extraídos do
+onboarding na medida da reutilização real com os editores do Perfil. Não misturar a instância de estado do assistente com o editor
 do Perfil. Services cuidam de HTTP/DTO; providers de loading/erro/salvamento;
 widgets não criam services. Não duplicar cálculos de metas do backend no Flutter.
 
@@ -128,7 +128,7 @@ Conferir Dark/Light em 320/360/390 dp, fontes 1,0/1,2/1,8, teclado e redução d
 movimento. Executar análise, testes completos e build Android debug quando
 suportado; distinguir prévias de widgets, QA no dispositivo e validação iOS.
 
-## Prompt para a nova tarefa
+## Prompt original de planejamento (já aprovado)
 
 ```text
 Objetivo: analisar e planejar Perfil e Configurações do MoveMind.
@@ -148,3 +148,56 @@ reutilizáveis e AppShell, com contratos, itens pendentes e validação. Pergunt
 apenas sobre decisões que mudem o escopo e aguardar minha aprovação do plano
 antes de implementar.
 ```
+
+## Entrega validada — 03/10/2026
+
+Implementação em `lucas`, sem alteração no backend ou nas branches principais:
+
+| Etapa | Resultado | Commit |
+| --- | --- | --- |
+| 1 | Modelos, ProfileService/ProfileStore, isolamento por usuário/token e contratos GET/PUT | `a2aeb0d` |
+| 2 | Três editores, controles reutilizados e quatro etapas/marcador do onboarding preservados | `ab9f2ee` |
+| 3 | Perfil real com saúde e metas vigentes/agendadas, Dark/Light e estados | `7de324a` |
+| 4 | Configurações, aparência com falha/retry, conta e popups sem switches | `35f8495` |
+| 5 | AppShell, navegação/rolagem, rotas protegidas e atualização Perfil/Home | `59cdd59` |
+| 6 | Documentação, suíte completa, build e comunicação da entrega | Commit desta atualização |
+
+### Estado e integração
+
+- Perfil usa os quatro GETs atuais; nenhum dado dos prints virou fixture de produção.
+- Saúde exige snapshot completo e envia campos não editados. PUT de meta é
+  individual; GET agregado determina vigente/agendada e as vigências ajustadas.
+- Editores não reutilizam a instância do store do onboarding nem reescrevem seu
+  marcador. O caminho legado do assistente foi preservado; no Perfil, datas
+  históricas permanecem intactas até uma escolha explícita de nova vigência.
+- PUT confirmado seguido de falha no GET retorna sucesso com aviso separado.
+  Retry consulta a API sem repetir o PUT.
+- Salvar força nova leitura da Home. Respostas de GETs anteriores à gravação são
+  descartadas; um teste reproduz a corrida e verifica o estado depois da resposta tardia.
+- A carga inicial do Perfil ocorre no primeiro acesso. IndexedStack preserva estado e
+  rolagem; Hoje selecionado leva ao topo, voltar de Perfil leva à Home.
+- Configurações e editores não têm barra inferior; voltar retorna ao Perfil.
+  Logout/debug saíram do modal temporário e ficam em Configurações → Conta.
+  Logout/401 descartam também dialogs e rotas; a pilha autenticada muda por token.
+- Notificações e Privacidade têm linhas com popup, sem switches, conforme aprovado.
+
+### Validação executada e limites
+
+- `flutter analyze --no-pub`: sem apontamentos.
+- `flutter test --no-pub --concurrency=2 --reporter expanded`: **345 testes aprovados**
+  sobre o commit isolado de implementação `59cdd59`.
+- `flutter build apk --debug --no-pub`: aprovado, artefato em
+  `build/app/outputs/flutter-apk/app-debug.apk` (fora do Git).
+- Widgets Dark/Light conferidos em **320/360/390 dp**, texto **1,0/1,2/1,8**, incluindo
+  teclado, redução de movimento, cancelamento durante GET e alvos de toque de 48 dp.
+- Capturas full de Hoje, Perfil com barra, Configurações e os três editores foram
+  inspecionadas. Exportar com `HOME_RENDER_DIR`/`PROFILE_RENDER_DIR`; ficam fora do
+  Git e usam dados de teste identificados, sem representar dados de produção.
+- Os testes de integração usam os contratos atuais com HTTP simulado; não houve
+  gravação em contas reais nem validação ponta a ponta em aparelho contra a API.
+- **Aparelho/emulador:** não executado; teclado, safe areas e gestos foram verificados
+  em widgets e precisam de conferência real no dispositivo.
+- **iOS:** sem build/execução; o ambiente Linux não fornece macOS/Xcode.
+- O acompanhamento por Gmail usa anexos somente full Dark/Light; etapas sem
+  alteração visual identificam as últimas capturas como referência.
+- Sem PR. A abertura para `main` continua dependendo de aprovação separada.

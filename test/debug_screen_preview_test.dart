@@ -9,9 +9,11 @@ import 'package:movemind/features/auth/pages/login_page.dart';
 import 'package:movemind/features/auth/pages/session_expired_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
+import 'package:movemind/features/profile/pages/settings_page.dart';
 import 'package:movemind/features/startup/pages/session_loading_page.dart';
 
 import 'test_helpers.dart';
+import 'profile_test_helpers.dart';
 
 Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
   final storage = MemorySessionStorage()
@@ -33,6 +35,7 @@ Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
       appProvider: app,
       authStore: auth,
       homeStore: buildHomeStore(auth),
+      profileStore: buildProfileStore(auth),
       child: const MyApp(),
     ),
   );
@@ -43,10 +46,14 @@ Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
 }
 
 Future<void> _openPreview(WidgetTester tester) async {
-  expect(find.byType(IconButton), findsOneWidget);
-  await tester.tap(find.byKey(const Key('home.nav.Perfil')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('home.profile.debug')));
+  if (find.byType(SettingsPage).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile.settings')));
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(find.text('Visualizar tela de teste'));
+  await tester.tap(find.text('Visualizar tela de teste'));
 }
 
 void main() {
@@ -63,14 +70,14 @@ void main() {
     expect(auth.status, AuthStatus.authenticated);
     await tester.tap(find.text('Entrar novamente'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsOneWidget);
     expect(auth.status, AuthStatus.authenticated);
 
     await _openPreview(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Fechar prévia'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsOneWidget);
 
     await _openPreview(tester);
     await tester.pumpAndSettle();
@@ -93,7 +100,7 @@ void main() {
     expect(auth.status, AuthStatus.authenticated);
     await tester.tap(find.byTooltip('Fechar prévia'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsOneWidget);
   });
 
   testWidgets('disabled previews stay hidden and cannot open from a route', (
@@ -105,11 +112,11 @@ void main() {
     await _pumpAuthenticatedApp(tester);
     await tester.tap(find.byKey(const Key('home.nav.Perfil')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('home.profile.debug')), findsNothing);
-    await tester.tap(find.text('Fechar'));
+    await tester.tap(find.byKey(const Key('profile.settings')));
     await tester.pumpAndSettle();
+    expect(find.text('Visualizar tela de teste'), findsNothing);
     Navigator.of(
-      tester.element(find.byType(HomePage)),
+      tester.element(find.byType(SettingsPage)),
     ).pushNamed(AppRoutes.debugPreview);
     await tester.pumpAndSettle();
     expect(find.byType(SessionExpiredPage), findsNothing);
@@ -147,6 +154,7 @@ void main() {
         appProvider: app,
         authStore: auth,
         homeStore: buildHomeStore(auth),
+        profileStore: buildProfileStore(auth),
         child: const MyApp(),
       ),
     );

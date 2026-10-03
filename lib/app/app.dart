@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 import '../features/auth/pages/login_page.dart';
 import '../features/auth/pages/session_expired_page.dart';
 import '../features/auth/providers/auth_store.dart';
-import '../features/home/pages/home_page.dart';
+import 'shell/app_shell.dart';
 import '../features/onboarding/pages/onboarding_page.dart';
 import '../features/onboarding/providers/onboarding_gate.dart';
 import '../features/startup/pages/session_loading_page.dart';
@@ -27,7 +27,8 @@ class _MyAppState extends State<MyApp> {
   static const _minimumStartupDuration = Duration(milliseconds: 400);
   final _startupNavigatorKey = GlobalKey<NavigatorState>();
   final _loginNavigatorKey = GlobalKey<NavigatorState>();
-  final _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  var _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  String? _navigatorSessionToken;
   final _onboardingNavigatorKey = GlobalKey<NavigatorState>();
   final _expiredNavigatorKey = GlobalKey<NavigatorState>();
   Timer? _startupTimer;
@@ -55,6 +56,12 @@ class _MyAppState extends State<MyApp> {
     final onboarding = context.watch<OnboardingGate?>();
     return Consumer2<AppProvider, AuthStore>(
       builder: (context, app, auth, _) {
+        // Uma nova sessão recebe outra pilha, inclusive se a troca ocorrer
+        // entre dois frames. Rotas e dialogs da conta anterior são descartados.
+        if (_navigatorSessionToken != auth.token) {
+          _navigatorSessionToken = auth.token;
+          _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+        }
         final gateReady =
             onboarding?.readyFor(auth.sessionInfo?.userId) ?? true;
         final visibleStatus =
@@ -98,7 +105,7 @@ class _MyAppState extends State<MyApp> {
             AuthStatus.unauthenticated ||
             AuthStatus.authenticating => const LoginPage(),
             AuthStatus.authenticated =>
-              showOnboarding ? const OnboardingPage() : const HomePage(),
+              showOnboarding ? const OnboardingPage() : const AppShell(),
             AuthStatus.sessionExpired => const SessionExpiredPage(),
           },
           onGenerateRoute: (settings) => RouteGenerator.generateRoute(

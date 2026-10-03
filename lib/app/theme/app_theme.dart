@@ -16,6 +16,7 @@ class AppTheme {
     primary: Color(0xFF1769AA),
     vitalAccent: Color(0xFF187A47),
     sleepAccent: Color(0xFF1769AA),
+    editorialAccent: Color(0xFF9A5600),
     onPrimary: Color(0xFFFFFFFF),
     outline: Color(0xFF788CA3),
     decorativeOutline: Color(0xFFCBD8E6),
@@ -29,6 +30,7 @@ class AppTheme {
     primary: Color(0xFF81B6FF),
     vitalAccent: Color(0xFF66E48C),
     sleepAccent: Color(0xFF8DBAFF),
+    editorialAccent: Color(0xFFFFB45B),
     onPrimary: Color(0xFF003362),
     outline: Color(0xFF627DA5),
     decorativeOutline: Color(0xFF354868),
@@ -112,6 +114,7 @@ class AppTheme {
         AppFeatureColors(
           water: palette.vitalAccent,
           sleep: palette.sleepAccent,
+          editorial: palette.editorialAccent,
         ),
       ],
       scaffoldBackgroundColor: palette.background,
@@ -209,6 +212,7 @@ class _Palette {
     required this.primary,
     required this.vitalAccent,
     required this.sleepAccent,
+    required this.editorialAccent,
     required this.onPrimary,
     required this.outline,
     required this.decorativeOutline,
@@ -221,6 +225,7 @@ class _Palette {
   final Color primary;
   final Color vitalAccent;
   final Color sleepAccent;
+  final Color editorialAccent;
   final Color onPrimary;
   final Color outline;
   final Color decorativeOutline;
