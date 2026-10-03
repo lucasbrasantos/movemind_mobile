@@ -24,6 +24,8 @@ class _ProfileApi {
   List<String> priorities = ['agua', 'sono'];
   Map<String, dynamic> goals = profileGoalsPayload();
   final writes = <http.Request>[];
+  final reads = <http.Request>[];
+  Completer<void>? holdRead;
   Completer<void>? holdWrite;
   bool failLoad = false;
   bool failSave = false;
@@ -65,6 +67,8 @@ class _ProfileApi {
       }
       return jsonResponse(envelope(payload));
     }
+    reads.add(request);
+    await holdRead?.future;
     if (failLoad) return jsonResponse(envelope(null), status: 503);
     return jsonResponse(
       envelope(switch (request.url.path) {
@@ -88,6 +92,8 @@ Future<ProfileStore> _pumpEditor(
   double scale = 1,
   Brightness brightness = Brightness.dark,
   bool load = true,
+  bool settle = true,
+  bool reducedMotion = true,
 }) async {
   api ??= _ProfileApi();
   tester.view.devicePixelRatio = 1;
@@ -115,7 +121,7 @@ Future<ProfileStore> _pumpEditor(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
-              disableAnimations: true,
+              disableAnimations: reducedMotion,
               padding: const EdgeInsets.only(top: 24, bottom: 24),
             ),
             child: child!,
@@ -138,7 +144,11 @@ Future<ProfileStore> _pumpEditor(
     ),
   );
   await tester.tap(find.byKey(const Key('editor.open')));
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return store;
 }
 
@@ -214,6 +224,90 @@ void main() {
       await loader.load();
     }
   });
+
+  for (final (name, editor) in const [
+    ('health', HealthEditorPage()),
+    ('priorities', PrioritiesEditorPage()),
+    ('goals', GoalsEditorPage()),
+  ]) {
+    for (final useBack in [false, true]) {
+      testWidgets(
+        '$name reduced-motion loading stays static and ${useBack ? 'back' : 'cancel'} discards a late read safely',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          final api = _ProfileApi()..holdRead = Completer<void>();
+          try {
+            final store = await _pumpEditor(
+              tester,
+              editor,
+              api: api,
+              load: false,
+              settle: false,
+            );
+            // A pending GET does not keep animation frames scheduled when
+            // reduced motion is enabled. The loading announcement remains.
+            await tester.pumpAndSettle();
+            expect(store.status, ProfileStatus.loading);
+            expect(api.reads, hasLength(4));
+            expect(find.byIcon(Icons.hourglass_top_rounded), findsOneWidget);
+            expect(find.byType(CircularProgressIndicator), findsNothing);
+            expect(find.bySemanticsLabel('Carregando dados…'), findsOneWidget);
+            expect(find.byKey(const Key('profile.editor.save')), findsNothing);
+
+            await _tap(
+              tester,
+              useBack ? find.byTooltip('Voltar') : find.text('Cancelar'),
+            );
+            expect(find.byType(editor.runtimeType), findsNothing);
+            expect(find.byKey(const Key('editor.open')), findsOneWidget);
+            expect(find.text('Descartar alterações?'), findsNothing);
+            expect(api.writes, isEmpty);
+            expect(store.status, ProfileStatus.loading);
+
+            api.holdRead!.complete();
+            await tester.pumpAndSettle();
+            expect(store.status, ProfileStatus.ready);
+            expect(find.byType(editor.runtimeType), findsNothing);
+            expect(api.writes, isEmpty);
+            expect(tester.takeException(), isNull);
+          } finally {
+            if (!api.holdRead!.isCompleted) api.holdRead!.complete();
+            semantics.dispose();
+          }
+        },
+      );
+    }
+  }
+
+  testWidgets(
+    'normal-motion loading uses the progress indicator until GET completes',
+    (tester) async {
+      final api = _ProfileApi()..holdRead = Completer<void>();
+      try {
+        final store = await _pumpEditor(
+          tester,
+          const PrioritiesEditorPage(),
+          api: api,
+          load: false,
+          settle: false,
+          reducedMotion: false,
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(store.status, ProfileStatus.loading);
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byIcon(Icons.hourglass_top_rounded), findsNothing);
+        api.holdRead!.complete();
+        await tester.pumpAndSettle();
+        expect(store.status, ProfileStatus.ready);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text('Hidratação'), findsOneWidget);
+        expect(api.writes, isEmpty);
+        expect(tester.takeException(), isNull);
+      } finally {
+        if (!api.holdRead!.isCompleted) api.holdRead!.complete();
+      }
+    },
+  );
 
   testWidgets('health save sends a complete draft and leaves after success', (
     tester,

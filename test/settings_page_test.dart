@@ -28,6 +28,8 @@ Future<({AppProvider app, AuthStore auth, ProfileStore profile})> _pump(
   MemoryThemeStorage? storage,
   bool darkEnabled = true,
   bool lightEnabled = true,
+  bool preload = true,
+  bool settle = true,
   Future<http.Response> Function(http.Request)? handler,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -52,7 +54,7 @@ Future<({AppProvider app, AuthStore auth, ProfileStore profile})> _pump(
   await app.initialize();
   addTearDown(app.dispose);
   final profile = buildProfileStore(auth, handler: handler);
-  await profile.ensureLoaded();
+  if (preload) await profile.ensureLoaded();
   await tester.pumpWidget(
     RepaintBoundary(
       key: const Key('settings.capture'),
@@ -91,7 +93,7 @@ Future<({AppProvider app, AuthStore auth, ProfileStore profile})> _pump(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
   return (app: app, auth: auth, profile: profile);
 }
 
@@ -159,6 +161,77 @@ void main() {
     }
   });
   setUp(() => dotenv.loadFromString(envString: 'DEBUG_SCREENS=false'));
+
+  testWidgets(
+    'reduced motion keeps loading identity static until GET completes',
+    (tester) async {
+      final identity = Completer<http.Response>();
+      final result = await _pump(
+        tester,
+        preload: false,
+        settle: false,
+        handler: (request) async => request.url.path == '/api/v1/me'
+            ? identity.future
+            : jsonResponse(envelope(profilePayload(request))),
+      );
+      await tester.pump();
+      expect(result.profile.isLoading, isTrue);
+      expect(find.text('Carregando identidade…'), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_top_rounded), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const Key('settings.account.name')), findsNothing);
+      expect(find.byKey(const Key('settings.account.email')), findsNothing);
+      final pending = result.profile.ensureLoaded();
+      identity.complete(
+        jsonResponse(
+          envelope(
+            profilePayload(
+              http.Request('GET', Uri.parse('http://localhost:5013/api/v1/me')),
+            ),
+          ),
+        ),
+      );
+      await pending;
+      await tester.pumpAndSettle();
+      expect(find.text('Carregando identidade…'), findsNothing);
+      expect(find.text('Cris'), findsOneWidget);
+      expect(find.text('usuario@movemind.local'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'closing Settings during identity GET handles its late completion',
+    (tester) async {
+      final identity = Completer<http.Response>();
+      final result = await _pump(
+        tester,
+        preload: false,
+        settle: false,
+        handler: (request) async => request.url.path == '/api/v1/me'
+            ? identity.future
+            : jsonResponse(envelope(profilePayload(request))),
+      );
+      await tester.pump();
+      final pending = result.profile.ensureLoaded();
+      expect(result.profile.isLoading, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      identity.complete(
+        jsonResponse(
+          envelope(
+            profilePayload(
+              http.Request('GET', Uri.parse('http://localhost:5013/api/v1/me')),
+            ),
+          ),
+        ),
+      );
+      await pending;
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('appearance changes immediately and saves only enabled modes', (
     tester,

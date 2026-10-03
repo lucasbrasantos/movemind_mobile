@@ -4,10 +4,14 @@ import '../../core/config/app_config.dart';
 import '../../features/auth/pages/login_page.dart';
 import '../../features/auth/pages/session_expired_page.dart';
 import '../../features/auth/providers/auth_store.dart';
-import '../../features/home/pages/home_page.dart';
 import '../../features/onboarding/pages/onboarding_page.dart';
 import '../../features/startup/pages/session_loading_page.dart';
+import '../../features/profile/pages/health_editor_page.dart';
+import '../../features/profile/pages/priorities_editor_page.dart';
+import '../../features/profile/pages/goals_editor_page.dart';
+import '../../features/profile/pages/settings_page.dart';
 import '../debug/debug_screen_preview_page.dart';
+import '../shell/app_shell.dart';
 import 'app_routes.dart';
 
 class RouteGenerator {
@@ -24,11 +28,24 @@ class RouteGenerator {
       AuthStatus.authenticated =>
         onboardingRequired
             ? const OnboardingPage()
-            : settings.name == AppRoutes.debugPreview &&
-                  AppConfig.debugScreensEnabled
-            ? const DebugScreenPreviewPage()
-            : const HomePage(),
+            : _authenticatedPage(settings),
     };
     return MaterialPageRoute(settings: settings, builder: (_) => page);
   }
+
+  static Widget _authenticatedPage(RouteSettings settings) =>
+      switch (settings.name) {
+        AppRoutes.profile => const AppShell(startOnProfile: true),
+        AppRoutes.settings => const SettingsPage(),
+        AppRoutes.healthEditor => const HealthEditorPage(),
+        AppRoutes.prioritiesEditor => const PrioritiesEditorPage(),
+        AppRoutes.goalsEditor => GoalsEditorPage(
+          initialHabit: settings.arguments is String
+              ? settings.arguments as String
+              : null,
+        ),
+        AppRoutes.debugPreview when AppConfig.debugScreensEnabled =>
+          const DebugScreenPreviewPage(),
+        _ => const AppShell(),
+      };
 }

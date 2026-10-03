@@ -129,9 +129,17 @@ class _ProfileEditorFrameState extends State<ProfileEditorFrame> {
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     if (widget.loading)
-                      const Padding(
-                        padding: EdgeInsets.all(AppSpacing.xxl),
-                        child: Center(child: CircularProgressIndicator()),
+                      Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xxl),
+                        child: Semantics(
+                          liveRegion: true,
+                          label: 'Carregando dados…',
+                          child: Center(
+                            child: MediaQuery.disableAnimationsOf(context)
+                                ? const Icon(Icons.hourglass_top_rounded)
+                                : const CircularProgressIndicator(),
+                          ),
+                        ),
                       )
                     else if (widget.error != null) ...[
                       Text(widget.error!, style: theme.textTheme.bodyLarge),

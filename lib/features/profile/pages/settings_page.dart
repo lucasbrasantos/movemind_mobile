@@ -294,7 +294,13 @@ class _SettingsPageState extends State<SettingsPage> {
                         style: textTheme.bodyMedium,
                       ),
                     ] else if (profile.isLoading) ...[
-                      const LinearProgressIndicator(),
+                      if (MediaQuery.disableAnimationsOf(context))
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Icon(Icons.hourglass_top_rounded),
+                        )
+                      else
+                        const LinearProgressIndicator(),
                       const SizedBox(height: AppSpacing.sm),
                       const Text('Carregando identidade…'),
                     ] else ...[

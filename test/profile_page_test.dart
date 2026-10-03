@@ -5,8 +5,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:movemind/app/app_providers.dart';
+import 'package:movemind/app/shell/app_shell.dart';
 import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/features/profile/pages/profile_page.dart';
 import 'package:movemind/features/profile/providers/profile_store.dart';
@@ -22,6 +25,7 @@ Future<ProfileStore> _pump(
   bool boldText = false,
   Brightness brightness = Brightness.dark,
   bool settle = true,
+  bool inShell = false,
   Future<http.Response> Function(http.Request)? handler,
   VoidCallback? onHealth,
   VoidCallback? onPriorities,
@@ -34,28 +38,23 @@ Future<ProfileStore> _pump(
   addTearDown(tester.view.resetPhysicalSize);
   final auth = await buildProfileAuth();
   final store = buildProfileStore(auth, handler: handler);
-  await tester.pumpWidget(
-    RepaintBoundary(
-      key: const Key('profile.capture'),
-      child: ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: brightness == Brightness.dark
-              ? ThemeMode.dark
-              : ThemeMode.light,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(scale),
-              boldText: boldText,
-              disableAnimations: true,
-              padding: const EdgeInsets.only(top: 24, bottom: 24),
-            ),
-            child: child!,
-          ),
-          home: Scaffold(
+  final content = MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.light(),
+    darkTheme: AppTheme.dark(),
+    themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(scale),
+        boldText: boldText,
+        disableAnimations: true,
+        padding: const EdgeInsets.only(top: 24, bottom: 24),
+      ),
+      child: child!,
+    ),
+    home: inShell
+        ? const AppShell(startOnProfile: true)
+        : Scaffold(
             body: ProfilePage(
               onHealth: onHealth ?? () {},
               onPriorities: onPriorities ?? () {},
@@ -63,9 +62,30 @@ Future<ProfileStore> _pump(
               onSettings: onSettings ?? () {},
             ),
           ),
-        ),
-      ),
-    ),
+  );
+  final Widget providedContent;
+  if (inShell) {
+    final app = buildAppProvider(
+      storage: MemoryThemeStorage(value: brightness.name),
+    );
+    await app.initialize();
+    addTearDown(app.dispose);
+    final home = buildHomeStore(auth);
+    providedContent = AppProviders(
+      appProvider: app,
+      authStore: auth,
+      homeStore: home,
+      profileStore: store,
+      child: content,
+    );
+  } else {
+    providedContent = ChangeNotifierProvider.value(
+      value: store,
+      child: content,
+    );
+  }
+  await tester.pumpWidget(
+    RepaintBoundary(key: const Key('profile.capture'), child: providedContent),
   );
   if (settle) await tester.pumpAndSettle();
   return store;
@@ -131,6 +151,11 @@ Future<void> _checkTapTargets(WidgetTester tester) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(
+    () => dotenv.loadFromString(
+      envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=false',
+    ),
+  );
   setUpAll(() async {
     final icons = FontLoader('MaterialIcons');
     icons.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
@@ -436,6 +461,7 @@ void main() {
               scale: scale,
               brightness: brightness,
               boldText: scale == 1.8,
+              inShell: true,
             );
             expect(tester.takeException(), isNull);
             final scroll = tester.widget<SingleChildScrollView>(
@@ -447,6 +473,12 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             expect(find.text('Preferências e ajustes'), findsOneWidget);
+            final selected = tester
+                .widgetList<Semantics>(find.byType(Semantics))
+                .singleWhere(
+                  (semantics) => semantics.properties.label == 'Perfil',
+                );
+            expect(selected.properties.selected, isTrue);
             await _checkTapTargets(tester);
             if (width == 390 && scale == 1) {
               await _renderFullPage(

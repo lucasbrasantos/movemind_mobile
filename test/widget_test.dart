@@ -11,6 +11,7 @@ import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
 
 import 'test_helpers.dart';
+import 'profile_test_helpers.dart';
 
 void main() {
   setUp(() {
@@ -75,7 +76,14 @@ void main() {
     expect(find.text('Olá, Usuario'), findsOneWidget);
     await tester.tap(find.byKey(const Key('home.nav.Perfil')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home.profile.logout')));
+    await tester.tap(find.byKey(const Key('profile.settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings.logout')));
+    await tester.tap(find.byKey(const Key('settings.logout')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings.logout.dialog')), findsOneWidget);
+    expect(store.status, AuthStatus.authenticated);
+    await tester.tap(find.byKey(const Key('settings.logout.confirm')));
     await tester.pumpAndSettle();
     expect(store.status, AuthStatus.unauthenticated);
     expect(storage.value, isNull);
@@ -101,6 +109,7 @@ void main() {
         appProvider: buildAppProvider(),
         authStore: store,
         homeStore: buildHomeStore(store),
+        profileStore: buildProfileStore(store),
         child: MaterialApp(
           initialRoute: AppRoutes.login,
           onGenerateRoute: (settings) =>
@@ -123,5 +132,6 @@ Widget _testApp(
   appProvider: appProvider ?? buildAppProvider(),
   authStore: store,
   homeStore: buildHomeStore(store),
+  profileStore: buildProfileStore(store),
   child: wrapMaterial ? MaterialApp(home: home) : home,
 );

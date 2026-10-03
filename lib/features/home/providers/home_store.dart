@@ -52,12 +52,14 @@ class HomeStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refresh() {
+  Future<void> refresh({bool force = false}) {
     if (_disposed || _userId == null || !_authStore.isAuthenticated) {
       return Future.value();
     }
     final pending = _pending;
-    if (pending != null) return pending;
+    // Depois de um PUT confirmado do Perfil, uma consulta iniciada antes da
+    // gravação não pode satisfazer a atualização nem publicar dados antigos.
+    if (pending != null && !force) return pending;
     final generation = ++_generation;
     _data = null;
     _errorMessage = null;
