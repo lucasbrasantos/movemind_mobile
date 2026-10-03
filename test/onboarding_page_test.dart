@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:movemind/app/app_images.dart';
 import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/core/http/api_client.dart';
 import 'package:movemind/features/onboarding/data/onboarding_service.dart';
@@ -41,6 +42,8 @@ void main() {
 
   for (final brightness in [Brightness.dark, Brightness.light]) {
     for (final setup in [
+      (320.0, 1.2),
+      (360.0, 1.0),
       (360.0, 1.4),
       (360.0, 1.8),
       (390.0, 1.0),
@@ -111,6 +114,7 @@ void main() {
                   builder: (context) => MediaQuery(
                     data: MediaQuery.of(context).copyWith(
                       textScaler: TextScaler.linear(textScale),
+                      boldText: textScale == 1.2,
                       disableAnimations: textScale > 1,
                     ),
                     child: const OnboardingPage(),
@@ -123,6 +127,15 @@ void main() {
           expect(store.error, isNull, reason: '$calls');
           expect(calls.length, 3);
           expect(find.text('Etapa 1 de 4'), findsOneWidget);
+          final mark = tester.widget<Image>(
+            find.byWidgetPredicate(
+              (widget) => widget is Image && widget.semanticLabel == 'MoveMind',
+            ),
+          );
+          expect(
+            (mark.image as AssetImage).assetName,
+            AppImages.mark(brightness),
+          );
           await tester.scrollUntilVisible(find.text('Começar'), 200);
           await tester.drag(
             find.byType(Scrollable).first,
@@ -132,6 +145,18 @@ void main() {
           await tester.tap(find.text('Começar'));
           await tester.pumpAndSettle();
           expect(find.text('Etapa 2 de 4'), findsOneWidget);
+          for (final label in ['Hidratação', 'Sono']) {
+            final title = tester.renderObject<RenderParagraph>(
+              find.text(label),
+            );
+            final lines = title
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: label.length),
+                )
+                .map((box) => box.top)
+                .toSet();
+            expect(lines, hasLength(1));
+          }
           await tester.tap(find.text('Hidratação'));
           await tester.scrollUntilVisible(find.text('Continuar'), 160);
           await tester.drag(
@@ -151,6 +176,17 @@ void main() {
           for (final chip in preferenceChips) {
             expect(chip, findsOneWidget);
           }
+          for (final label in [
+            'Lembretes discretos',
+            'Registros rápidos',
+            'Ritmo livre',
+            'Foco matinal',
+          ]) {
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.text(label),
+            );
+            expect(paragraph.didExceedMaxLines, isFalse);
+          }
           final widthsBefore = [
             for (var i = 0; i < 4; i++)
               tester.getSize(preferenceChips[i]).width,
@@ -166,6 +202,10 @@ void main() {
             tester.widget<Semantics>(preferenceChips.first).properties.selected,
             isTrue,
           );
+          expect(
+            tester.widget<Semantics>(preferenceChips.first).properties.onTap,
+            isNotNull,
+          );
           for (var i = 0; i < 4; i++) {
             expect(tester.getSize(preferenceChips[i]).width, widthsBefore[i]);
             expect(
@@ -174,7 +214,7 @@ void main() {
             );
             expect(tester.getTopLeft(preferenceChips[i]), positionsBefore[i]);
           }
-          if (width >= 390) {
+          if (textScale <= 1.4) {
             expect(
               positionsBefore.map((p) => p.dy).toSet().length,
               lessThan(4),
@@ -379,6 +419,8 @@ void main() {
   );
 
   for (final setup in [
+    (320.0, 1.2, Brightness.dark),
+    (360.0, 1.8, Brightness.light),
     (360.0, 1.4, Brightness.dark),
     (390.0, 1.4, Brightness.light),
     (390.0, 1.0, Brightness.dark),

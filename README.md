@@ -143,6 +143,11 @@ referencias visuais aprovadas nesta iteracao. Essa escolha prevalece sobre o
 violeta dos prompts conceituais anteriores. As barras segmentadas do mockup
 nao foram implementadas: ainda nao representam progresso real nessa etapa.
 
+O cabeçalho do onboarding usa somente a logomark na variante do tema. Em telas
+estreitas ou com fonte ampliada, textos de apoio aproveitam a largura do card
+e os campos de peso/altura passam a uma coluna quando necessário. Chips são
+compactos e mantêm o mesmo espaço ao selecionar, sem deslocar os demais itens.
+
 Os providers recebem dependências pela composição em `app/app_providers.dart`.
 O cliente HTTP mantém callbacks para obter o token e invalidar a sessão, sem
 importar a feature de autenticação.
@@ -184,6 +189,11 @@ atualização, os valores anteriores são removidos; falhas exibem indisponibili
 e nova tentativa. É possível dispensar o aviso mantendo um botão para tentar
 novamente. Há atualização por gesto, nova tentativa e ao retornar ao app, sem cache
 persistente ou registro offline.
+
+Os cards rápidos escolhem uma ou duas colunas considerando a largura dos textos
+reais e a escala de fonte. Os valores do resumo usam a largura inteira do card;
+o card editorial move a foto para cima quando sua posição lateral comprime o texto.
+Não há redução global de fonte nem bloqueio da escala de acessibilidade.
 
 ## Tema e shells
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../app/app_images.dart';
@@ -23,6 +25,23 @@ String homeHabitLabel(HomeHabit habit) => switch (habit) {
   HomeHabit.water => 'Hidratação',
   HomeHabit.sleep => 'Sono',
 };
+
+double _textWidth(BuildContext context, String text, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: MediaQuery.boldTextOf(context)
+          ? style?.copyWith(fontWeight: FontWeight.bold)
+          : style,
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
 
 class HomeCard extends StatelessWidget {
   const HomeCard({
@@ -254,8 +273,32 @@ class HomeQuickCards extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         LayoutBuilder(
           builder: (context, constraints) {
-            final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
-            final columns = largeText || constraints.maxWidth < 280 ? 1 : 2;
+            // Inclui o texto real, a escala do aparelho e os insets do card.
+            // Quando não cabe, uma coluna evita fragmentar rótulos e valores.
+            final contentWidth = [
+              _textWidth(context, 'Hidratação', textTheme.titleMedium),
+              _textWidth(context, 'Ver resumo', textTheme.labelLarge),
+              _textWidth(context, 'Refeição', textTheme.titleMedium),
+              _textWidth(
+                    context,
+                    data.priorities.usesSuggestions ? 'Sugestão' : 'Prioridade',
+                    textTheme.labelLarge?.copyWith(fontSize: 14),
+                  ) +
+                  AppSpacing.lg,
+              for (final habit in data.priorities.visibleHabits)
+                _textWidth(
+                  context,
+                  habit == HomeHabit.water
+                      ? HomeFormat.water(data.water!.consumedMl)
+                      : HomeFormat.sleep(data.sleep!.totalMinutes),
+                  textTheme.titleLarge,
+                ),
+            ].reduce(math.max);
+            final minCardWidth = contentWidth + AppSpacing.lg * 2;
+            final columns =
+                (constraints.maxWidth - AppSpacing.lg) / 2 >= minCardWidth
+                ? 2
+                : 1;
             final width =
                 (constraints.maxWidth - AppSpacing.lg * (columns - 1)) /
                 columns;
@@ -420,23 +463,29 @@ class HomeContextCard extends StatelessWidget {
         ],
       ),
     );
-    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
     return HomeCard(
       padding: EdgeInsets.zero,
-      child: largeText
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: 160, child: photo),
-                content,
-              ],
-            )
-          : Row(
-              children: [
-                SizedBox(width: 88, height: 200, child: photo),
-                Expanded(child: content),
-              ],
-            ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final minTextWidth = MediaQuery.textScalerOf(context).scale(220);
+          final stacked =
+              constraints.maxWidth - 88 - AppSpacing.lg * 2 < minTextWidth;
+          return stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: 160, child: photo),
+                    content,
+                  ],
+                )
+              : Row(
+                  children: [
+                    SizedBox(width: 88, height: 200, child: photo),
+                    Expanded(child: content),
+                  ],
+                );
+        },
+      ),
     );
   }
 }

@@ -123,6 +123,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<HomeStore>();
+    final horizontalPadding = MediaQuery.sizeOf(context).width < 380
+        ? AppSpacing.lg
+        : AppSpacing.xl;
     final data = store.data;
     final loading = store.status == HomeStatus.initial || store.isLoading;
     return Scaffold(
@@ -144,10 +147,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.xl,
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPadding,
                     AppSpacing.md,
-                    AppSpacing.xl,
+                    horizontalPadding,
                     AppSpacing.xl,
                   ),
                   child: Column(

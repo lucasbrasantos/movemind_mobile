@@ -84,7 +84,6 @@ class _HabitSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -98,32 +97,25 @@ class _HabitSummary extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isWater ? 'Água hoje' : 'Sono iniciado hoje',
-                      style: textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      count == 0 ? 'Ainda sem registros' : value,
-                      style: count == 0
-                          ? textTheme.bodyLarge
-                          : textTheme.headlineSmall,
-                    ),
-                    if (count != 0) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '$count ${count == 1 ? 'registro' : 'registros'}',
-                        style: textTheme.bodyMedium,
-                      ),
-                    ],
-                  ],
+                child: Text(
+                  isWater ? 'Água hoje' : 'Sono iniciado hoje',
+                  style: textTheme.titleMedium,
                 ),
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            count == 0 ? 'Ainda sem registros' : value,
+            style: count == 0 ? textTheme.bodyLarge : textTheme.headlineSmall,
+          ),
+          if (count != 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '$count ${count == 1 ? 'registro' : 'registros'}',
+              style: textTheme.bodyMedium,
+            ),
+          ],
           if (!isWater) ...[
             const SizedBox(height: AppSpacing.md),
             const Text('Registros pela data de início do sono.'),

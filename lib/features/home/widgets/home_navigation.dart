@@ -49,9 +49,28 @@ class HomeNavigation extends StatelessWidget {
       Icons.insights_outlined,
       Icons.person_outline_rounded,
     ];
-    // Em texto ampliado, os nomes continuam nos tooltips e na semântica.
-    final showLabels =
-        MediaQuery.textScalerOf(context).scale(_navigationLabelSize) <= 18;
+    // Os nomes continuam nos tooltips e na semântica quando não cabem.
+    final scaler = MediaQuery.textScalerOf(context);
+    final baseLabelStyle = theme.textTheme.labelLarge?.copyWith(
+      fontSize: _navigationLabelSize,
+      height: 1.3,
+    );
+    final labelStyle = MediaQuery.boldTextOf(context)
+        ? baseLabelStyle?.copyWith(fontWeight: FontWeight.bold)
+        : baseLabelStyle;
+    final labelWidth = labels
+        .map((label) {
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: labelStyle),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width;
+        })
+        .reduce((a, b) => a > b ? a : b);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
@@ -64,24 +83,33 @@ class HomeNavigation extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xs),
-          child: Row(
-            children: [
-              for (var index = 0; index < labels.length; index++)
-                Expanded(
-                  child: _HomeNavigationItem(
-                    label: labels[index],
-                    icon: icons[index],
-                    selected: index == 0,
-                    emphasized: index == 2,
-                    showLabel: showLabels,
-                    onTap: switch (index) {
-                      0 => onHome,
-                      4 => onProfile,
-                      _ => () => onUnavailable(labels[index]),
-                    },
-                  ),
-                ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final availableWidth =
+                  constraints.maxWidth / labels.length - AppSpacing.xs * 2;
+              final showLabels =
+                  scaler.scale(_navigationLabelSize) <= 18 &&
+                  labelWidth <= availableWidth;
+              return Row(
+                children: [
+                  for (var index = 0; index < labels.length; index++)
+                    Expanded(
+                      child: _HomeNavigationItem(
+                        label: labels[index],
+                        icon: icons[index],
+                        selected: index == 0,
+                        emphasized: index == 2,
+                        showLabel: showLabels,
+                        onTap: switch (index) {
+                          0 => onHome,
+                          4 => onProfile,
+                          _ => () => onUnavailable(labels[index]),
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),

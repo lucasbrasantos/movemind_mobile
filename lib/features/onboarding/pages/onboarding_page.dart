@@ -172,6 +172,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final horizontalPadding = MediaQuery.sizeOf(context).width < 380
+        ? AppSpacing.lg
+        : AppSpacing.xl;
     final scheme = theme.colorScheme;
     final featureColors = theme.extension<AppFeatureColors>()!;
     final store = context.watch<OnboardingStore>();
@@ -194,10 +197,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         ? _loading(store, scheme)
                         : ListView(
                             key: ValueKey(_step),
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.xl,
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
                               AppSpacing.lg,
-                              AppSpacing.xl,
+                              horizontalPadding,
                               AppSpacing.xxl,
                             ),
                             children: [
@@ -300,9 +303,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ),
             Expanded(
               child: Image.asset(
-                AppImages.logoHorizontal(theme.brightness),
-                height: 32,
+                AppImages.mark(theme.brightness),
+                height: 40,
                 alignment: Alignment.centerLeft,
+                semanticLabel: 'MoveMind',
               ),
             ),
             Text('Etapa $_step de 4', style: theme.textTheme.labelLarge),
@@ -391,10 +395,24 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ),
       ]) ...[
         Card(
-          child: ListTile(
-            leading: Icon(item.$1, color: scheme.primary),
-            title: Text(item.$2),
-            subtitle: Text(item.$3),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(item.$1, color: scheme.primary),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(item.$2, style: theme.textTheme.titleMedium),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(item.$3, style: theme.textTheme.bodyMedium),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -477,52 +495,78 @@ class _OnboardingPageState extends State<OnboardingPage> {
             }),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
+                AppSpacing.lg,
                 AppSpacing.md,
                 AppSpacing.md,
                 AppSpacing.md,
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: minimumTouchTarget,
-                    height: minimumTouchTarget,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(AppRadii.control),
-                    ),
-                    child: Icon(icon, color: color, size: 22),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: theme.textTheme.titleMedium),
-                        Text(subtitle, style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected ? color : scheme.surfaceContainerHigh,
-                      border: Border.all(
-                        color: selected ? color : scheme.outline,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final separateSubtitle =
+                      _textWidth(subtitle, theme.textTheme.bodySmall!) >
+                      constraints.maxWidth - 40 - 28 - AppSpacing.lg;
+                  final subtitleWidget = Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall,
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.control,
+                              ),
+                            ),
+                            child: Icon(icon, color: color, size: 22),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(title, style: theme.textTheme.titleMedium),
+                                if (!separateSubtitle) subtitleWidget,
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: selected
+                                  ? color
+                                  : scheme.surfaceContainerHigh,
+                              border: Border.all(
+                                color: selected ? color : scheme.outline,
+                              ),
+                            ),
+                            child: Icon(
+                              selected
+                                  ? Icons.check_rounded
+                                  : Icons.add_rounded,
+                              size: 18,
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    child: Icon(
-                      selected ? Icons.check_rounded : Icons.add_rounded,
-                      size: 18,
-                      color: selected
-                          ? scheme.surface
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                      if (separateSubtitle) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        subtitleWidget,
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -574,26 +618,31 @@ class _OnboardingPageState extends State<OnboardingPage> {
         style: theme.textTheme.bodyLarge,
       ),
       const SizedBox(height: AppSpacing.xl),
-      Row(
-        children: [
-          Expanded(
-            child: _field(
-              _weight,
-              'Peso (kg)',
-              hint: 'Ex.: 72,0',
-              numeric: true,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: _field(
-              _height,
-              'Altura (cm)',
-              hint: 'Ex.: 175',
-              numeric: true,
-            ),
-          ),
-        ],
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final fields = [
+            _field(_weight, 'Peso (kg)', hint: 'Ex.: 72,0', numeric: true),
+            _field(_height, 'Altura (cm)', hint: 'Ex.: 175', numeric: true),
+          ];
+          final minWidth =
+              _textWidth('Altura (cm)', theme.textTheme.bodyLarge!) +
+              AppSpacing.lg * 2;
+          return (constraints.maxWidth - AppSpacing.md) / 2 >= minWidth
+              ? Row(
+                  children: [
+                    Expanded(child: fields[0]),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: fields[1]),
+                  ],
+                )
+              : Column(
+                  children: [
+                    fields[0],
+                    const SizedBox(height: AppSpacing.lg),
+                    fields[1],
+                  ],
+                );
+        },
       ),
       const SizedBox(height: AppSpacing.lg),
       _field(
@@ -653,14 +702,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
   ) {
     final selected = _preferences.contains(id);
     final labelStyle = theme.textTheme.labelMedium!;
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: labelStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final constrainLabel = painter.width + 40 > maxWidth;
-    painter.dispose();
+    const indicatorSize = 16.0;
+    const contentInsets = indicatorSize + AppSpacing.xs * 3;
+    final constrainLabel =
+        _textWidth(label, labelStyle) + contentInsets > maxWidth;
     final labelWidget = Text(
       label,
       style: labelStyle,
@@ -668,10 +713,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
       softWrap: false,
       overflow: TextOverflow.ellipsis,
     );
+    void togglePreference() => setState(() {
+      _profileDirty = true;
+      selected ? _preferences.remove(id) : _preferences.add(id);
+    });
+
     return Semantics(
       key: ValueKey('preference.$id'),
       button: true,
       selected: selected,
+      label: label,
+      excludeSemantics: true,
+      onTap: togglePreference,
       child: Material(
         color: selected
             ? scheme.primary.withValues(alpha: 0.12)
@@ -686,14 +739,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadii.control),
-          onTap: () => setState(() {
-            _profileDirty = true;
-            selected ? _preferences.remove(id) : _preferences.add(id);
-          }),
+          onTap: togglePreference,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: minimumTouchTarget),
+            constraints: const BoxConstraints(
+              minHeight: minimumTouchTarget,
+              minWidth: minimumTouchTarget,
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -701,7 +754,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     selected
                         ? Icons.check_circle_rounded
                         : Icons.circle_outlined,
-                    size: 18,
+                    size: indicatorSize,
                     color: selected ? scheme.primary : scheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: AppSpacing.xs),
@@ -793,9 +846,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
     bool enabled,
     ValueChanged<bool> onEnabled,
   ) {
-    final compactOptions =
-        MediaQuery.textScalerOf(context).scale(1) > 1.2 ||
-        MediaQuery.sizeOf(context).width < 380;
+    final title = goal.periodicity == 2
+        ? '${goal.title} por semana'
+        : goal.type == 'sono'
+        ? 'Sono por noite'
+        : 'Água por dia';
+    final subtitle = goal.type == 'sono'
+        ? 'Descanso restaurador'
+        : 'Hidratação contínua';
     return _featureCardSurface(
       scheme: scheme,
       accent: accent,
@@ -803,7 +861,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       reducedMotion: reducedMotion,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.lg,
           AppSpacing.lg,
           AppSpacing.lg,
           AppSpacing.lg,
@@ -811,48 +869,70 @@ class _OnboardingPageState extends State<OnboardingPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: minimumTouchTarget,
-                  height: minimumTouchTarget,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textWidth = math.max(
+                  _textWidth(title, theme.textTheme.titleMedium!),
+                  _textWidth(subtitle, theme.textTheme.bodySmall!),
+                );
+                final fullOptionsWidth =
+                    _textWidth('Mais opções', theme.textTheme.labelSmall!) +
+                    minimumTouchTarget;
+                final compactOptions =
+                    constraints.maxWidth <
+                    40 +
+                        AppSpacing.sm +
+                        textWidth +
+                        (enabled ? fullOptionsWidth : 0);
+                final separateIcon =
+                    constraints.maxWidth <
+                    40 +
+                        AppSpacing.sm +
+                        textWidth +
+                        (enabled ? minimumTouchTarget : 0);
+                final icon = Container(
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(AppRadii.control),
                   ),
                   child: Icon(goal.icon, color: accent, size: 24),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        goal.periodicity == 2
-                            ? '${goal.title} por semana'
-                            : goal.type == 'sono'
-                            ? 'Sono por noite'
-                            : 'Água por dia',
-                        style: theme.textTheme.titleMedium,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        goal.type == 'sono'
-                            ? 'Descanso restaurador'
-                            : 'Hidratação contínua',
-                        style: theme.textTheme.bodySmall,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (separateIcon) ...[
+                      icon,
+                      const SizedBox(height: AppSpacing.sm),
                     ],
-                  ),
-                ),
-                if (enabled)
-                  _goalOptionsButton(goal, accent, theme, compactOptions),
-              ],
+                    Row(
+                      children: [
+                        if (!separateIcon) ...[
+                          icon,
+                          const SizedBox(width: AppSpacing.sm),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, style: theme.textTheme.titleMedium),
+                              Text(subtitle, style: theme.textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                        if (enabled)
+                          _goalOptionsButton(
+                            goal,
+                            accent,
+                            theme,
+                            compactOptions,
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.md),
             Container(
@@ -993,22 +1073,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
   ) {
     final valueStyle = theme.textTheme.headlineMedium!;
     final unitStyle = theme.textTheme.titleLarge!.copyWith(color: accent);
-    double measuredWidth(String text, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        final unitWidth = measuredWidth(goal.shortUnit, unitStyle);
-        final valueWidth = measuredWidth(
+        final unitWidth = _textWidth(goal.shortUnit, unitStyle);
+        final valueWidth = _textWidth(
           goal.value.text.isEmpty ? '0' : goal.value.text,
           valueStyle,
         );
@@ -1056,6 +1124,23 @@ class _OnboardingPageState extends State<OnboardingPage> {
         );
       },
     );
+  }
+
+  double _textWidth(String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: MediaQuery.boldTextOf(context)
+            ? style.copyWith(fontWeight: FontWeight.bold)
+            : style,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
   }
 
   Widget _goalAdvancedOptions(_GoalDraft goal) => Column(

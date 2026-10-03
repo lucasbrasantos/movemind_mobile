@@ -42,6 +42,7 @@ Future<({AuthStore auth, HomeStore home})> _pump(
   WidgetTester tester, {
   double width = 390,
   double scale = 1,
+  bool boldText = false,
   Brightness brightness = Brightness.dark,
   bool protectedApp = false,
   bool settle = true,
@@ -90,6 +91,7 @@ Future<({AuthStore auth, HomeStore home})> _pump(
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context).copyWith(
                     textScaler: TextScaler.linear(scale),
+                    boldText: boldText,
                     disableAnimations: true,
                     padding: const EdgeInsets.only(top: 24, bottom: 24),
                   ),
@@ -603,8 +605,8 @@ void main() {
   );
 
   for (final brightness in Brightness.values) {
-    for (final width in [360.0, 390.0]) {
-      for (final scale in [1.0, 1.8]) {
+    for (final width in [320.0, 360.0, 390.0]) {
+      for (final scale in [1.0, 1.2, 1.8]) {
         testWidgets(
           '${brightness.name} ${width.toInt()}dp, text $scale keeps controls accessible and summary reachable',
           (tester) async {
@@ -613,10 +615,54 @@ void main() {
               brightness: brightness,
               width: width,
               scale: scale,
+              boldText: scale == 1.2,
             );
             expect(tester.takeException(), isNull);
+            final navLabel = find.descendant(
+              of: find.byKey(const Key('home.nav.Registros')),
+              matching: find.text('Registros'),
+            );
+            if (navLabel.evaluate().isNotEmpty) {
+              final paragraph = tester.renderObject<RenderParagraph>(navLabel);
+              expect(
+                paragraph
+                    .getBoxesForSelection(
+                      const TextSelection(baseOffset: 0, extentOffset: 9),
+                    )
+                    .map((box) => box.top)
+                    .toSet(),
+                hasLength(1),
+              );
+            }
+            for (final (type, label) in [
+              ('agua', 'Hidratação'),
+              ('sono', 'Sono'),
+            ]) {
+              final card = find.byKey(Key('home.quick.$type'));
+              final title = tester.renderObject<RenderParagraph>(
+                find.descendant(of: card, matching: find.text(label)),
+              );
+              final lines = title
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: 0, extentOffset: label.length),
+                  )
+                  .map((box) => box.top)
+                  .toSet();
+              expect(
+                lines,
+                hasLength(1),
+                reason: 'Título deve caber sem fragmentar',
+              );
+              expect(title.textScaler.scale(16), closeTo(16 * scale, 0.01));
+            }
             if (width == 390 && scale == 1) {
               await _renderFullPage(tester, 'home-${brightness.name}-full.png');
+            } else if (width == 320 && scale == 1.2 ||
+                width == 360 && scale == 1.8) {
+              await _renderFullPage(
+                tester,
+                'home-${brightness.name}-${width.toInt()}-$scale.png',
+              );
             }
             final semantics = tester.ensureSemantics();
             await expectLater(
