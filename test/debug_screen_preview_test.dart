@@ -42,6 +42,13 @@ Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
   return auth;
 }
 
+Future<void> _openPreview(WidgetTester tester) async {
+  expect(find.byType(IconButton), findsOneWidget);
+  await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('home.profile.debug')));
+}
+
 void main() {
   testWidgets('debug screen 1 previews expiration without ending the session', (
     tester,
@@ -50,7 +57,7 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=true\nCURRENT_SCREEN=1',
     );
     final auth = await _pumpAuthenticatedApp(tester);
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     expect(find.byType(SessionExpiredPage), findsOneWidget);
     expect(auth.status, AuthStatus.authenticated);
@@ -59,13 +66,13 @@ void main() {
     expect(find.byType(HomePage), findsOneWidget);
     expect(auth.status, AuthStatus.authenticated);
 
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Fechar prévia'));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     await auth.logout();
     await tester.pumpAndSettle();
@@ -78,7 +85,7 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=true\nCURRENT_SCREEN=2',
     );
     final auth = await _pumpAuthenticatedApp(tester);
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(SessionLoadingPage), findsOneWidget);
@@ -96,7 +103,11 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=false\nCURRENT_SCREEN=1',
     );
     await _pumpAuthenticatedApp(tester);
-    expect(find.byTooltip('Visualizar tela de teste'), findsNothing);
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home.profile.debug')), findsNothing);
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
     Navigator.of(
       tester.element(find.byType(HomePage)),
     ).pushNamed(AppRoutes.debugPreview);
@@ -112,7 +123,7 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=true\nCURRENT_SCREEN=99',
     );
     await _pumpAuthenticatedApp(tester);
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     expect(find.text('Prévia indisponível'), findsOneWidget);
     expect(find.textContaining('CURRENT_SCREEN inválido'), findsOneWidget);

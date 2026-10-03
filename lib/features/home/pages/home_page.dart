@@ -7,13 +7,13 @@ import '../../../app/app_images.dart';
 import '../../../app/app_provider.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
-import '../../../core/config/app_config.dart';
 import '../../auth/providers/auth_store.dart';
 import '../models/home_models.dart';
 import '../providers/home_store.dart';
 import '../widgets/home_content.dart';
 import '../widgets/home_format.dart';
 import '../widgets/home_navigation.dart';
+import '../widgets/home_profile_dialog.dart';
 import '../widgets/home_states.dart';
 import '../widgets/home_summary.dart';
 
@@ -99,6 +99,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _unavailable(String feature) =>
       unawaited(showHomeUnavailable(context, feature));
 
+  Future<void> _showProfile() async {
+    final auth = context.read<AuthStore>();
+    final action = await showHomeProfile(context);
+    if (!mounted || !auth.isAuthenticated) return;
+    switch (action) {
+      case HomeProfileAction.logout:
+        await auth.logout();
+      case HomeProfileAction.debugPreview:
+        await Navigator.of(context).pushNamed(AppRoutes.debugPreview);
+      case null:
+        break;
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -114,6 +128,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Scaffold(
       bottomNavigationBar: HomeNavigation(
         onHome: _scrollToTop,
+        onProfile: () => unawaited(_showProfile()),
         onUnavailable: _unavailable,
       ),
       body: SafeArea(
@@ -142,7 +157,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         data: data,
                         loading: loading,
                         onUnavailable: _unavailable,
-                        onRefresh: () => unawaited(_refresh()),
                       ),
                       const SizedBox(height: AppSpacing.xl),
                       if (loading)
@@ -210,19 +224,16 @@ class _HomeHeader extends StatelessWidget {
     required this.data,
     required this.loading,
     required this.onUnavailable,
-    required this.onRefresh,
   });
   final HomeData? data;
   final bool loading;
   final ValueChanged<String> onUnavailable;
-  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
     final app = context.watch<AppProvider>();
-    final auth = context.watch<AuthStore>();
     final name = data?.user.displayName.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,24 +257,6 @@ class _HomeHeader extends StatelessWidget {
               onPressed: () => onUnavailable('Notificações'),
               icon: const Icon(Icons.notifications_none_rounded),
             ),
-            IconButton(
-              key: const Key('home.refresh'),
-              tooltip: 'Atualizar resumo',
-              onPressed: loading ? null : onRefresh,
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-            IconButton(
-              tooltip: 'Sair',
-              onPressed: auth.logout,
-              icon: const Icon(Icons.logout_rounded),
-            ),
-            if (AppConfig.debugScreensEnabled)
-              IconButton(
-                tooltip: 'Visualizar tela de teste',
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.debugPreview),
-                icon: const Icon(Icons.visibility_outlined),
-              ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),

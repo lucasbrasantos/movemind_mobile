@@ -73,7 +73,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Olá, Usuario'), findsOneWidget);
-    await tester.tap(find.byTooltip('Sair'));
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home.profile.logout')));
     await tester.pumpAndSettle();
     expect(store.status, AuthStatus.unauthenticated);
     expect(storage.value, isNull);

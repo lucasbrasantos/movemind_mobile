@@ -22,14 +22,17 @@ Future<void> showHomeUnavailable(
 );
 
 // A Home é o único destino real nesta entrega. Não há um shell compartilhado
-// nem seleção fictícia de abas; os demais itens explicam sua indisponibilidade.
+// nem seleção fictícia de abas. Perfil abre o modal temporário da sessão;
+// os destinos pendentes explicam sua indisponibilidade.
 class HomeNavigation extends StatelessWidget {
   const HomeNavigation({
     required this.onHome,
+    required this.onProfile,
     required this.onUnavailable,
     super.key,
   });
   final VoidCallback onHome;
+  final VoidCallback onProfile;
   final ValueChanged<String> onUnavailable;
 
   @override
@@ -73,18 +76,20 @@ class HomeNavigation extends StatelessWidget {
                         SizedBox(
                           width: constraints.maxWidth / labels.length,
                           child: Semantics(
-                            label: index == 0
-                                ? 'Hoje'
+                            label: index == 0 || index == 4
+                                ? labels[index]
                                 : '${labels[index]}, em breve',
                             selected: index == 0,
                             button: true,
                             onTap: index == 0
                                 ? onHome
+                                : index == 4
+                                ? onProfile
                                 : () => onUnavailable(labels[index]),
                             child: ExcludeSemantics(
                               child: Tooltip(
-                                message: index == 0
-                                    ? 'Hoje'
+                                message: index == 0 || index == 4
+                                    ? labels[index]
                                     : '${labels[index]} (em breve)',
                                 child: Material(
                                   color: Colors.transparent,
@@ -95,6 +100,8 @@ class HomeNavigation extends StatelessWidget {
                                     ),
                                     onTap: index == 0
                                         ? onHome
+                                        : index == 4
+                                        ? onProfile
                                         : () => onUnavailable(labels[index]),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -146,7 +153,7 @@ class HomeNavigation extends StatelessWidget {
                                                               .onSurfaceVariant,
                                                   ),
                                             ),
-                                            if (index != 0)
+                                            if (index != 0 && index != 4)
                                               Text(
                                                 'Em breve',
                                                 textAlign: TextAlign.center,

@@ -157,6 +157,12 @@ Future<void> _renderFullPage(WidgetTester tester, String filename) async {
   }
 }
 
+Future<void> _pullToRefresh(WidgetTester tester) async {
+  await tester.drag(find.byKey(const Key('home.scroll')), const Offset(0, 350));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -356,11 +362,15 @@ void main() {
     tester,
   ) async {
     final gate = Completer<http.Response>();
+    var waterCalls = 0;
     final result = await _pump(
       tester,
       settle: false,
       handler: (request) async {
-        if (request.url.path.endsWith('resumo-diario')) return gate.future;
+        if (request.url.path.endsWith('resumo-diario')) {
+          waterCalls++;
+          return gate.future;
+        }
         return jsonResponse(envelope(_payload(request)));
       },
     );
@@ -370,16 +380,77 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('1,69 L'), findsNothing);
     expect(find.byType(HomeSummary), findsNothing);
-    expect(
-      tester
-          .widget<IconButton>(find.byKey(const Key('home.refresh')))
-          .onPressed,
-      isNull,
-    );
+    expect(find.byKey(const Key('home.refresh')), findsNothing);
     await _render(tester, 'home-loading.png');
+    await _pullToRefresh(tester);
+    expect(waterCalls, 1);
+    expect(result.home.status, HomeStatus.loading);
     gate.complete(jsonResponse(envelope(homeWaterPayload())));
     await tester.pumpAndSettle();
     expect(result.home.status, HomeStatus.ready);
+  });
+
+  testWidgets(
+    'pull to refresh loads new API values without concurrent requests',
+    (tester) async {
+      var refreshing = false;
+      var waterCalls = 0;
+      final gate = Completer<http.Response>();
+      final result = await _pump(
+        tester,
+        handler: (request) async {
+          if (request.url.path.endsWith('resumo-diario')) {
+            waterCalls++;
+            if (refreshing) return gate.future;
+          }
+          return jsonResponse(envelope(_payload(request)));
+        },
+      );
+      refreshing = true;
+      await _pullToRefresh(tester);
+      expect(result.home.status, HomeStatus.loading);
+      expect(find.text('1,69 L'), findsNothing);
+      expect(waterCalls, 2);
+      await _pullToRefresh(tester);
+      expect(waterCalls, 2);
+      gate.complete(
+        jsonResponse(
+          envelope(
+            homeWaterPayload(
+              consumed: 1900,
+              period: homeGoalPayload(achieved: 1900, percentage: 82.61),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(result.home.status, HomeStatus.ready);
+      expect(find.text('1,9 L'), findsNWidgets(2));
+      expect(waterCalls, 2);
+    },
+  );
+
+  testWidgets('Profile can be closed or dismissed without ending the session', (
+    tester,
+  ) async {
+    final result = await _pump(tester, protectedApp: true);
+    for (final closeWithButton in [true, false]) {
+      await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home.profile.dialog')), findsOneWidget);
+      expect(find.text('Sair da conta'), findsOneWidget);
+      expect(find.byKey(const Key('home.profile.debug')), findsNothing);
+      expect(result.auth.status, AuthStatus.authenticated);
+      if (closeWithButton) {
+        await tester.tap(find.text('Fechar'));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home.profile.dialog')), findsNothing);
+      expect(result.auth.status, AuthStatus.authenticated);
+      expect(find.byType(HomePage), findsOneWidget);
+    }
   });
 
   testWidgets(
@@ -397,7 +468,7 @@ void main() {
         },
       );
       fail = true;
-      await tester.tap(find.byKey(const Key('home.refresh')));
+      await _pullToRefresh(tester);
       await tester.pumpAndSettle();
       expect(result.home.status, HomeStatus.error);
       expect(find.text('Dados temporariamente indisponíveis'), findsOneWidget);
@@ -430,7 +501,7 @@ void main() {
         },
       );
       final initialCalls = methods.length;
-      for (final label in ['Registros', 'Registrar', 'Insights', 'Perfil']) {
+      for (final label in ['Registros', 'Registrar', 'Insights']) {
         await tester.tap(find.byKey(Key('home.nav.$label')));
         await tester.pumpAndSettle();
         expect(find.text('Ainda não implementado'), findsOneWidget);
@@ -462,7 +533,7 @@ void main() {
   );
 
   testWidgets(
-    '401 closes the Home and its pending dialog; routes remain protected',
+    '401 closes the Home and its Profile modal; routes remain protected',
     (tester) async {
       var unauthorized = false;
       final result = await _pump(
@@ -477,12 +548,13 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('home.nav.Perfil')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home.profile.dialog')), findsOneWidget);
       unauthorized = true;
       await result.home.refresh();
       await tester.pumpAndSettle();
       expect(find.byType(SessionExpiredPage), findsOneWidget);
       expect(find.byType(HomePage), findsNothing);
-      expect(find.text('Ainda não implementado'), findsNothing);
+      expect(find.byKey(const Key('home.profile.dialog')), findsNothing);
       expect(result.home.data, isNull);
       await tester.tap(find.text('Entrar novamente'));
       await tester.pumpAndSettle();

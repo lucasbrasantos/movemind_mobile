@@ -300,7 +300,9 @@ void main() {
       await tester.tap(find.text('Entrar'));
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
-      await tester.tap(find.byTooltip('Sair'));
+      await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home.profile.logout')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('login.hero')), findsOneWidget);
       expect(themeStorage.value, mode);
