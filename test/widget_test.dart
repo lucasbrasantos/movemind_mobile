@@ -72,9 +72,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('Email: usuario@movemind.local'), findsOneWidget);
-    expect(find.text('Perfis: Usuario'), findsOneWidget);
-    await tester.tap(find.text('Sair da conta'));
+    expect(find.text('Olá, Usuario'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sair'));
     await tester.pumpAndSettle();
     expect(store.status, AuthStatus.unauthenticated);
     expect(storage.value, isNull);
@@ -99,6 +98,7 @@ void main() {
       AppProviders(
         appProvider: buildAppProvider(),
         authStore: store,
+        homeStore: buildHomeStore(store),
         child: MaterialApp(
           initialRoute: AppRoutes.login,
           onGenerateRoute: (settings) =>
@@ -107,7 +107,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Sessao atual'), findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Entrar'), findsNothing);
   });
 }
@@ -120,5 +120,6 @@ Widget _testApp(
 }) => AppProviders(
   appProvider: appProvider ?? buildAppProvider(),
   authStore: store,
+  homeStore: buildHomeStore(store),
   child: wrapMaterial ? MaterialApp(home: home) : home,
 );

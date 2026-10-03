@@ -29,7 +29,12 @@ Future<void> _pumpApp(WidgetTester tester, AppProvider app) async {
   addTearDown(app.dispose);
   addTearDown(auth.dispose);
   await tester.pumpWidget(
-    AppProviders(appProvider: app, authStore: auth, child: const MyApp()),
+    AppProviders(
+      appProvider: app,
+      authStore: auth,
+      homeStore: buildHomeStore(auth),
+      child: const MyApp(),
+    ),
   );
 }
 
@@ -171,7 +176,12 @@ void main() {
     addTearDown(app.dispose);
     addTearDown(auth.dispose);
     await tester.pumpWidget(
-      AppProviders(appProvider: app, authStore: auth, child: const MyApp()),
+      AppProviders(
+        appProvider: app,
+        authStore: auth,
+        homeStore: buildHomeStore(auth),
+        child: const MyApp(),
+      ),
     );
     expect(
       tester

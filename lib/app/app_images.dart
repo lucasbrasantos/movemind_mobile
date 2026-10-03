@@ -12,6 +12,7 @@ abstract final class AppImages {
   static const markLight = 'assets/brand/mark-light.png';
 
   static const loginHero = 'assets/images/drinking-water-1.png';
+  static const homeHero = loginHero;
   static const drinkingWaterAlternate = 'assets/images/drinking-water-2.png';
   static const healthyFoodPrimary = 'assets/images/healthy-food-1.jpg';
   static const healthyFoodAlternate = 'assets/images/healthy-food-2.jpg';

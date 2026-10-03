@@ -13,6 +13,7 @@ class AppRadii {
   const AppRadii._();
   static const double control = 16;
   static const double card = 20;
+  static const double hero = 28;
 }
 
 class AppMotion {

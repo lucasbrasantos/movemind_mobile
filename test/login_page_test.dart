@@ -28,6 +28,7 @@ Future<AuthStore> _pumpLogin(
     AppProviders(
       appProvider: buildAppProvider(),
       authStore: store,
+      homeStore: buildHomeStore(store),
       child: MaterialApp(
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
@@ -135,6 +136,7 @@ void main() {
         AppProviders(
           appProvider: app,
           authStore: store,
+          homeStore: buildHomeStore(store),
           child: MaterialApp(
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
@@ -284,7 +286,12 @@ void main() {
       addTearDown(app.dispose);
       addTearDown(store.dispose);
       await tester.pumpWidget(
-        AppProviders(appProvider: app, authStore: store, child: const MyApp()),
+        AppProviders(
+          appProvider: app,
+          authStore: store,
+          homeStore: buildHomeStore(store),
+          child: const MyApp(),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(0), 'user@test.com');
@@ -293,7 +300,7 @@ void main() {
       await tester.tap(find.text('Entrar'));
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
-      await tester.tap(find.text('Sair da conta'));
+      await tester.tap(find.byTooltip('Sair'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('login.hero')), findsOneWidget);
       expect(themeStorage.value, mode);
@@ -320,6 +327,7 @@ void main() {
           child: AppProviders(
             appProvider: buildAppProvider(),
             authStore: store,
+            homeStore: buildHomeStore(store),
             child: MaterialApp(
               theme: AppTheme.light(),
               darkTheme: AppTheme.dark(),

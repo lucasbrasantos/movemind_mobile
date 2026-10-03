@@ -58,7 +58,10 @@ class ApiClient {
       if (body != null) request.body = jsonEncode(body);
       final streamed = await _httpClient.send(request).timeout(_timeout);
       final response = await http.Response.fromStream(streamed);
-      return await _handleResponse(response, hadToken: hasToken);
+      return await _handleResponse(
+        response,
+        sentToken: hasToken ? token : null,
+      );
     } on ApiException {
       rethrow;
     } on TimeoutException catch (error) {
@@ -112,14 +115,18 @@ class ApiClient {
 
   Future<ApiResponse<dynamic>> _handleResponse(
     http.Response response, {
-    required bool hadToken,
+    required String? sentToken,
   }) async {
     if (response.statusCode == 204) return ApiResponse.empty();
 
-    // A invalidacao da sessao depende do status e do Bearer enviado, nao do
-    // formato do corpo retornado. Assim, ate um 401 vazio ou malformado encerra
-    // a sessao autenticada de forma consistente.
-    if (response.statusCode == 401 && hadToken) await _onUnauthorized();
+    // Um 401 só invalida a sessão que enviou o pedido. Uma resposta atrasada
+    // após troca de conta não pode expirar a sessão nova. O corpo pode até ser
+    // vazio ou malformado: a decisão depende do status e do Bearer atual.
+    if (response.statusCode == 401 &&
+        sentToken != null &&
+        _tokenProvider()?.trim() == sentToken) {
+      await _onUnauthorized();
+    }
 
     Map<String, dynamic>? json;
     if (response.body.trim().isNotEmpty) {

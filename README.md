@@ -1,8 +1,8 @@
 # MoveMind Mobile
 
 Cliente Flutter do MoveMind, organizado por features. A base atual integra
-login e sessão à API. Login, Startup e Sessão expirada usam a direção
-Vitalidade Imersiva; as demais telas do protótipo Stitch virão depois.
+login, sessão, onboarding e Home diária à API. Login, Startup, Sessão expirada e
+Home usam a direção Vitalidade Imersiva em Dark e Light.
 
 ## Estrutura
 
@@ -28,7 +28,11 @@ lib/
       providers/
       pages/
     home/
+      data/
+      models/
+      providers/
       pages/
+      widgets/
     onboarding/
       data/
       providers/
@@ -117,22 +121,22 @@ estar instalado e autenticado na máquina, sem desativar a validação TLS no ap
    perfil e metas podem ser preenchidos depois, sem gravar dados ficticios.
    A conclusao e armazenada por ID de usuario no aparelho, separadamente do
    token, e permanece apos logout. Limpar os dados do app reinicia o fluxo.
-6. O estado autenticado apresenta a Home inicial. Logout vai ao Login. Falhas
+6. O estado autenticado apresenta a Home diária. Logout vai ao Login. Falhas
    de rede/5xx na validação mantêm o comportamento atual: limpam a sessão e
    mostram o erro no Login, sem classificá-lo como expiração.
 
 `ONBOARDING_ENABLED=false` ignora o fluxo. `ONBOARDING_FORCE=true` ignora o
 marcador local somente em build debug, uma vez por nova entrada autenticada ou
 abertura do app. Reinicie apos editar `.env`. O backend precisa estar atualizado
-com a migration de prioridades/preferencias antes de usar o novo fluxo; a Home
-continua com o layout atual. As preferencias de uso sao apenas armazenadas nesta
+com a migration de prioridades/preferencias antes de usar o novo fluxo.
+As preferencias de uso sao apenas armazenadas nesta
 entrega. Os cards usam acentos semanticos para agua e sono; uma meta nova precisa
 ser ativada antes de ser salva. Valor e ajustes rapidos ficam visiveis, enquanto
 unidade, periodicidade e vigencia ficam em **Mais opcoes**. Metas ja cadastradas
 continuam editaveis sem um falso controle de exclusao. Metas avancadas usam
 periodicidade 1=diaria, 2=semanal e datas de vigencia em Brasilia. Resumos
-semanais cobrem domingo a sabado. O efeito Liquid Glass fica reservado para a
-futura navegacao e AppBar da Home, nao para estes cards.
+semanais cobrem domingo a sabado. O efeito Liquid Glass fica reservado para o
+futuro acabamento da navegacao e AppBar, nao para estes cards.
 
 Nos cards do onboarding, hidratacao usa verde e sono usa azul, conforme as
 referencias visuais aprovadas nesta iteracao. Essa escolha prevalece sobre o
@@ -142,6 +146,41 @@ nao foram implementadas: ainda nao representam progresso real nessa etapa.
 Os providers recebem dependências pela composição em `app/app_providers.dart`.
 O cliente HTTP mantém callbacks para obter o token e invalidar a sessão, sem
 importar a feature de autenticação.
+
+## Home diária
+
+A composição segue `home-2.png`, com apoio de `home-1.png`, conforme o
+[guia da Home](design/HOME-IMPLEMENTATION-PLAN.md). O `HomeService` consulta
+`/api/v1/me`, prioridades e resumos de água/sono com o `ApiClient` existente.
+O `HomeStore` acompanha a sessão, reúne os dados antes de publicá-los e descarta
+respostas de sessões anteriores ao trocar de conta, sair ou receber 401.
+O cliente HTTP só expira a sessão se o 401 corresponder ao token ainda atual;
+uma resposta atrasada da conta anterior não encerra a sessão nova.
+
+As prioridades retornadas pela conta determinam os cards destacados e os hábitos
+presentes no resumo. Sem prioridades, Água e Sono aparecem como **sugestões**, sem
+gravação automática. As preferências de uso não alteram a Home.
+
+O resumo de água sem parâmetro de data fornece o dia de negócio definido pela
+API, inclusive quando apenas Sono é visível. O resumo de sono usa esse mesmo
+dia como início/fim; sua apresentação informa que os registros são associados
+pela data de início do sono. Metas, vigências, periodicidade, realizado e
+percentual vêm dos períodos retornados pela API. O Flutter converte somente
+unidades e formata valores/datas para exibição. Metas semanais e mistas usam
+seus próprios totais e rótulos, sem criar uma meta diária de sono quando nula.
+
+Nesta entrega há somente consulta: o hero e os cards Água/Sono levam ao resumo
+na própria página. Refeição, Mais, notificações e os destinos pendentes da barra
+inferior exibem **Ainda não implementado**; Hoje permanece selecionado. Logout
+e prévia debug continuam acessíveis. A navegação fica na feature enquanto houver
+somente um destino real; a introdução de outro destino pede um AppShell comum.
+
+O carregamento usa skeletons e respeita redução de movimento. A ausência de
+registros usa as contagens dos resumos, independentemente do onboarding. Na
+atualização, os valores anteriores são removidos; falhas exibem indisponibilidade
+e nova tentativa. É possível dispensar o aviso mantendo um botão para tentar
+novamente. Há atualização manual, por gesto e ao retornar ao app, sem cache
+persistente ou registro offline.
 
 ## Tema e shells
 
@@ -174,7 +213,8 @@ corrigidos. Não há seletor visual nesta entrega.
 
 A troca global dura 250ms e respeita redução de animações. Ícones das barras do
 sistema acompanham o tema efetivo. O Login usa a mesma composição visual
-Vitalidade Imersiva em Dark e Light; a Home ainda mantém o layout inicial.
+Vitalidade Imersiva em Dark e Light; a Home compartilha uma composição entre os
+dois temas, com acentos semânticos de água e sono.
 
 Ao consumir o tema, usar variáveis locais no início do build, declarando somente
 as necessárias:
@@ -199,6 +239,12 @@ novos nesta etapa. Placeholders sem uso de recuperação de senha e rota de test
 foram removidos; esses fluxos não fazem parte da autenticação implementada.
 
 ## Desenvolvimento das telas
+
+O fluxo de versionamento acordado usa `master` como principal e `lucas` para
+desenvolvimento, nos repositórios mobile e backend. Alterações autorizadas são
+publicadas em `lucas`; um PR para `master` só é aberto após confirmação explícita
+do usuário. No mobile, a renomeação de `main` no GitHub precisa ser concluída
+antes de usar `master` como destino remoto.
 
 Os prompts estão em [design/stitch-prompts](design/stitch-prompts/README.md);
 prints e exports ficam em `design/references/screens` e
@@ -245,3 +291,13 @@ flutter build apk --debug --no-pub
 Execute `flutter pub get` no primeiro setup ou após alterações de dependências.
 Análise e testes não substituem validação visual e funcional em dispositivo ou
 emulador, especialmente para teclado, safe areas e ampliação de texto.
+
+Para exportar prévias da Home diretamente dos widgets Flutter, com dados de teste:
+
+```bash
+HOME_RENDER_DIR="$PWD/builds/home-previews" flutter test --no-pub test/home_page_test.dart
+```
+
+A exportação inclui a página completa em Dark/Light, capturas de 360/390 dp,
+texto ampliado e estados da Home. Os arquivos ficam fora do Git. Essas imagens
+não representam execução no aparelho nem dados da conta usada em produção.

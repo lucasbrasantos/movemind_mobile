@@ -13,12 +13,14 @@ Future<void> main() async {
   final appProvider = createAppProvider();
   await appProvider.initialize();
   final authStore = createAuthStore();
+  final homeStore = createHomeStore(authStore);
   final onboardingGate = createOnboardingGate(authStore);
   final onboardingStore = createOnboardingStore(authStore);
   runApp(
     AppProviders(
       appProvider: appProvider,
       authStore: authStore,
+      homeStore: homeStore,
       onboardingGate: onboardingGate,
       onboardingStore: onboardingStore,
       child: const MyApp(),

@@ -29,7 +29,12 @@ Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
   await app.initialize();
   addTearDown(app.dispose);
   await tester.pumpWidget(
-    AppProviders(appProvider: app, authStore: auth, child: const MyApp()),
+    AppProviders(
+      appProvider: app,
+      authStore: auth,
+      homeStore: buildHomeStore(auth),
+      child: const MyApp(),
+    ),
   );
   await tester.pump(const Duration(milliseconds: 400));
   await tester.pumpAndSettle();
@@ -127,7 +132,12 @@ void main() {
     await app.initialize();
     addTearDown(app.dispose);
     await tester.pumpWidget(
-      AppProviders(appProvider: app, authStore: auth, child: const MyApp()),
+      AppProviders(
+        appProvider: app,
+        authStore: auth,
+        homeStore: buildHomeStore(auth),
+        child: const MyApp(),
+      ),
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();

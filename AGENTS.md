@@ -6,8 +6,9 @@ Aplicativo Flutter organizado por features, com Provider, http, flutter_dotenv,
 flutter_secure_storage, shared_preferences e flutter_svg. Autenticação real pela API, persistência
 segura de sessão, restauração inicial e logout já estão implementados.
 
-Login, Startup e Sessão expirada usam composições únicas Vitalidade Imersiva em
-Dark e Light; a Home ainda usa a interface inicial. A direção
+Login, Startup, Sessão expirada e Home usam composições únicas Vitalidade Imersiva
+em Dark e Light. A Home diária consulta prioridades e resumos reais de água/sono,
+com loading, ausência de registros, falha e nova tentativa. A direção
 visual está documentada em `design/stitch-prompts/`. A base global de temas
 Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; os demais
 layouts e o seletor visual de tema ainda serão implementados.
@@ -42,6 +43,14 @@ lib/
       providers/
       pages/
     home/
+      data/
+      models/
+      providers/
+      pages/
+      widgets/
+    onboarding/
+      data/
+      providers/
       pages/
     startup/
       pages/
@@ -119,6 +128,11 @@ negócio nem um componente obrigatório para toda página.
 - O AppScaffold atual é apenas um wrapper de Scaffold com AppBar e SafeArea.
   AuthShell e AppShell ainda não foram implementados; surgirão com os protótipos.
 
+A Home é o único destino autenticado com navegação visual nesta entrega. Seu
+widget `HomeNavigation` mantém Hoje selecionado e explica os destinos pendentes
+por popup. Ao implementar outro destino principal real, mover a estrutura para
+um AppShell compartilhado.
+
 ## Fluxo de implementação das telas
 
 Para o processo enxuto e a organização das referências, consulte
@@ -144,6 +158,9 @@ cada fluxo for implementado, mantendo coerência com o TCC.
 
 ## Verificação e preservação do trabalho
 
+- O fluxo acordado usa `master` como branch principal e `lucas` para desenvolvimento.
+- Commits e pushes autorizados vão para `lucas`, preservando `master` como base.
+- Abrir um pull request de `lucas` para `master` exige confirmação explícita do usuário.
 - Consultar git status antes de editar e preservar alterações existentes.
 - Não fazer commit automaticamente.
 - Executar `flutter analyze --no-pub` após mudanças de código quando o ambiente
