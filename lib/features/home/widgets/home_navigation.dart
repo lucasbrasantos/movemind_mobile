@@ -21,9 +21,11 @@ Future<void> showHomeUnavailable(
   ),
 );
 
-// A Home é o único destino real nesta entrega. Não há um shell compartilhado
-// nem seleção fictícia de abas. Perfil abre o modal temporário da sessão;
-// os destinos pendentes explicam sua indisponibilidade.
+// A Home é o único destino real nesta entrega. Perfil abre o modal da sessão;
+// os destinos pendentes explicam sua indisponibilidade, sem seleção de abas.
+const _navigationLabelSize = 12.0;
+const _navigationIconBoxSize = 32.0;
+
 class HomeNavigation extends StatelessWidget {
   const HomeNavigation({
     required this.onHome,
@@ -39,7 +41,6 @@ class HomeNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
     const labels = ['Hoje', 'Registros', 'Registrar', 'Insights', 'Perfil'];
     const icons = [
       Icons.calendar_today_rounded,
@@ -48,6 +49,9 @@ class HomeNavigation extends StatelessWidget {
       Icons.insights_outlined,
       Icons.person_outline_rounded,
     ];
+    // Em texto ampliado, os nomes continuam nos tooltips e na semântica.
+    final showLabels =
+        MediaQuery.textScalerOf(context).scale(_navigationLabelSize) <= 18;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
@@ -59,111 +63,120 @@ class HomeNavigation extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xs,
-            vertical: AppSpacing.sm,
+          padding: const EdgeInsets.all(AppSpacing.xs),
+          child: Row(
+            children: [
+              for (var index = 0; index < labels.length; index++)
+                Expanded(
+                  child: _HomeNavigationItem(
+                    label: labels[index],
+                    icon: icons[index],
+                    selected: index == 0,
+                    emphasized: index == 2,
+                    showLabel: showLabels,
+                    onTap: switch (index) {
+                      0 => onHome,
+                      4 => onProfile,
+                      _ => () => onUnavailable(labels[index]),
+                    },
+                  ),
+                ),
+            ],
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeNavigationItem extends StatelessWidget {
+  const _HomeNavigationItem({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.emphasized,
+    required this.showLabel,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final bool emphasized;
+  final bool showLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    return Semantics(
+      label: label,
+      selected: selected,
+      button: true,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Tooltip(
+          message: label,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: Key('home.nav.$label'),
+              borderRadius: BorderRadius.circular(AppRadii.control),
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minimumTouchTarget,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (var index = 0; index < labels.length; index++)
-                        SizedBox(
-                          width: constraints.maxWidth / labels.length,
-                          child: Semantics(
-                            label: labels[index],
-                            selected: index == 0,
-                            button: true,
-                            onTap: index == 0
-                                ? onHome
-                                : index == 4
-                                ? onProfile
-                                : () => onUnavailable(labels[index]),
-                            child: ExcludeSemantics(
-                              child: Tooltip(
-                                message: labels[index],
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    key: Key('home.nav.${labels[index]}'),
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadii.control,
-                                    ),
-                                    onTap: index == 0
-                                        ? onHome
-                                        : index == 4
-                                        ? onProfile
-                                        : () => onUnavailable(labels[index]),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.xs,
-                                        vertical: AppSpacing.sm,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Container(
-                                            width: minimumTouchTarget,
-                                            height: minimumTouchTarget,
-                                            decoration: BoxDecoration(
-                                              color: index == 2
-                                                  ? scheme.primary
-                                                  : index == 0
-                                                  ? scheme.primary.withValues(
-                                                      alpha: 0.12,
-                                                    )
-                                                  : Colors.transparent,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    index == 2
-                                                        ? minimumTouchTarget
-                                                        : AppRadii.control,
-                                                  ),
-                                            ),
-                                            child: Icon(
-                                              icons[index],
-                                              color: index == 2
-                                                  ? scheme.onPrimary
-                                                  : index == 0
-                                                  ? scheme.primary
-                                                  : scheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                          if (!largeText) ...[
-                                            const SizedBox(
-                                              height: AppSpacing.xs,
-                                            ),
-                                            Text(
-                                              labels[index],
-                                              textAlign: TextAlign.center,
-                                              style: textTheme.labelLarge
-                                                  ?.copyWith(
-                                                    fontSize: 14,
-                                                    color: index == 0
-                                                        ? scheme.primary
-                                                        : scheme
-                                                              .onSurfaceVariant,
-                                                  ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                      Container(
+                        width: _navigationIconBoxSize,
+                        height: _navigationIconBoxSize,
+                        decoration: BoxDecoration(
+                          color: emphasized
+                              ? scheme.primary
+                              : selected
+                              ? scheme.primary.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(
+                            emphasized
+                                ? _navigationIconBoxSize
+                                : AppRadii.control,
                           ),
                         ),
+                        child: Icon(
+                          icon,
+                          size: 22,
+                          color: emphasized
+                              ? scheme.onPrimary
+                              : selected
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (showLabel) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: textTheme.labelLarge?.copyWith(
+                            fontSize: _navigationLabelSize,
+                            height: 1.3,
+                            color: selected
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                ],
-              );
-            },
+                ),
+              ),
+            ),
           ),
         ),
       ),

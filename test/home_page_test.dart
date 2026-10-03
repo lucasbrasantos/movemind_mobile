@@ -635,6 +635,23 @@ void main() {
               tester,
               meetsGuideline(labeledTapTargetGuideline),
             );
+            await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(const Key('home.profile.dialog')),
+              findsOneWidget,
+            );
+            expect(tester.takeException(), isNull);
+            await expectLater(
+              tester,
+              meetsGuideline(androidTapTargetGuideline),
+            );
+            await expectLater(
+              tester,
+              meetsGuideline(labeledTapTargetGuideline),
+            );
+            await tester.tap(find.text('Fechar'));
+            await tester.pumpAndSettle();
             semantics.dispose();
             await tester.ensureVisible(find.text('Ver resumo de hoje'));
             await tester.tap(find.text('Ver resumo de hoje'));
