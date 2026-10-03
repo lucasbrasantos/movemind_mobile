@@ -130,8 +130,11 @@ negócio nem um componente obrigatório para toda página.
 
 A Home é o único destino autenticado com navegação visual nesta entrega. Seu
 widget `HomeNavigation` mantém Hoje selecionado e explica os destinos pendentes
-por popup. Ao implementar outro destino principal real, mover a estrutura para
-um AppShell compartilhado.
+por popup, sem avisos de disponibilidade na tela. Perfil abre `home_profile_dialog`
+para sair da conta ou acessar a prévia debug quando habilitada. O topo contém
+logo e notificações; a atualização acontece por gesto, retry ou ao retomar o app.
+Ao implementar outro destino principal real, mover a estrutura para um AppShell
+compartilhado.
 
 ## Fluxo de implementação das telas
 

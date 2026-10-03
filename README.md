@@ -171,15 +171,18 @@ seus próprios totais e rótulos, sem criar uma meta diária de sono quando nula
 
 Nesta entrega há somente consulta: o hero e os cards Água/Sono levam ao resumo
 na própria página. Refeição, Mais, notificações e os destinos pendentes da barra
-inferior exibem **Ainda não implementado**; Hoje permanece selecionado. Logout
-e prévia debug continuam acessíveis. A navegação fica na feature enquanto houver
-somente um destino real; a introdução de outro destino pede um AppShell comum.
+inferior abrem o popup **Ainda não implementado** ao toque, sem rótulos de
+disponibilidade na tela. Hoje permanece selecionado. O topo contém logo e
+notificações; Perfil abre um modal temporário com **Sair da conta**, **Fechar**
+e a prévia debug quando habilitada. A navegação compacta preserva áreas de toque
+de pelo menos 48 dp, safe area e nomes acessíveis em texto ampliado. Ela fica na
+feature enquanto houver somente um destino real; outro destino pede um AppShell.
 
 O carregamento usa skeletons e respeita redução de movimento. A ausência de
 registros usa as contagens dos resumos, independentemente do onboarding. Na
 atualização, os valores anteriores são removidos; falhas exibem indisponibilidade
 e nova tentativa. É possível dispensar o aviso mantendo um botão para tentar
-novamente. Há atualização manual, por gesto e ao retornar ao app, sem cache
+novamente. Há atualização por gesto, nova tentativa e ao retornar ao app, sem cache
 persistente ou registro offline.
 
 ## Tema e shells
@@ -297,6 +300,7 @@ Para exportar prévias da Home diretamente dos widgets Flutter, com dados de tes
 HOME_RENDER_DIR="$PWD/builds/home-previews" flutter test --no-pub test/home_page_test.dart
 ```
 
-A exportação inclui a página completa em Dark/Light, capturas de 360/390 dp,
-texto ampliado e estados da Home. Os arquivos ficam fora do Git. Essas imagens
-não representam execução no aparelho nem dados da conta usada em produção.
+A exportação gera somente `home-dark-full.png` e `home-light-full.png`, em
+390 dp, com a página completa. Os testes também verificam 360/390 dp, texto
+ampliado, estados e acessibilidade. Os arquivos ficam fora do Git. Essas imagens
+usam dados de teste e não representam execução no aparelho nem dados de produção.

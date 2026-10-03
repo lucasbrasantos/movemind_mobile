@@ -220,7 +220,6 @@ void main() {
       expect(find.text('1,69 L de 2,3 L no período'), findsOneWidget);
       expect(find.text('6 h 45 min de 8 h no período'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await _render(tester, 'home-dark-summary.png');
     },
   );
 
@@ -355,7 +354,6 @@ void main() {
     expect(find.text('Referência padrão'), findsNWidgets(2));
     expect(find.text('Não foi possível atualizar seu dia'), findsNothing);
     expect(find.text('Dia 1'), findsNothing);
-    await _render(tester, 'home-empty.png');
   });
 
   testWidgets('loading has no metrics or error and respects reduced motion', (
@@ -381,7 +379,6 @@ void main() {
     expect(find.text('1,69 L'), findsNothing);
     expect(find.byType(HomeSummary), findsNothing);
     expect(find.byKey(const Key('home.refresh')), findsNothing);
-    await _render(tester, 'home-loading.png');
     await _pullToRefresh(tester);
     expect(waterCalls, 1);
     expect(result.home.status, HomeStatus.loading);
@@ -476,7 +473,6 @@ void main() {
       expect(find.byKey(const Key('home.loading')), findsNothing);
       expect(find.textContaining('sincronização'), findsNothing);
       expect(find.text('Modo offline'), findsNothing);
-      await _render(tester, 'home-error-light.png');
       await tester.tap(find.byTooltip('Dispensar aviso'));
       await tester.pumpAndSettle();
       expect(find.text('Não foi possível atualizar seu dia'), findsNothing);
@@ -619,10 +615,6 @@ void main() {
               scale: scale,
             );
             expect(tester.takeException(), isNull);
-            await _render(
-              tester,
-              'home-${brightness.name}-${width.toInt()}-${scale == 1 ? 'normal' : 'large'}.png',
-            );
             if (width == 390 && scale == 1) {
               await _renderFullPage(tester, 'home-${brightness.name}-full.png');
             }
