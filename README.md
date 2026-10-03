@@ -1,8 +1,8 @@
 # MoveMind Mobile
 
 Cliente Flutter do MoveMind, organizado por features. A base atual integra
-login, sessão, onboarding e Home diária à API. Login, Startup, Sessão expirada e
-Home usam a direção Vitalidade Imersiva em Dark e Light.
+login, sessão, onboarding, Home diária e Perfil à API. Configurações controla
+aparência e conta. As telas usam a direção Vitalidade Imersiva em Dark e Light.
 
 ## Estrutura
 
@@ -15,6 +15,7 @@ lib/
     app_provider.dart
     debug/
     routes/
+    shell/
     theme/
   core/
     config/
@@ -37,6 +38,12 @@ lib/
       data/
       providers/
       pages/
+    profile/
+      data/
+      models/
+      providers/
+      pages/
+      widgets/
     startup/
       pages/
   shared/
@@ -73,8 +80,8 @@ segredos de servidor; ele é incluído como asset do aplicativo.
 
 ### Prévia de telas em desenvolvimento
 
-Defina `DEBUG_SCREENS=true` no `.env` para mostrar o botão de prévia (ícone de
-olho) na barra superior da Home, após login. `CURRENT_SCREEN=1` mostra Sessão
+Defina `DEBUG_SCREENS=true` no `.env` para mostrar **Visualizar tela de teste**
+em Perfil → Configurações → Conta, após login. `CURRENT_SCREEN=1` mostra Sessão
 expirada; `CURRENT_SCREEN=2` mostra Startup. Outros números exibem uma instrução
 de configuração. A prévia não expira nem limpa a sessão: “Entrar novamente”
 fecha apenas a prévia. Ela também pode ser fechada pelo botão superior ou pelo
@@ -121,7 +128,8 @@ estar instalado e autenticado na máquina, sem desativar a validação TLS no ap
    perfil e metas podem ser preenchidos depois, sem gravar dados ficticios.
    A conclusao e armazenada por ID de usuario no aparelho, separadamente do
    token, e permanece apos logout. Limpar os dados do app reinicia o fluxo.
-6. O estado autenticado apresenta a Home diária. Logout vai ao Login. Falhas
+6. O estado autenticado apresenta Hoje/Perfil no AppShell. Logout em
+   Configurações → Conta, após confirmação, vai ao Login. Falhas
    de rede/5xx na validação mantêm o comportamento atual: limpam a sessão e
    mostram o erro no Login, sem classificá-lo como expiração.
 
@@ -177,11 +185,11 @@ seus próprios totais e rótulos, sem criar uma meta diária de sono quando nula
 Nesta entrega há somente consulta: o hero e os cards Água/Sono levam ao resumo
 na própria página. Refeição, Mais, notificações e os destinos pendentes da barra
 inferior abrem o popup **Ainda não implementado** ao toque, sem rótulos de
-disponibilidade na tela. Hoje permanece selecionado. O topo contém logo e
-notificações; Perfil abre um modal temporário com **Sair da conta**, **Fechar**
-e a prévia debug quando habilitada. A navegação compacta preserva áreas de toque
-de pelo menos 48 dp, safe area e nomes acessíveis em texto ampliado. Ela fica na
-feature enquanto houver somente um destino real; outro destino pede um AppShell.
+disponibilidade na tela. A barra compacta está no `AppShell`, com Hoje e Perfil
+selecionáveis e estado/rolagem preservados. Tocar Hoje quando já selecionado
+leva ao topo; voltar de Perfil leva à Home. A navegação mantém alvos de 48 dp,
+safe area e nomes acessíveis em texto ampliado. O topo tem logo e notificações;
+logout e prévia debug ficam em Configurações → Conta.
 
 O carregamento usa skeletons e respeita redução de movimento. A ausência de
 registros usa as contagens dos resumos, independentemente do onboarding. Na
@@ -195,10 +203,34 @@ reais e a escala de fonte. Os valores do resumo usam a largura inteira do card;
 o card editorial move a foto para cima quando sua posição lateral comprime o texto.
 Não há redução global de fonte nem bloqueio da escala de acessibilidade.
 
-O próximo fluxo, Perfil e Configurações, está descrito no
-[guia de planejamento](design/PROFILE-IMPLEMENTATION-PLAN.md), junto às três
-referências em `design/references/screens/profile/`. As telas ainda não foram
-implementadas; o guia separa dados reais dos recursos conceituais dos prints.
+## Perfil e Configurações
+
+O [guia de implementação](design/PROFILE-IMPLEMENTATION-PLAN.md) registra as
+referências, contratos e validações. Perfil carrega no primeiro acesso e usa
+identidade real de `GET /api/v1/me`, avatar de iniciais e estado baseado na
+existência dos dados de saúde. Metas vigentes/agendadas, unidades, periodicidades
+e datas vêm da API; não há percentuais de completude nem estatísticas fictícias.
+
+Os editores focados de **Dados de saúde e preferências**, **Prioridades** e
+**Metas** têm rascunhos independentes, salvar explícito e cancelamento com
+confirmação de descarte. Reutilizam os campos e controles do onboarding sem
+reabrir o assistente nem alterar seu marcador. Saúde envia todos os campos do
+snapshot, inclusive os não editados. Metas alteram somente um hábito, preservam
+o outro e exigem início explícito ao editar uma vigência histórica. Não há
+exclusão de meta, edição cadastral ou foto sem contrato.
+
+`ProfileService` diferencia wrappers de GET e respostas diretas de PUT.
+`ProfileStore` descarta respostas de outra conta/token e impede envios duplicados.
+Se a API confirma o PUT e a leitura seguinte falha, informa **Alterações salvas**
+com aviso de atualização; retry realiza somente GET. Salvar atualiza Perfil e
+força a leitura da Home, invalidando consultas anteriores à gravação.
+
+Configurações oferece Sistema → Escuro → Claro usando o `AppProvider` existente,
+mostra apenas escolhas habilitadas e permite repetir uma persistência falha sem
+desfazer o tema em memória. Conta tem identidade em leitura, logout confirmado
+e prévia debug conforme configuração. Notificações e Privacidade são linhas com
+popup explicativo, sem switches. Configurações/editores são rotas protegidas sem
+barra inferior; voltar retorna ao Perfil. Logout/401 fecham rotas e dialogs.
 
 ## Tema e shells
 
@@ -221,13 +253,13 @@ Desabilitar Dark/Light manual não restringe a paleta usada por Sistema. Pelo
 menos um modo deve permanecer habilitado; ao remover a escolha atual, o
 provider seleciona e salva o primeiro disponível na ordem acima.
 
-Para os futuros controles de tema, usar `setThemeMode`, `cycleThemeMode`,
+Configurações usa `setThemeMode`; para outros controles, usar `setThemeMode`, `cycleThemeMode`,
 `setThemeModeEnabled` ou `toggleThemeModeEnabled`. Retornam `Future<bool>`:
 `false` indica seleção/configuração recusada ou falha de gravação. Nesta última,
 a escolha continua ativa em memória; chamar `setThemeMode` novamente permite
 repetir a gravação. Escritas são sequenciais, inclusive em trocas rápidas.
 Falha de leitura inicia com o padrão; valores inválidos/desabilitados são
-corrigidos. Não há seletor visual nesta entrega.
+corrigidos. O seletor visual fica em Configurações.
 
 A troca global dura 250ms e respeita redução de animações. Ícones das barras do
 sistema acompanham o tema efetivo. O Login usa a mesma composição visual
@@ -246,14 +278,14 @@ final textTheme = theme.textTheme;
 A referência local acompanha alterações do tema. Não armazenar o tema em uma
 variável global estática nem obtê-lo apenas em initState.
 
-Shells serão introduzidos conforme os layouts compartilhados forem definidos:
+As estruturas compartilhadas seguem a reutilização de cada fluxo:
 
-- `AuthShell` em `features/auth/widgets`: estrutura comum da autenticação.
-- `AppShell` em `app/shell`: navegação das áreas autenticadas.
+- `AuthShell` em `features/auth/widgets`: planejado quando houver reutilização
+  da estrutura de autenticação; ainda não implementado.
+- `AppShell` em `app/shell`: navegação implementada de Hoje/Perfil.
 - Fluxos focados podem usar Scaffold/AppScaffold sem a navegação principal.
 
-O `AppScaffold` existente fornece apenas AppBar e SafeArea. Não há shells visuais
-novos nesta etapa. Placeholders sem uso de recuperação de senha e rota de teste
+O `AppScaffold` existente fornece apenas AppBar e SafeArea. Placeholders sem uso de recuperação de senha e rota de teste
 foram removidos; esses fluxos não fazem parte da autenticação implementada.
 
 ## Desenvolvimento das telas
@@ -275,7 +307,7 @@ O Login usa a fotografia local `assets/images/drinking-water-1.png` e a variante
 da marca apropriada ao tema. Os caminhos ficam centralizados em `lib/app/app_images.dart`;
 o `pubspec.yaml` registra a pasta `assets/images/`. A fotografia atual tem 390×552px
 e pode perder nitidez em telas de alta densidade; será revisada com a referência
-visual. O layout é único para Dark e Light, sem seletor de tema nesta etapa.
+visual. O layout do Login é único para Dark e Light; o seletor fica em Configurações.
 Cadastro, recuperação de senha e login social exibidos na referência não
 foram adicionados, pois não integram o fluxo real aprovado.
 
@@ -316,6 +348,18 @@ HOME_RENDER_DIR="$PWD/builds/home-previews" flutter test --no-pub test/home_page
 ```
 
 A exportação gera somente `home-dark-full.png` e `home-light-full.png`, em
-390 dp, com a página completa. Os testes também verificam 360/390 dp, texto
+390 dp, com a página completa. Os testes também verificam 320/360/390 dp, texto
 ampliado, estados e acessibilidade. Os arquivos ficam fora do Git. Essas imagens
 usam dados de teste e não representam execução no aparelho nem dados de produção.
+
+Para exportar Perfil (com AppShell), Configurações e os três editores:
+
+```bash
+PROFILE_RENDER_DIR="$PWD/builds/profile-previews" flutter test --no-pub test/profile_page_test.dart test/settings_page_test.dart test/profile_editors_test.dart
+```
+
+São geradas somente capturas full Dark/Light. Na entrega de Perfil em
+03/10/2026, análise Flutter e **345 testes** passaram; o build Android debug foi
+gerado. A matriz de widgets cobre 320/360/390 dp, fontes 1,0/1,2/1,8, teclado,
+redução de movimento e alvos de 48 dp. Validação em aparelho/emulador e iOS não
+foi realizada; requerem uma etapa própria com dispositivo e macOS/Xcode.
