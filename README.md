@@ -1,7 +1,7 @@
 # MoveMind Mobile
 
 Cliente Flutter do MoveMind, organizado por features. A base atual integra
-login, sessão, onboarding, Home diária e Perfil à API. Configurações controla
+login, sessão, onboarding, Home diária, Perfil e registros de Água/Sono à API. Configurações controla
 aparência e conta. As telas usam a direção Vitalidade Imersiva em Dark e Light.
 
 ## Estrutura
@@ -44,6 +44,20 @@ lib/
       providers/
       pages/
       widgets/
+    records/
+      data/
+      models/
+      providers/
+      pages/
+      widgets/
+    water/
+      data/
+      models/
+      pages/
+    sleep/
+      data/
+      models/
+      pages/
     startup/
       pages/
   shared/
@@ -128,7 +142,7 @@ estar instalado e autenticado na máquina, sem desativar a validação TLS no ap
    perfil e metas podem ser preenchidos depois, sem gravar dados ficticios.
    A conclusao e armazenada por ID de usuario no aparelho, separadamente do
    token, e permanece apos logout. Limpar os dados do app reinicia o fluxo.
-6. O estado autenticado apresenta Hoje/Perfil no AppShell. Logout em
+6. O estado autenticado apresenta Hoje/Registros/Perfil no AppShell. Logout em
    Configurações → Conta, após confirmação, vai ao Login. Falhas
    de rede/5xx na validação mantêm o comportamento atual: limpam a sessão e
    mostram o erro no Login, sem classificá-lo como expiração.
@@ -182,12 +196,12 @@ percentual vêm dos períodos retornados pela API. O Flutter converte somente
 unidades e formata valores/datas para exibição. Metas semanais e mistas usam
 seus próprios totais e rótulos, sem criar uma meta diária de sono quando nula.
 
-Nesta entrega há somente consulta: o hero e os cards Água/Sono levam ao resumo
+Na Home, o hero e os cards Água/Sono levam ao resumo
 na própria página. Refeição, Mais, notificações e os destinos pendentes da barra
 inferior abrem o popup **Ainda não implementado** ao toque, sem rótulos de
-disponibilidade na tela. A barra compacta está no `AppShell`, com Hoje e Perfil
+disponibilidade na tela. A barra compacta está no `AppShell`, com Hoje, Registros e Perfil
 selecionáveis e estado/rolagem preservados. Tocar Hoje quando já selecionado
-leva ao topo; voltar de Perfil leva à Home. A navegação mantém alvos de 48 dp,
+leva ao topo; voltar de Registros/Perfil leva à Home. A navegação mantém alvos de 48 dp,
 safe area e nomes acessíveis em texto ampliado. O topo tem logo e notificações;
 logout e prévia debug ficam em Configurações → Conta.
 
@@ -231,6 +245,47 @@ desfazer o tema em memória. Conta tem identidade em leitura, logout confirmado
 e prévia debug conforme configuração. Notificações e Privacidade são linhas com
 popup explicativo, sem switches. Configurações/editores são rotas protegidas sem
 barra inferior; voltar retorna ao Perfil. Logout/401 fecham rotas e dialogs.
+
+## Água, Sono e Registros
+
+O [guia](design/RECORDS-IMPLEMENTATION-PLAN.md) e o
+[relatório de validação](design/RECORDS-VALIDATION-REPORT.md) documentam a entrega.
+Registrar abre um bottom sheet sobre a aba atual, priorizando Água/Sono;
+formulários são rotas protegidas sem barra inferior. Registros carrega no primeiro
+acesso e conserva filtros/rolagem. Refeição/Mais permanecem com popup explicativo.
+
+Água oferece seis volumes (200/250/350/500/750/1.000 mL), quantidade personalizada,
+data/hora retroativa e observações opcionais. Agora omite a data no POST para usar
+o horário de Brasília do servidor. A fotografia editorial original e o anel
+verde/azul seguem o protótipo; alvo, realizado, percentual e vigência vêm da API.
+Uma meta semanal mostra seu próprio período, sem conversão em meta diária.
+
+Sono oferece horários/datas explícitos, atalhos, cinco qualidades opcionais e
+observações de até 512 caracteres. A órbita é decorativa; a duração no rascunho
+é estimada e a confirmada é retornada pelo servidor. Os horários são mostrados
+lado a lado quando cabem; texto ampliado reorganiza os controles. Seletores
+Material/Cupertino usam localizações pt-BR do SDK, sem pacote ornamental.
+
+O histórico alterna Água/Sono, filtra Hoje/7 dias/30 dias/personalizado inclusivo,
+agrupa pela data de início (inclusive Sono) e pagina com contagem real da API.
+Cada item tem menu discreto Editar/Excluir. Edição preserva origem/notas/valores
+não alterados; cancelar não grava. Exclusão identifica o registro e exige
+confirmação. Desfazer Água usa DELETE do ID confirmado pelo POST.
+
+`RecordsStore` isola usuário/token, bloqueia envios simultâneos por registro e
+descarta respostas antigas. POST/PUT/DELETE confirmados invalidam consultas
+anteriores, atualizam o histórico visitado e forçam leitura da Home. Uma leitura
+posterior falha mostra atualização pendente; retry realiza apenas GET. POST com
+resposta perdida mantém o rascunho e oferece consulta do histórico antes de novo
+envio explícito. Não há fila, cache persistente ou registro offline.
+
+Datas são componentes civis de Brasília: objetos UTC servem como representação
+independente do fuso/DST do aparelho, e o JSON não acrescenta Z. Timestamps
+originais não editados preservam a precisão recebida do backend.
+
+A nova coleção Postman completa fica fora dos dois repositórios, no diretório
+Cloud `/workspace/movemind/postman`, conforme o guia. Exportá-la separadamente;
+não contém credenciais. Nenhuma migration foi necessária nesta entrega.
 
 ## Tema e shells
 
@@ -367,3 +422,19 @@ São geradas somente capturas full Dark/Light. Na entrega de Perfil em
 gerado. A matriz de widgets cobre 320/360/390 dp, fontes 1,0/1,2/1,8, teclado,
 redução de movimento e alvos de 48 dp. Validação em aparelho/emulador e iOS não
 foi realizada; requerem uma etapa própria com dispositivo e macOS/Xcode.
+
+Para exportar as prévias de Água/Sono/Registrar/Registros:
+
+```bash
+RECORDS_RENDER_DIR="$PWD/builds/records-previews" flutter test --no-pub test/record_editors_test.dart test/records_shell_test.dart test/records_page_test.dart
+```
+
+São capturas full Dark/Light com dados de teste. A prévia `sleep-create-*` mostra
+um rascunho preenchido por escolha explícita; o app não abre com esses horários.
+O asset `assets/images/water-editorial.png` foi gerado originalmente para esta
+composição; a imagem de referência/protótipo não integra o bundle.
+
+Na entrega de Registros em 07/10/2026, análise sem problemas, **452 testes Flutter**,
+**17 testes backend** e build Android debug passaram. A matriz inclui o sheet
+de registro rápido e os seletores Material/Cupertino. Ver o relatório para
+limitações de prévias, API/SQL, Postman, aparelho/emulador e iOS.

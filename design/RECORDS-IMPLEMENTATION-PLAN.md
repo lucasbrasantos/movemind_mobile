@@ -2,7 +2,7 @@
 
 ## Objetivo e estado
 
-Escopo alinhado em 06/10/2026, ainda não implementado: registro rápido,
+Escopo alinhado em 06/10/2026 e implementado em 07/10/2026: registro rápido,
 formulários de Água/Sono e consulta com edição/exclusão discreta. O ambiente
 da nuvem já está configurado; conferir os checkouts e serviços, sem repetir
 o setup. Ler os AGENTS.md dos dois projetos antes de atuar.
@@ -24,8 +24,10 @@ Preservar Vitalidade Imersiva, fontes/tokens atuais e uma composição Dark/Ligh
 Água usa o verde semântico; Sono, o azul atual, mesmo quando a referência antiga
 mostrar outro acento. Usar `AppImages`; prints não entram no bundle.
 Não copiar volumes, horários, metas, percentuais ou mensagens clínicas fictícias.
-A foto específica do print de Água não foi fornecida como asset; reutilizar uma
-existente se agregar valor, sem depender de nova imagem. Liquid Glass fica fora.
+A foto específica do print não foi fornecida como asset. Após o retorno visual
+do usuário, foi criado um asset editorial original para Água, sem copiar o print.
+Imagem/anel central, atmosfera e disposição dos controles foram refinados nos
+dois temas. Liquid Glass fica fora.
 Não implementar Refeições, sensores, notificações, modo visitante ou dados offline.
 
 ## 1. Navegação e registro rápido
@@ -44,12 +46,13 @@ Não implementar Refeições, sensores, notificações, modo visitante ou dados 
 
 ## 2. Registrar Água
 
-- Priorizar o volume, sem hero enorme empurrando o formulário para fora da
-  primeira tela. Progresso real é secundário: distinguir referência diária,
+- Manter a hierarquia aprovada no refinamento: fotografia compacta, anel real e
+  volumes grandes. Em 390 dp/fonte padrão, a seleção começa na primeira tela;
+  fontes ampliadas e telas menores usam rolagem sem reduzir o texto.
+  No progresso real, distinguir referência diária,
   meta diária e semanal pela resposta da API, sem recalcular metas no Flutter.
-- Presets **200, 250, 350, 500, 750 e 1.000 mL**, sempre com unidade. Ícones
-  simples de copo/garrafa são ilustrativos; o volume escrito é a referência,
-  pois recipientes reais variam.
+- Presets **200, 250, 350, 500, 750 e 1.000 mL**, com volumes grandes e unidade
+  explícita, sem associar o número à capacidade de um recipiente real.
 - Grid com três colunas apenas quando couber; adaptar a duas pela largura e
   TextScaler. Seleção altera somente o rascunho/CTA (**Registrar 350 mL**),
   não envia POST. Reservar espaço estável para o indicador de seleção.
@@ -176,6 +179,12 @@ Testar o essencial na estrutura simples existente:
 - Separar análise/testes, prévias de widgets, QA em aparelho/emulador e iOS.
   Atualizar AGENTS/README quando estrutura/fluxo mudar. Não fazer commit/push
   automaticamente; informar limitações e alterações de cada repositório.
+
+## Validação da implementação
+
+Consultar [RECORDS-VALIDATION-REPORT.md](RECORDS-VALIDATION-REPORT.md) para resultados,
+artefatos e limitações de dispositivo/iOS. Os seis passos foram implementados
+na `lucas`, sem commit/push/PR ou migrations.
 
 ## Prompt de planejamento na nuvem
 

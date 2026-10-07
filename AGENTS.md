@@ -10,7 +10,8 @@ Login, Startup, Sessão expirada e Home usam composições únicas Vitalidade Im
 em Dark e Light. A Home diária consulta prioridades e resumos reais de água/sono,
 com loading, ausência de registros, falha e nova tentativa. Perfil e Configurações
 integram identidade, saúde, prioridades, metas e aparência; os editores reutilizam
-controles do onboarding. A direção
+controles do onboarding. Água/Sono têm cadastro/edição focados, e Registros consulta
+o histórico com filtros, paginação e exclusão confirmada. A direção
 visual está documentada em `design/stitch-prompts/`. A base global de temas
 Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; o seletor
 visual de aparência está em Configurações.
@@ -30,7 +31,7 @@ lib/
     app_providers.dart      # composição das dependências e providers globais
     app_provider.dart       # estado global de apresentação existente
     routes/                 # nomes de rotas e geração centralizada
-    shell/                  # Hoje/Perfil e barra compacta compartilhada
+    shell/                  # Hoje/Registros/Perfil e barra compacta compartilhada
     theme/                  # paletas, tipografia, controles e tokens visuais
   core/
     config/
@@ -61,6 +62,20 @@ lib/
       providers/
       pages/
       widgets/
+    records/                # histórico, store compartilhado, sheet e controles
+      data/
+      models/
+      providers/
+      pages/
+      widgets/
+    water/
+      data/
+      models/
+      pages/
+    sleep/
+      data/
+      models/
+      pages/
     startup/
       pages/
 ```
@@ -135,12 +150,13 @@ negócio nem um componente obrigatório para toda página.
 - Evitar um shell por tela e um shell único com condicionais de todas as telas.
   A barra principal pertence ao AppShell; não duplicá-la em cada feature.
 - O AppScaffold atual é apenas um wrapper de Scaffold com AppBar e SafeArea.
-  AppShell já estrutura Hoje/Perfil; AuthShell continua reservado à reutilização
+  AppShell já estrutura Hoje/Registros/Perfil; AuthShell continua reservado à reutilização
   real dos fluxos de autenticação.
 
-O `AppShell` em `app/shell` possui a única `AppNavigation` compacta. Hoje e
-Perfil têm seleção real e preservam estado/rolagem; Perfil carrega no primeiro
-acesso. Tocar Hoje já selecionado leva ao topo; voltar do Perfil retorna à Home.
+O `AppShell` em `app/shell` possui a única `AppNavigation` compacta. Hoje,
+Registros e Perfil têm seleção real e preservam estado/rolagem; os dois últimos carregam
+no primeiro acesso. Tocar Hoje já selecionado leva ao topo; voltar de Registros
+ou Perfil retorna à Home.
 Configurações e os três editores são rotas protegidas sem barra inferior, que
 retornam ao Perfil. Logout/prévia debug ficam em Conta, em Configurações.
 Logout/401 e troca de token descartam também rotas e dialogs da sessão anterior.
@@ -153,6 +169,25 @@ Um PUT confirmado seguido de falha de leitura mostra um aviso de atualização,
 sem indicar que a gravação falhou; a nova tentativa realiza somente GET.
 Salvar força uma nova consulta da Home, descartando GETs iniciados antes do PUT.
 Não adicionar cálculo de metas, gravação offline ou campos cadastrais sem contrato.
+
+Registrar abre `QuickRecordSheet` sobre a aba atual; fecha antes da rota focada
+Água/Sono e volta à origem. `RecordsStore` compartilha histórico/operações e usa
+`WaterService`/`SleepService` com ApiClient. Respostas de outra sessão/token são
+descartadas. Após mutação confirmada, invalidar GETs anteriores, reler histórico
+visitado e forçar Home. Falha posterior de leitura não desfaz a confirmação;
+retry executa somente GET. POST não confirmado oferece consulta acima do rascunho,
+sem reenvio automático. Desfazer Água exclui apenas o ID confirmado.
+
+`FocusedEditorFrame` em shared/widgets atende os editores de Perfil/Água/Sono;
+`ProfileEditorFrame` mantém a compatibilidade dos editores existentes. Datas de
+registros usam componentes civis de Brasília, representados em objetos UTC para
+não sofrerem DST do aparelho; isso não as torna instantes UTC. Serializar sem Z,
+preservando o timestamp original se não editado. Duração confirmada e períodos
+são retornados pela API. Localizações Flutter pt-BR cobrem seletores nativos.
+
+Fotografia editorial de Água é um asset original em `AppImages.waterEditorial`.
+Anel de Água usa percentual da API; órbita de Sono é decorativa, sem meta/score.
+Texto ampliado reorganiza o conteúdo, sem reduzir a fonte escolhida.
 
 Notificações, Privacidade e destinos pendentes da barra explicam a
 indisponibilidade por popup ao toque, sem switches nem rótulos na composição.
