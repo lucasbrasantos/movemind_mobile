@@ -56,8 +56,12 @@ class ApiClient {
       }
       final request = http.Request(method, uri)..headers.addAll(headers);
       if (body != null) request.body = jsonEncode(body);
-      final streamed = await _httpClient.send(request).timeout(_timeout);
-      final response = await http.Response.fromStream(streamed);
+      // A response can stall after its headers arrive. Bound the full exchange
+      // so record forms can report an unconfirmed write instead of hanging.
+      final response = await (() async {
+        final streamed = await _httpClient.send(request);
+        return http.Response.fromStream(streamed);
+      })().timeout(_timeout);
       return await _handleResponse(
         response,
         sentToken: hasToken ? token : null,

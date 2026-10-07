@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -7,6 +9,30 @@ import 'package:movemind/core/http/api_client.dart';
 import '../test_helpers.dart';
 
 void main() {
+  test(
+    'timeout includes a stalled response body after successful headers',
+    () async {
+      final body = StreamController<List<int>>();
+      final client = ApiClient(
+        baseUrl: 'http://localhost:5013',
+        timeout: const Duration(milliseconds: 20),
+        tokenProvider: () => 'test-token',
+        onUnauthorized: () async {},
+        httpClient: _StalledBodyClient(body.stream),
+      );
+      await expectLater(
+        client.post('/resource', body: {'volumeMl': 350}),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.type,
+            'type',
+            ApiErrorType.timeout,
+          ),
+        ),
+      );
+      await body.close();
+    },
+  );
   ApiClient clientFor(
     Future<http.Response> Function(http.Request) handler, {
     String? token,
@@ -214,4 +240,16 @@ void main() {
       ),
     );
   });
+}
+
+class _StalledBodyClient extends http.BaseClient {
+  _StalledBodyClient(this.body);
+  final Stream<List<int>> body;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(
+        body,
+        201,
+        headers: {'content-type': 'application/json'},
+      );
 }
