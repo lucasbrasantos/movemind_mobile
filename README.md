@@ -303,6 +303,10 @@ e contratos existentes; apresentar a proposta e implementar o escopo autorizado.
 Usar tema e componentes comuns, extraindo padrões conforme a necessidade.
 As regras permanentes estão em [AGENTS.md](AGENTS.md).
 
+O próximo fluxo está alinhado no [guia de Água, Sono e Registros](design/RECORDS-IMPLEMENTATION-PLAN.md):
+registro rápido, cadastros e consulta com edição/exclusão discreta. O guia prepara
+o planejamento na nuvem; essas telas e os ajustes de API ainda não foram implementados.
+
 O Login usa a fotografia local `assets/images/drinking-water-1.png` e a variante
 da marca apropriada ao tema. Os caminhos ficam centralizados em `lib/app/app_images.dart`;
 o `pubspec.yaml` registra a pasta `assets/images/`. A fotografia atual tem 390×552px
