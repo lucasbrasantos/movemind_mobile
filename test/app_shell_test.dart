@@ -244,7 +244,7 @@ void main() {
     (tester) async {
       final result = await _pumpShell(tester);
       await _profile(tester);
-      for (final destination in ['Registros', 'Registrar', 'Insights']) {
+      for (final destination in ['Insights']) {
         await _tap(tester, find.byKey(Key('home.nav.$destination')));
         expect(find.text('Ainda não implementado'), findsOneWidget);
         await _tap(tester, find.text('Entendi'));

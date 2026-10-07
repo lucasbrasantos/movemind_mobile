@@ -505,7 +505,7 @@ void main() {
       final initialCalls = methods.length;
       expect(find.textContaining('Em breve'), findsNothing);
       expect(find.text('Ainda não disponível'), findsNothing);
-      for (final label in ['Registros', 'Registrar', 'Insights']) {
+      for (final label in ['Insights']) {
         await tester.tap(find.byKey(Key('home.nav.$label')));
         await tester.pumpAndSettle();
         expect(find.text('Ainda não implementado'), findsOneWidget);

@@ -11,9 +11,14 @@ class AppNavigation extends StatelessWidget {
     required this.profileSelected,
     required this.onProfile,
     required this.onUnavailable,
+    this.recordsSelected = false,
+    this.onRecords,
+    this.onRegister,
     super.key,
   });
   final bool profileSelected;
+  final bool recordsSelected;
+  final VoidCallback? onRecords, onRegister;
   final VoidCallback onHome;
   final VoidCallback onProfile;
   final ValueChanged<String> onUnavailable;
@@ -78,11 +83,17 @@ class AppNavigation extends StatelessWidget {
                       child: _AppNavigationItem(
                         label: labels[index],
                         icon: icons[index],
-                        selected: profileSelected ? index == 4 : index == 0,
+                        selected: profileSelected
+                            ? index == 4
+                            : recordsSelected
+                            ? index == 1
+                            : index == 0,
                         emphasized: index == 2,
                         showLabel: showLabels,
                         onTap: switch (index) {
                           0 => onHome,
+                          1 => onRecords ?? () => onUnavailable(labels[index]),
+                          2 => onRegister ?? () => onUnavailable(labels[index]),
                           4 => onProfile,
                           _ => () => onUnavailable(labels[index]),
                         },

@@ -5,7 +5,13 @@ import 'package:flutter/material.dart';
 import '../../features/home/pages/home_page.dart';
 import '../../features/home/widgets/home_navigation.dart';
 import '../../features/profile/pages/profile_page.dart';
+import '../../features/records/models/record_editor_outcome.dart';
+import '../../features/records/models/record_models.dart';
+import '../../features/records/pages/records_page.dart';
+import '../../features/records/widgets/quick_record_sheet.dart';
+import '../../features/records/widgets/record_feedback.dart';
 import '../routes/app_routes.dart';
+import '../theme/app_tokens.dart';
 import 'app_navigation.dart';
 
 /// Estrutura única dos destinos principais da sessão autenticada.
@@ -20,30 +26,73 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final _homeKey = GlobalKey<HomePageState>();
-  late bool _profileSelected;
+  late int _selected;
   late bool _profileVisited;
+  bool _recordsVisited = false, _registerOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _profileSelected = widget.startOnProfile;
-    _profileVisited = _profileSelected;
+    _selected = widget.startOnProfile ? 2 : 0;
+    _profileVisited = widget.startOnProfile;
   }
 
   void _home() {
-    if (!_profileSelected) {
+    if (_selected == 0) {
       _homeKey.currentState?.scrollToTop();
       return;
     }
-    setState(() => _profileSelected = false);
+    setState(() => _selected = 0);
   }
 
   void _profile() {
-    if (_profileSelected) return;
+    if (_selected == 2) return;
     setState(() {
-      _profileSelected = true;
+      _selected = 2;
       _profileVisited = true;
     });
+  }
+
+  void _records() {
+    if (_selected == 1) return;
+    setState(() {
+      _selected = 1;
+      _recordsVisited = true;
+    });
+  }
+
+  Future<void> _register() async {
+    if (_registerOpen) return;
+    _registerOpen = true;
+    final habit = await showModalBottomSheet<RecordHabit>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.55),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.hero),
+        ),
+      ),
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (_) => const QuickRecordSheet(),
+    );
+    if (!mounted) return;
+    _registerOpen = false;
+    if (habit == null) return;
+    final result = await Navigator.pushNamed(
+      context,
+      habit == RecordHabit.water
+          ? AppRoutes.waterEditor
+          : AppRoutes.sleepEditor,
+    );
+    if (mounted && result is RecordEditorOutcome) {
+      showRecordFeedback(context, result);
+    }
   }
 
   void _open(String route, {Object? arguments}) {
@@ -52,22 +101,26 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
-    canPop: !_profileSelected,
+    canPop: _selected == 0,
     onPopInvokedWithResult: (didPop, result) {
-      if (!didPop && _profileSelected) _home();
+      if (!didPop && _selected != 0) _home();
     },
     child: Scaffold(
       bottomNavigationBar: AppNavigation(
-        profileSelected: _profileSelected,
+        profileSelected: _selected == 2,
+        recordsSelected: _selected == 1,
         onHome: _home,
+        onRecords: _records,
+        onRegister: _register,
         onProfile: _profile,
         onUnavailable: (feature) =>
             unawaited(showHomeUnavailable(context, feature)),
       ),
       body: IndexedStack(
-        index: _profileSelected ? 1 : 0,
+        index: _selected,
         children: [
           HomePage(key: _homeKey),
+          if (_recordsVisited) const RecordsPage() else const SizedBox.shrink(),
           if (_profileVisited)
             ProfilePage(
               onHealth: () => _open(AppRoutes.healthEditor),
