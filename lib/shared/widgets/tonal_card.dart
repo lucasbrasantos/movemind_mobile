@@ -9,6 +9,7 @@ class TonalCard extends StatelessWidget {
     this.onTap,
     this.accent,
     this.color,
+    this.borderColor,
     this.glow = false,
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     super.key,
@@ -18,6 +19,7 @@ class TonalCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? accent;
   final Color? color;
+  final Color? borderColor;
   final bool glow;
   final EdgeInsetsGeometry padding;
 
@@ -46,7 +48,10 @@ class TonalCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
-            color: accent?.withValues(alpha: 0.22) ?? scheme.outlineVariant,
+            color:
+                borderColor ??
+                accent?.withValues(alpha: 0.22) ??
+                scheme.outlineVariant,
           ),
         ),
         clipBehavior: Clip.antiAlias,
