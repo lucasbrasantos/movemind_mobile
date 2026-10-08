@@ -16,6 +16,16 @@ visual está documentada em `design/stitch-prompts/`. A base global de temas
 Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; o seletor
 visual de aparência está em Configurações.
 
+Em 08/10/2026, o backend de alimentação foi implementado com foto privada
+Supabase, fila SQL, identificação Gemini, catálogo TBCA, revisão/confirmação e
+histórico nutricional. O `movemind_temp1` recebeu 5.869 alimentos. Contratos e
+exemplos estão no [guia do backend](https://github.com/lucasbrasantos/movemind_backend/blob/lucas/docs/ALIMENTACAO-BACKEND.md)
+e na coleção `postman/` daquele repositório. Telas/integração mobile de alimentação
+continuam pendentes; consultar o contrato real antes de planejar esse fluxo.
+Medidas são em gramas; nutrientes manuais são opcionais por 100 g. Sugestões
+persistidas não se atualizam após importar mais alimentos: um novo teste exige
+novo upload/UUID. Chaves dos provedores ficam somente no servidor.
+
 Para conferir telas sem alterar autenticação, builds debug aceitam
 `DEBUG_SCREENS=true` e `CURRENT_SCREEN=1` (Sessão expirada) ou `2` (Startup)
 no `.env`. A prévia é acessada em Perfil → Configurações → Conta e não entra em release.

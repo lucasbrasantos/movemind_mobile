@@ -358,9 +358,21 @@ e contratos existentes; apresentar a proposta e implementar o escopo autorizado.
 Usar tema e componentes comuns, extraindo padrões conforme a necessidade.
 As regras permanentes estão em [AGENTS.md](AGENTS.md).
 
-O próximo fluxo está alinhado no [guia de Água, Sono e Registros](design/RECORDS-IMPLEMENTATION-PLAN.md):
-registro rápido, cadastros e consulta com edição/exclusão discreta. O guia prepara
-o planejamento na nuvem; essas telas e os ajustes de API ainda não foram implementados.
+O fluxo de Água, Sono e Registros está implementado conforme o
+[plano](design/RECORDS-IMPLEMENTATION-PLAN.md) e o
+[relatório de validação](design/RECORDS-VALIDATION-REPORT.md): registro rápido,
+cadastros e consulta com edição/exclusão discreta.
+
+Em 08/10/2026, o backend de alimentação está implementado e validado: foto
+privada no Supabase, análise Gemini em fila, candidatos TBCA, revisão,
+confirmação, edição, histórico e resumo diário. O banco de teste `movemind_temp1`
+recebeu 5.869 alimentos. Contratos e exemplos estão no
+[guia do backend](https://github.com/lucasbrasantos/movemind_backend/blob/lucas/docs/ALIMENTACAO-BACKEND.md)
+e no [Postman](https://github.com/lucasbrasantos/movemind_backend/tree/lucas/postman).
+As telas e a integração de alimentação ainda serão planejadas/implementadas;
+Refeição no registro rápido continua indisponível. Melhorias da busca, Open Food
+Facts e normalização das fotos ainda são evoluções posteriores. Chaves
+Gemini/Supabase pertencem exclusivamente ao servidor e não devem entrar no `.env` mobile.
 
 O Login usa a fotografia local `assets/images/drinking-water-1.png` e a variante
 da marca apropriada ao tema. Os caminhos ficam centralizados em `lib/app/app_images.dart`;
