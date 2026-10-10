@@ -50,3 +50,5 @@ flutter:
           weight: 500
         - asset: assets/fonts/be-vietnam-pro/BeVietnamPro-SemiBold.ttf
           weight: 600
+xcross:
+  bundle_id: prefixed
