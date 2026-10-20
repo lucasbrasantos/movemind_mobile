@@ -92,6 +92,11 @@ físico, configure o endereço acessível da API. HTTP sem TLS está liberado so
 no manifesto de debug do Android. O `.env` não é versionado e não deve conter
 segredos de servidor; ele é incluído como asset do aplicativo.
 
+Para executar em um iPhone pelo Windows, consulte
+[iOS com xcross](docs/IOS-XCROSS.md): setup, perfil do VS Code, USB/hot reload,
+acesso à API e limites da preparação Wi-Fi. O ensaio USB de 10/10 foi concluído;
+Wi-Fi completo ainda não foi validado.
+
 ### Prévia de telas em desenvolvimento
 
 Defina `DEBUG_SCREENS=true` no `.env` para mostrar **Visualizar tela de teste**
@@ -369,10 +374,14 @@ confirmação, edição, histórico e resumo diário. O banco de teste `movemind
 recebeu 5.869 alimentos. Contratos e exemplos estão no
 [guia do backend](https://github.com/lucasbrasantos/movemind_backend/blob/lucas/docs/ALIMENTACAO-BACKEND.md)
 e no [Postman](https://github.com/lucasbrasantos/movemind_backend/tree/lucas/postman).
-As telas e a integração de alimentação ainda serão planejadas/implementadas;
-Refeição no registro rápido continua indisponível. Melhorias da busca, Open Food
-Facts e normalização das fotos ainda são evoluções posteriores. Chaves
-Gemini/Supabase pertencem exclusivamente ao servidor e não devem entrar no `.env` mobile.
+O backend V2.1 acrescenta busca indexada em lote, principal pré-selecionado e
+estimativa opcional, com decisões por item. O
+[plano mobile de alimentação](design/MEALS-IMPLEMENTATION-PLAN.md), de 20/10,
+compara as quatro referências Dark com esse contrato e propõe a tela final de
+detalhe. Telas/integração ainda não foram implementadas; Refeição no registro
+rápido continua indisponível. Open Food Facts, composição ancorada no catálogo e
+normalização das fotos permanecem evoluções. Chaves Gemini/Supabase pertencem
+exclusivamente ao servidor e não devem entrar no `.env` mobile.
 
 O Login usa a fotografia local `assets/images/drinking-water-1.png` e a variante
 da marca apropriada ao tema. Os caminhos ficam centralizados em `lib/app/app_images.dart`;
@@ -433,7 +442,9 @@ São geradas somente capturas full Dark/Light. Na entrega de Perfil em
 03/10/2026, análise Flutter e **345 testes** passaram; o build Android debug foi
 gerado. A matriz de widgets cobre 320/360/390 dp, fontes 1,0/1,2/1,8, teclado,
 redução de movimento e alvos de 48 dp. Validação em aparelho/emulador e iOS não
-foi realizada; requerem uma etapa própria com dispositivo e macOS/Xcode.
+foi realizada naquele fechamento. Posteriormente, em 10/10, houve execução em
+iPhone por USB com xcross no Windows, documentada em [IOS-XCROSS.md](docs/IOS-XCROSS.md).
+Isso não substitui a validação futura de cada novo fluxo no aparelho.
 
 Para exportar as prévias de Água/Sono/Registrar/Registros:
 

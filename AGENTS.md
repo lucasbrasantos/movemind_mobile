@@ -26,6 +26,14 @@ Medidas são em gramas; nutrientes manuais são opcionais por 100 g. Sugestões
 persistidas não se atualizam após importar mais alimentos: um novo teste exige
 novo upload/UUID. Chaves dos provedores ficam somente no servidor.
 
+Em 20/10, o plano de alimentação em `design/MEALS-IMPLEMENTATION-PLAN.md` compara
+as quatro referências Dark com o backend V2.1. Principal TBCA, estimativa válida
+e revisão necessária são estados por item; não desviar todo o prato por baixa
+confiança nem apresentar fonte TACO/Open Food Facts ainda não implementada.
+O novo detalhe final e os temas devem ser validados antes das telas Flutter.
+O setup iPhone/Windows, validado por USB em 10/10, está em `docs/IOS-XCROSS.md`;
+Wi-Fi completo permanece pendente. Configurações de IDE não carregam credenciais.
+
 Para conferir telas sem alterar autenticação, builds debug aceitam
 `DEBUG_SCREENS=true` e `CURRENT_SCREEN=1` (Sessão expirada) ou `2` (Startup)
 no `.env`. A prévia é acessada em Perfil → Configurações → Conta e não entra em release.
