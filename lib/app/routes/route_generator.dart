@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config/app_config.dart';
-import '../../features/auth/pages/login_page.dart';
+import '../../features/auth/pages/auth_flow_page.dart';
+import '../../features/auth/pages/access_methods_page.dart';
 import '../../features/auth/pages/session_expired_page.dart';
 import '../../features/auth/providers/auth_store.dart';
 import '../../features/meals/pages/meal_entry_page.dart';
@@ -44,7 +45,7 @@ class RouteGenerator {
       AuthStatus.initializing => const SessionLoadingPage(),
       AuthStatus.sessionExpired => const SessionExpiredPage(),
       AuthStatus.unauthenticated ||
-      AuthStatus.authenticating => const LoginPage(),
+      AuthStatus.authenticating => _publicPage(settings),
       AuthStatus.authenticated =>
         onboardingRequired
             ? const OnboardingPage()
@@ -58,6 +59,20 @@ class RouteGenerator {
     }
     return MaterialPageRoute(settings: settings, builder: (_) => page);
   }
+
+  static Widget _publicPage(RouteSettings settings) => switch (settings.name) {
+    AppRoutes.register => const AuthFlowPage(initialStep: AuthStep.register),
+    AppRoutes.emailConfirmation => const AuthFlowPage(
+      initialStep: AuthStep.confirmEmail,
+    ),
+    AppRoutes.forgotPassword => const AuthFlowPage(
+      initialStep: AuthStep.forgotPassword,
+    ),
+    AppRoutes.resetPassword => const AuthFlowPage(
+      initialStep: AuthStep.resetPassword,
+    ),
+    _ => const AuthFlowPage(),
+  };
 
   static Widget _authenticatedPage(RouteSettings settings) =>
       switch (settings.name) {
@@ -91,6 +106,7 @@ class RouteGenerator {
           const MealAnalysisPage(),
         AppRoutes.profile => const AppShell(startOnProfile: true),
         AppRoutes.settings => const SettingsPage(),
+        AppRoutes.accessMethods => const AccessMethodsPage(),
         AppRoutes.waterEditor => WaterEditorPage(
           record: settings.arguments is WaterRecord
               ? settings.arguments as WaterRecord

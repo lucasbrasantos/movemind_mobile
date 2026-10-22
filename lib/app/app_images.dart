@@ -12,6 +12,8 @@ abstract final class AppImages {
   static const markLight = 'assets/brand/mark-light.png';
 
   static const loginHero = 'assets/images/drinking-water-1.png';
+  static const googleIconLight = 'assets/brand/google-icon-light.png';
+  static const googleIconDark = 'assets/brand/google-icon-dark.png';
   static const homeHero = loginHero;
   static const drinkingWaterAlternate = 'assets/images/drinking-water-2.png';
   static const healthyFoodPrimary = 'assets/images/healthy-food-1.jpg';

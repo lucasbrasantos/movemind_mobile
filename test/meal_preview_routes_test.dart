@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:movemind/app/routes/app_routes.dart';
 import 'package:movemind/app/routes/route_generator.dart';
 import 'package:movemind/app/shell/app_shell.dart';
-import 'package:movemind/features/auth/pages/login_page.dart';
+import 'package:movemind/features/auth/pages/auth_flow_page.dart';
 import 'package:movemind/features/auth/pages/session_expired_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/meals/pages/meal_analysis_page.dart';
@@ -39,7 +39,7 @@ void main() {
         }
 
         dotenv.loadFromString(envString: 'MEALS_PREVIEW_ENABLED=true');
-        expect(page(AuthStatus.unauthenticated), isA<LoginPage>());
+        expect(page(AuthStatus.unauthenticated), isA<AuthFlowPage>());
         expect(page(AuthStatus.sessionExpired), isA<SessionExpiredPage>());
         expect(
           page(AuthStatus.authenticated, onboarding: true),

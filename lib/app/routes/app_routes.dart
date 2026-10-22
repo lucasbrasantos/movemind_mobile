@@ -1,6 +1,11 @@
 class AppRoutes {
   static const String home = '/';
   static const String login = '/login';
+  static const String register = '/auth/register';
+  static const String emailConfirmation = '/auth/email/confirm';
+  static const String forgotPassword = '/auth/password/forgot';
+  static const String resetPassword = '/auth/password/reset';
+  static const String accessMethods = '/profile/settings/access-methods';
   static const String debugPreview = '/debug-preview';
   static const String profile = '/profile';
   static const String settings = '/profile/settings';

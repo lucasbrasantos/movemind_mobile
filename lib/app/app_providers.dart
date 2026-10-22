@@ -6,6 +6,8 @@ import '../core/http/api_client.dart';
 import '../core/storage/session_storage.dart';
 import '../core/storage/theme_preference_storage.dart';
 import '../features/auth/data/auth_service.dart';
+import '../features/auth/data/auth_challenge_storage.dart';
+import '../features/auth/data/google_auth_service.dart';
 import '../features/auth/providers/auth_store.dart';
 import '../features/home/data/home_service.dart';
 import '../features/home/providers/home_store.dart';
@@ -52,6 +54,8 @@ AuthStore createAuthStore() {
   authStore = AuthStore(
     authService: AuthService(apiClient),
     sessionStorage: sessionStorage,
+    challengeStorage: SharedAuthChallengeStorage(),
+    googleService: FirebaseGoogleAuthService(),
   );
   return authStore;
 }

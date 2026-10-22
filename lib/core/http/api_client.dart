@@ -33,7 +33,15 @@ class ApiClient {
   Future<ApiResponse<dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
-  }) => _send('POST', path, body: body);
+    bool authenticated = true,
+    String? bearer,
+  }) => _send(
+    'POST',
+    path,
+    body: body,
+    authenticated: authenticated,
+    bearer: bearer,
+  );
   Future<ApiResponse<dynamic>> put(String path, {Map<String, dynamic>? body}) =>
       _send('PUT', path, body: body);
   Future<ApiResponse<dynamic>> delete(String path) => _send('DELETE', path);
@@ -52,8 +60,10 @@ class ApiClient {
     Map<String, String>? fields,
     List<http.MultipartFile>? files,
     Duration? timeout,
+    bool authenticated = true,
+    String? bearer,
   }) async {
-    final token = _tokenProvider()?.trim();
+    final token = authenticated ? (bearer ?? _tokenProvider())?.trim() : null;
     final hasToken = token != null && token.isNotEmpty;
     final headers = <String, String>{'Accept': 'application/json'};
     if (body != null) headers['Content-Type'] = 'application/json';
@@ -194,6 +204,8 @@ class ApiClient {
       message: _extractMessage(json, envelope, response.statusCode),
       statusCode: response.statusCode,
       headers: Map.unmodifiable(response.headers),
+      code: envelope?.code,
+      payload: envelope?.payload,
     );
   }
 

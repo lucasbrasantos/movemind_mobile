@@ -20,12 +20,16 @@ class ApiException implements Exception {
     this.statusCode,
     this.technicalError,
     this.headers = const {},
+    this.code,
+    this.payload,
   });
   final ApiErrorType type;
   final String message;
   final int? statusCode;
   final Object? technicalError;
   final Map<String, String> headers;
+  final String? code;
+  final Object? payload;
 
   DateTime? retryAt([DateTime? now]) {
     final value = headers['retry-after'];

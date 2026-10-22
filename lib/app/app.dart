@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
-import '../features/auth/pages/login_page.dart';
+import '../features/auth/pages/auth_flow_page.dart';
 import '../features/auth/pages/session_expired_page.dart';
 import '../features/auth/providers/auth_store.dart';
 import 'shell/app_shell.dart';
@@ -111,7 +111,7 @@ class _MyAppState extends State<MyApp> {
           home: switch (visibleStatus) {
             AuthStatus.initializing => const SessionLoadingPage(),
             AuthStatus.unauthenticated ||
-            AuthStatus.authenticating => const LoginPage(),
+            AuthStatus.authenticating => const AuthFlowPage(),
             AuthStatus.authenticated =>
               showOnboarding ? const OnboardingPage() : const AppShell(),
             AuthStatus.sessionExpired => const SessionExpiredPage(),

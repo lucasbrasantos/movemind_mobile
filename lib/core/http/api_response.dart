@@ -9,6 +9,7 @@ class ApiResponse<T> {
     this.payload,
     this.statusCode = 200,
     this.headers = const {},
+    this.code,
   });
   final bool isRequestSuccessful;
   final String message;
@@ -17,6 +18,7 @@ class ApiResponse<T> {
   final T? payload;
   final int statusCode;
   final Map<String, String> headers;
+  final String? code;
 
   factory ApiResponse.fromJson(
     Map<String, dynamic> json, {
@@ -35,6 +37,7 @@ class ApiResponse<T> {
       isRequestSuccessful: successful,
       statusCode: statusCode,
       headers: Map.unmodifiable(headers),
+      code: json['code'] is String ? json['code'] as String : null,
       message: json['message'] is String ? json['message'] as String : '',
       errorMessage: json['errorMessage'] is String
           ? json['errorMessage'] as String

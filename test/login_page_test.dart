@@ -77,7 +77,9 @@ void main() {
     expect(find.text('Entre para continuar seu ritmo.'), findsOneWidget);
     expect(find.text('Seus dados permanecem protegidos.'), findsOneWidget);
     expect(find.text('Esqueceu a senha?'), findsNothing);
-    expect(find.textContaining('Google'), findsNothing);
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.text('Criar conta'), findsOneWidget);
+    expect(find.text('Esqueci minha senha'), findsOneWidget);
     expect(find.textContaining('Criar agora'), findsNothing);
     expect(find.text('seu@email.com'), findsOneWidget);
     expect(find.text('Digite sua senha'), findsOneWidget);

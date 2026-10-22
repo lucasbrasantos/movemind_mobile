@@ -320,6 +320,15 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                     const SizedBox(height: AppSpacing.lg),
                     _SettingsRow(
+                      label: 'Métodos de acesso',
+                      description: 'Senha e conta Google',
+                      icon: Icons.key_outlined,
+                      color: accents.water,
+                      onTap: () =>
+                          Navigator.pushNamed(context, AppRoutes.accessMethods),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _SettingsRow(
                       label: 'Privacidade',
                       icon: Icons.lock_outline_rounded,
                       color: accents.sleep,
