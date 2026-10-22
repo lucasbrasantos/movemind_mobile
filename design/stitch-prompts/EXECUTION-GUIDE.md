@@ -1,5 +1,15 @@
 # Guia de execução manual no Stitch
 
+## Revisão atual — alimentação V2.1
+
+Para a rodada de 20/10/2026, use o [guia específico de alimentação](04-meals/README.md)
+e execute **07 → 08 → 09 → 10 → 10.1**, um par Dark/Light por vez.
+O design system e as outras telas já existentes são contexto; não é necessário
+reiniciar a sequência geral abaixo. As novas referências aguardam sua geração
+e aprovação, antes da implementação Flutter.
+
+## Sequência do pacote original
+
 Você já possui a tela:
 
 `CONCEITUAL — Home diária dark — Vitalidade Imersiva 01`
@@ -72,7 +82,7 @@ Arquivo:
 [`04-meals/meal-entry-dark-light.md`](04-meals/meal-entry-dark-light.md)
 
 Resultado esperado: exatamente duas telas independentes com câmera como caminho
-rápido e entrada manual como alternativa.
+rápido, entrada manual como alternativa e retomada do rascunho.
 
 ### 8. Análise da refeição
 
@@ -80,23 +90,34 @@ Arquivo:
 [`04-meals/meal-analysis-dark-light.md`](04-meals/meal-analysis-dark-light.md)
 
 Resultado esperado: exatamente duas telas independentes do processamento em
-andamento, sem porcentagem falsa.
+andamento, sem porcentagem ou contagem falsa, com sair/retomar distinto de cancelar.
 
 ### 9. Revisão da refeição
 
 Arquivo:
 [`04-meals/meal-review-dark-light.md`](04-meals/meal-review-dark-light.md)
 
-Resultado esperado: exatamente duas telas independentes para revisar candidatos,
-fontes, confiança e quantidades antes de registrar.
+Resultado esperado: exatamente duas telas independentes com um principal
+preenchido por alimento, gramas e fontes reais; troca sob demanda e confirmação
+única. Estimativa válida não exige desviar o prato inteiro.
 
-### 10. Baixa confiança e fallback manual
+### 10. Resolver um alimento — referência 3.2
 
 Arquivo:
 [`04-meals/meal-fallback-dark-light.md`](04-meals/meal-fallback-dark-light.md)
 
-Resultado esperado: exatamente duas telas independentes com nova foto, busca e
-cadastro manual como saídas claras.
+Resultado esperado: exatamente duas telas independentes com editor de somente
+um item no modo Manual, sem descartar os demais; nutrientes opcionais recolhidos,
+base por 100 g e acesso ao modo Catálogo.
+
+### 10.1. Detalhe da refeição — nova referência 4
+
+Arquivo:
+[`04-meals/meal-detail-dark-light.md`](04-meals/meal-detail-dark-light.md)
+
+Resultado esperado: exatamente duas telas independentes de refeição confirmada,
+com foto, resumo, fontes e ações de editar/excluir. É o mesmo detalhe usado após
+confirmação e pelo histórico. Não é uma tela bloqueante de parabéns.
 
 ### 11. Onboarding — boas-vindas e prioridades
 

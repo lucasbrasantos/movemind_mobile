@@ -1,61 +1,63 @@
 # Prompt 09 — Revisão da refeição Dark + Light
 
-Status: `PRONTO`  
-Saída esperada: exatamente 2 telas mobile independentes
+Status: `PRONTO` — revisão V2.1 de 20/10/2026, aguardando geração/validação.
+
+Saída esperada: exatamente 2 canvases mobile independentes, Dark + Light.
+
+Referência do fluxo: 3 — principal preenchido e confirmação única.
+
+Copiar somente o bloco abaixo. Os títulos dos canvases identificam a revisão;
+não exibir “CONCEITUAL” ou “V2.1” dentro da interface do aplicativo.
 
 ## PROMPT PARA COLAR NO STITCH
 
 ```text
-Gere exatamente DUAS telas de interface mobile Android independentes para revisar e confirmar uma refeição no MoveMind: uma Dark e uma Light, cada uma em seu próprio canvas. Não criar prancha comparativa, mockup duplo, variantes, telas de detalhe, modais abertos, desktop, tablet, imagens isoladas ou terceira tela.
+Refatore a revisão da refeição existente para o fluxo V2.1 do MoveMind. Entregue exatamente DUAS telas mobile independentes: uma Dark e uma Light, em canvases separados. Preserve as demais etapas e versões antigas. Não abrir modais, alternativas ou teclado; não gerar detalhe final, desktop, tablet ou outros canvases.
 
-TÍTULOS EXATOS
-1. CONCEITUAL — Revisão da refeição — Vitalidade Imersiva Dark 01
-2. CONCEITUAL — Revisão da refeição — Vitalidade Imersiva Light 01
+TÍTULOS EXATOS DOS CANVASES
+1. CONCEITUAL — Revisão da refeição — Vitalidade Imersiva Dark V2.1
+2. CONCEITUAL — Revisão da refeição — Vitalidade Imersiva Light V2.1
 
-REFERÊNCIA E PRINCÍPIO
-Use as telas anteriores como north star. Esta etapa recebe candidatos da análise por imagem e exige confirmação humana. Fonte nutricional, confiança, quantidade e unidade devem ser compreensíveis e editáveis. TBCA e TACO representam correspondências em bases oficiais; Open Food Facts é fallback de produto; “Estimativa por IA” é estimativa e nunca deve parecer fonte oficial ou certeza clínica.
+IDENTIDADE E TEMAS
+Continue no mesmo projeto MoveMind, com o design system e as telas aprovadas de Home, Registrar, Água e Sono. Preserve marca, ícones, proporções e componentes desse contexto; não redefina o design system nem altere outras jornadas.
+Direção Vitalidade Imersiva: fotografia contextual, superfícies tonais, hierarquia editorial e ações claras. Montserrat em títulos/métricas; Be Vietnam Pro em rótulos, campos e corpo. Pouco efeito atmosférico, restrito à fotografia ou ao destaque principal.
+Dark: navy #050E1E, superfícies #071326–#102644, texto #DAE6FF/#98ACD1 e azul funcional #81B6FF. Light: fundo mineral #F3F7FC, superfícies #FFFFFF/#EAF1F8, texto #10213A/#52637A, azul #1769AA e contorno interativo #788CA3. Coral/âmbar ligados à alimentação; verde acompanhado de texto/check quando houver confirmação. Use os tokens equivalentes já aprovados no projeto. Light tem profundidade própria, sem inversão automática do Dark. Evite pills em excesso, cards uniformes, glass/glow dominante e aparência clínica, gamer ou fitness agressiva.
 
-OBJETIVO
-Permitir que Lucas revise rapidamente o que foi identificado, corrija quantidades, remova ou adicione itens e só então confirme o registro.
+OBJETIVO E VERDADE DO PRODUTO
+A pessoa fotografou e recebeu uma escolha principal por alimento, já preenchida. No caminho comum, confere e toca uma vez em “Confirmar e registrar”. “Trocar” é opcional; não obrigar a escolher entre cinco candidatos ou confirmar cada item.
+As fontes atuais são TBCA, Estimativa por IA e Manual. A origem nutricional não informa se a porção foi pesada. Uma estimativa válida pode estar pronta para registrar; não usar IA como sinônimo de pendência. Confiança do modelo não é garantia de precisão nutricional.
 
-ARQUITETURA COMPARTILHADA
-1. App bar com voltar e título “Revise sua refeição”; sem bottom navigation.
-2. Thumbnail da foto capturada integrada a um header editorial compacto.
-3. Título “Confira antes de salvar”.
-4. Apoio “Ajuste alimentos e quantidades quando necessário.”
-5. Lista vertical editável, com ritmo variado e não uma tabela apertada:
-   - “Arroz integral” — 120 g — chip “TBCA” — texto “Alta correspondência”.
-   - “Feijão carioca” — 90 g — chip “TACO” — texto “Alta correspondência”.
-   - “Frango grelhado” — 150 g — chip “TBCA” — texto “Correspondência média · revise”.
-6. Cada item possui editar quantidade, alterar unidade e remover, com ícones vetoriais e rótulos acessíveis. Confiança usa texto + ícone, nunca só cor.
-7. Ação visível “Adicionar alimento”.
-8. Resumo estimado discreto “Resumo da refeição”, mostrando energia e poucos macronutrientes apenas como síntese informativa, acompanhado de “Valores estimados conforme os itens revisados”. Não enfatizar calorias como score.
-9. CTA principal “Confirmar e registrar”.
-10. Ação secundária “Voltar à foto”.
-11. Nota: “Você mantém o controle do que será salvo.”
+ARQUITETURA IDÊNTICA NOS DOIS TEMAS
+1. App bar “Revisar refeição”, com voltar; sem avatar, ajuda genérica ou bottom navigation.
+2. Header editorial compacto, com miniatura do mesmo prato de arroz/feijão/frango da análise. Título “Confira sua refeição” e apoio “Se estiver tudo certo, é só confirmar.” Sem banner “DETECÇÃO IA”.
+3. Descrição editável “Refeição”, data/hora civil “20 out · 12:30”, categoria opcional demonstrativa “Prato com arroz, feijão e frango” e seção recolhida “Observações”. Não sugerir “Almoço” automaticamente pelo horário.
+4. Lista com três alimentos principais já selecionados, todos válidos neste exemplo:
+   - “Arroz branco” — descrição “Cozido, sem óleo” — fonte “TBCA” — campo “Porção” com 120 e unidade fixa g.
+   - “Feijão carioca” — descrição “Cozido, com caldo” — fonte “TBCA” — porção 90 g.
+   - “Frango com molho” — descrição “Preparação estimada pela foto” — fonte “Estimativa por IA” — porção 150 g.
+5. Cada item mostra ação textual “Trocar” e remoção acessível, com campo de gramas simples e unidade persistente. Sem botões +/−/lápis competindo com o mesmo campo, sem unidades alternativas, IDs ou códigos TBCA na leitura principal. Sem “Confirmado” em cada linha antes de registrar a refeição.
+6. Próximo da estimativa, explicação breve sob demanda: “Os nutrientes deste item foram estimados por IA.” Não sugerir que foram calculados a partir do abacate/frango da TBCA ou de uma receita cadastrada.
+7. “Adicionar alimento” visível e secundário, para busca ou cadastro manual.
+8. Resumo compacto “Resumo nutricional” com energia 520 kcal, carboidratos 55 g, proteínas 39 g e gorduras 16 g. São valores exclusivamente demonstrativos deste protótipo, repetidos no detalhe; não alegar consulta real ao banco. Nota visível “Inclui estimativa por IA”. Não mostrar meta, score, progresso ou avaliação moral.
+9. Rodapé com única ação dominante “Confirmar e registrar”. Apoio discreto “Confira principalmente as porções.” Lista deve rolar sem ficar atrás do botão.
 
-ESTADOS PREVISTOS, SEM TELAS EXTRAS
-Editar abre futuro bottom sheet/campo numérico; remover exige confirmação somente quando necessário; loading desabilita CTA e mostra “Registrando…”; sucesso futuro por snackbar. Não criar esses estados como canvases e não mostrar modal aberto na composição principal.
+CORREÇÕES E ESTADOS — NÃO GERAR VARIANTES
+- “Trocar” abre resolução de somente aquele item: até cinco alternativas sob demanda, seguidas de busca no catálogo. Cada alternativa precisa de nome e preparo/descrição discriminantes; se útil, comparar nutrientes por 100 g. Nunca apresentar cinco linhas indistinguíveis diferenciadas só por ID.
+- Item com porção ausente: campo vazio e “Informe a porção em gramas”; não preencher zero.
+- Item não resolvido: “Precisamos identificar este alimento”, com “Resolver”. Só essa linha recebe atenção; os demais permanecem preenchidos. Confirmação só fica disponível depois de resolver ou remover explicitamente a pendência.
+- Item manual sem nutrientes: nome/gramas válidos permitem registrar, mas resumo deve dizer “Resumo parcial” e “Alguns itens não têm nutrientes informados”. Ausência não vira 0. Traço tem rótulo próprio, e não valor zero.
+- Editar atualiza uma prévia única da refeição, com estado “Atualizando valores…”. Falha da prévia preserva os campos; não exibir totais antigos como atuais.
+- Carregando confirmação: “Registrando…”, sem segundo envio. Resposta incerta oferece “Verificar registro”, preservando o rascunho. Sucesso abre o detalhe real da refeição.
+- Voltar preserva ajustes. Trocar a foto não é um atalho de destaque: iniciar outra análise exige ação explícita, pois pode substituir as escolhas.
 
-DARK
-Fundo #050E1E, superfícies #071326–#102644, texto #DAE6FF/#98ACD1. Azul #81B6FF para ações, verde #66E48C para confirmação, âmbar #FFB45B para “revise”, coral para alimentação e contornos visíveis. Glow apenas no CTA ou fotografia, não nos chips e linhas.
+ACESSIBILIDADE E VIABILIDADE
+Viewport de referência 390×844dp, adaptável a 320–430dp em Android/iPhone, com safe areas, texto ampliável e alvos de toque de pelo menos 48×48dp. Contraste de texto normal 4.5:1 e controles 3:1; estado explicado por texto, não só cor. Conteúdo longo rola, sem encolher fontes para caber; rodapé fixo reserva espaço na lista e respeita teclado/área gestual.
+Ícones vetoriais consistentes e fotos incorporadas à interface, sem assets em canvases separados. Controles nativos e componentes viáveis no Flutter atual. Movimento somente funcional, 150–300ms; reduced motion usa fade curto ou atualização imediata. Não exigir vídeo, 3D, scan effect, shaders ou bibliotecas de animação.
 
-LIGHT
-Fundo #F3F7FC, superfícies #FFFFFF/#EAF1F8, texto #10213A/#52637A, azul #1769AA, verde #187A47, âmbar #9A5600, coral #B94C3D e contorno #788CA3. Chips têm fill suave e texto acessível. Manter profundidade editorial sem sombra pesada ou cards brancos repetitivos.
-
-COMPOSIÇÃO E TIPOGRAFIA
-Montserrat em título e resumo; Be Vietnam Pro em itens e controles. Lista rolável com CTA protegido da área gestual e inset inferior. Foto única incorporada ao header; não criar asset isolado. Ícones SVG consistentes, não emojis. Evitar tabela, bento ou excesso de pills.
-
-ACESSIBILIDADE E FLUTTER
-Android 390×844dp, adaptável 360–430dp, touch 48dp, espaços 8dp, contraste 4.5:1, componentes 3:1, labels explícitas, campos com unidade, ordem TalkBack foto→itens→resumo→CTA, ampliação de texto e cor nunca sozinha. Viável com ThemeData, tokens, ListView, cards tonais, chips semânticos, TextFormField/bottom sheet nativo, SVG e WebP; sem vídeo, 3D, Rive, Lottie, shader ou arquitetura nova.
-
-MOTION E HAPTICS
-Edição e expansão em 150–300ms, feedback de toque 80–150ms, haptic leve apenas ao confirmar o registro. Reduced motion usa fades curtos. Nada de celebração exagerada ou animação infinita.
-
-PROIBIÇÕES
-Não classificar alimento como bom/ruim, não mostrar diagnóstico, dieta prescrita, score, culpa, precisão falsa, confirmação automática, fonte “IA” como oficial ou item sem possibilidade de edição. Não criar modal, resultado de sucesso, histórico, bottom navigation, grid denso, glow dominante ou qualquer canvas além do par Revisão Dark/Light.
+NÃO INCLUIR
+TACO, Open Food Facts, score saudável, percentual de certeza, alta/média correspondência inventada, seleção obrigatória de candidatos, registro automático, check de registro concluído por item, escolha de colher/xícara/unidade, foto incompatível com os alimentos ou informações essenciais truncadas.
 
 VERIFICAÇÃO FINAL
-Confirme exatamente dois canvases independentes, mesmos três itens, fontes, confiança, quantidades e ações, temas adaptados, títulos exatos e nenhuma tela adicional.
+Somente dois canvases, mesmos três itens e valores. TBCA e estimativa válida coexistem sem desviar o prato; porções e “Trocar” são claros; confirmar exige um único toque no caminho válido; detalhe/alternativas não aparecem nesta captura.
 ```
 

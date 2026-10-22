@@ -4,9 +4,13 @@
 
 - Direção Dark aprovada: `Vitalidade Imersiva`.
 - Home Dark aprovada e preservada no projeto oficial.
-- Home Light é o próximo gate.
-- Todos os prompts estão escritos e revisados, mas devem ser executados na ordem
-  do guia. Não avançar quando o resultado anterior divergir.
+- O pacote original registrava Home Light como gate inicial; nesta rodada,
+  reutilizar o design system e as telas já aprovadas, sem reiniciar essa sequência.
+- Em 20/10/2026, os prompts de alimentação foram atualizados para V2.1 e o novo
+  detalhe foi acrescentado como Prompt 10.1.
+- Rodada atual: **07 → 08 → 09 → 10 → 10.1**, conforme o
+  [guia de alimentação](04-meals/README.md). Dez canvases aguardam geração e
+  aprovação manual; `PRONTO` classifica o texto do prompt, não a imagem gerada.
 
 ## Inventário
 
@@ -21,7 +25,8 @@
 | 07 | [`04-meals/meal-entry-dark-light.md`](04-meals/meal-entry-dark-light.md) | Entrada da refeição Dark + Light, 2 telas | CONCEITUAL | PRONTO |
 | 08 | [`04-meals/meal-analysis-dark-light.md`](04-meals/meal-analysis-dark-light.md) | Análise da refeição Dark + Light, 2 telas | CONCEITUAL | PRONTO |
 | 09 | [`04-meals/meal-review-dark-light.md`](04-meals/meal-review-dark-light.md) | Revisão da refeição Dark + Light, 2 telas | CONCEITUAL | PRONTO |
-| 10 | [`04-meals/meal-fallback-dark-light.md`](04-meals/meal-fallback-dark-light.md) | Baixa confiança/manual Dark + Light, 2 telas | CONCEITUAL | PRONTO |
+| 10 | [`04-meals/meal-fallback-dark-light.md`](04-meals/meal-fallback-dark-light.md) | Resolver alimento / manual Dark + Light, 2 telas | CONCEITUAL | PRONTO |
+| 10.1 | [`04-meals/meal-detail-dark-light.md`](04-meals/meal-detail-dark-light.md) | Detalhe da refeição Dark + Light, 2 telas | CONCEITUAL | PRONTO |
 | 11 | [`05-onboarding/onboarding-start-priorities-dark-light.md`](05-onboarding/onboarding-start-priorities-dark-light.md) | Boas-vindas + Prioridades Dark/Light, 4 telas | CONCEITUAL | PRONTO |
 | 12 | [`05-onboarding/onboarding-health-goals-dark-light.md`](05-onboarding/onboarding-health-goals-dark-light.md) | Perfil de saúde + Metas Dark/Light, 4 telas | CONCEITUAL | PRONTO |
 | 13 | [`06-profile/profile-settings-dark-light.md`](06-profile/profile-settings-dark-light.md) | Perfil + Configurações Dark/Light, 4 telas | CONCEITUAL | PRONTO |
@@ -33,7 +38,10 @@
 Os prefixos `REAL` e `CONCEITUAL` aparecem apenas no título do canvas. Eles não
 devem aparecer dentro da interface do aplicativo.
 
-## Ordem de execução
+## Ordem de execução do pacote original
+
+Para a revisão atual de alimentação, usar a sequência curta indicada acima.
+Os passos abaixo são o roteiro original e não exigem refazer telas já aprovadas.
 
 1. Executar somente o Prompt 01.
 2. Validar paridade com a Home Dark.
@@ -58,7 +66,11 @@ devem aparecer dentro da interface do aplicativo.
 - [ ] A composição permanece viável com widgets e tokens Flutter.
 - [ ] O Stitch gerou exatamente uma nova tela de interface.
 
-## Registro de execução
+## Registro de execução do pacote original
+
+Registro histórico incompleto, não auditado para as demais áreas nesta revisão.
+Há quatro referências Dark de alimentação recebidas no repositório; elas não
+comprovam geração dos novos pares V2.1 nem aprovação de versões Light.
 
 | Data | Prompt | Resultado | Screen IDs | Decisão |
 |---|---|---|---|---|
@@ -71,7 +83,7 @@ devem aparecer dentro da interface do aplicativo.
 | — | 07 — Entrada da refeição | Não executado | — | Aguardando Prompt 06 |
 | — | 08 — Análise da refeição | Não executado | — | Aguardando Prompt 07 |
 | — | 09 — Revisão da refeição | Não executado | — | Aguardando Prompt 08 |
-| — | 10 — Baixa confiança | Não executado | — | Aguardando Prompt 09 |
+| — | 10 — Baixa confiança (histórico) | Referência Dark recebida | Não registrados | Substituído pelo novo propósito de resolução por item |
 | — | 11 — Onboarding início/prioridades | Não executado | — | Aguardando Prompt 10 |
 | — | 12 — Onboarding perfil/metas | Não executado | — | Aguardando Prompt 11 |
 | — | 13 — Perfil/configurações | Não executado | — | Aguardando Prompt 12 |
@@ -79,3 +91,16 @@ devem aparecer dentro da interface do aplicativo.
 | — | 15 — Primeiro dia/erro | Não executado | — | Aguardando Prompt 14 |
 | — | 16 — Registro concluído | Não executado | — | Aguardando Prompt 15 |
 | — | 17 — Organização do canvas | Não executado | — | Executar somente após todas as telas |
+
+## Execução da rodada alimentação V2.1
+
+| Prompt | Texto | Novas referências | Screen IDs |
+|---|---|---|---|
+| 07 — Entrada | PRONTO | Aguardando geração/validação Dark + Light | — |
+| 08 — Análise | PRONTO | Aguardando geração/validação Dark + Light | — |
+| 09 — Revisão | PRONTO | Aguardando geração/validação Dark + Light | — |
+| 10 — Resolver alimento | PRONTO | Aguardando geração/validação Dark + Light | — |
+| 10.1 — Detalhe | PRONTO | Aguardando geração/validação Dark + Light | — |
+
+Atualizar esses resultados somente após execução no Stitch e retorno do
+desenvolvedor; não inferir aprovação pelo status do arquivo.

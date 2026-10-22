@@ -1,60 +1,62 @@
-# Prompt 10 — Baixa confiança e fallback Dark + Light
+# Prompt 10 — Resolver um alimento Dark + Light
 
-Status: `PRONTO`  
-Saída esperada: exatamente 2 telas mobile independentes
+Status: `PRONTO` — revisão V2.1 de 20/10/2026, aguardando geração/validação.
+
+Saída esperada: exatamente 2 canvases mobile independentes, Dark + Light.
+
+Referência do fluxo: 3.2 — resolução por item; editor manual aberto.
+
+Copiar somente o bloco abaixo. Os títulos dos canvases identificam a revisão;
+não exibir “CONCEITUAL” ou “V2.1” dentro da interface do aplicativo.
 
 ## PROMPT PARA COLAR NO STITCH
 
 ```text
-Gere exatamente DUAS telas de interface mobile Android independentes para o estado de baixa confiança e fallback manual da refeição no MoveMind: uma Dark e uma Light, cada uma em seu próprio canvas. Não criar prancha comparativa, mockup duplo, variantes, teclado aberto, resultados de busca separados, desktop, tablet, imagens isoladas ou terceira tela.
+Refatore a antiga tela de “baixa confiança” para a resolução de UM alimento no fluxo V2.1 do MoveMind. Entregue exatamente DUAS telas mobile independentes, uma Dark e uma Light, cada uma com o mesmo editor de item aberto sobre a revisão da refeição. Cada canvas contém um único viewport; não desenhar revisão e editor lado a lado. Preserve as versões antigas e os demais fluxos. Não gerar outros estados, teclado, desktop, tablet ou canvases extras.
 
-TÍTULOS EXATOS
-1. CONCEITUAL — Refeição com baixa confiança — Vitalidade Imersiva Dark 01
-2. CONCEITUAL — Refeição com baixa confiança — Vitalidade Imersiva Light 01
+TÍTULOS EXATOS DOS CANVASES
+1. CONCEITUAL — Resolver alimento — Vitalidade Imersiva Dark V2.1
+2. CONCEITUAL — Resolver alimento — Vitalidade Imersiva Light V2.1
 
-REFERÊNCIA E PRINCÍPIO
-Use todas as telas anteriores como north star. Este estado aparece quando a imagem ou as bases não permitem uma correspondência confiável. A experiência deve ser transparente, não bloqueante e não culpabilizante. O usuário precisa entender a incerteza e escolher nova foto, busca ou cadastro manual.
+IDENTIDADE E TEMAS
+Continue no mesmo projeto MoveMind, com o design system e as telas aprovadas de Home, Registrar, Água e Sono. Preserve marca, ícones, proporções e componentes desse contexto; não redefina o design system nem altere outras jornadas.
+Direção Vitalidade Imersiva: fotografia contextual, superfícies tonais, hierarquia editorial e ações claras. Montserrat em títulos/métricas; Be Vietnam Pro em rótulos, campos e corpo. Pouco efeito atmosférico, restrito à fotografia ou ao destaque principal.
+Dark: navy #050E1E, superfícies #071326–#102644, texto #DAE6FF/#98ACD1 e azul funcional #81B6FF. Light: fundo mineral #F3F7FC, superfícies #FFFFFF/#EAF1F8, texto #10213A/#52637A, azul #1769AA e contorno interativo #788CA3. Coral/âmbar ligados à alimentação; verde acompanhado de texto/check quando houver confirmação. Use os tokens equivalentes já aprovados no projeto. Light tem profundidade própria, sem inversão automática do Dark. Evite pills em excesso, cards uniformes, glass/glow dominante e aparência clínica, gamer ou fitness agressiva.
 
-OBJETIVO
-Dar a Lucas caminhos claros para continuar sem apresentar estimativa incerta como verdade. Não registrar nada automaticamente.
+OBJETIVO E CENÁRIO
+A análise produziu alimentos válidos, mas não identificou suficientemente a composição de um molho. A pessoa abriu esse item e escolheu preenchê-lo manualmente. Os demais alimentos e quantidades continuam preservados.
+Este é um estado alternativo por item, não uma etapa obrigatória de todo prato e não um aviso geral de “baixa confiança”. Não apresentar preparação desconhecida como estimativa de IA concluída.
 
-ARQUITETURA COMPARTILHADA
-1. App bar com voltar e título “Revise esta estimativa”; sem bottom navigation.
-2. Foto capturada em recorte editorial compacto, incorporada à tela.
-3. Estado de atenção humano com ícone vetorial, título “Não encontramos uma correspondência confiável”.
-4. Apoio “A imagem pode representar uma preparação composta. Escolha como deseja continuar.”
-5. Chip textual “Baixa confiança” acompanhado de ícone e explicação; nunca depender somente de âmbar/coral.
-6. Candidato provisório em superfície discreta: “Preparação não identificada”, quantidade “—”, fonte “Estimativa por IA” e texto “Revise antes de usar”. Não mostrar nutrientes inventados.
-7. Três caminhos claros, em ordem:
-   - Primário: “Tirar nova foto”.
-   - Secundário: “Buscar alimento”.
-   - Terciário: “Adicionar manualmente”.
-8. Campo de busca persistente pode aparecer recolhido/compacto com label “Buscar por nome ou produto” e ícone, mas sem resultados e sem teclado aberto.
-9. Link discreto “Voltar à refeição”.
-10. Nota “Nada será salvo sem sua confirmação.”
+COMPOSIÇÃO IDÊNTICA NOS DOIS TEMAS
+1. Contexto discreto da tela “Revisar refeição” ao fundo, com itens já preenchidos. Aplicar scrim acessível; sem sobreposição de títulos/avatar/miniaturas. Fundo não é interativo enquanto o editor estiver aberto.
+2. Um único sheet alto, tonal e rolável, com cabeçalho “Identificar alimento” e fechar com alvo de 48dp. A composição deve ser viável como editor focado quando o texto/teclado exigir mais altura.
+3. Mensagem contextual curta: “Falta identificar este molho”. Apoio “Os outros alimentos estão mantidos.” Não usar vermelho de falha crítica ou fotografia gigante.
+4. Seletor de modo “Catálogo” / “Manual”, com “Manual” selecionado nesta captura.
+5. Campo com label persistente “Nome do alimento”, preenchido pelo usuário com “Molho caseiro”. Campo numérico “Porção”, valor digitado 15 e unidade fixa g. São dados manuais demonstrativos, não uma identificação feita pela IA.
+6. Seção recolhida “Informar nutrientes (opcional)”, com chevron e apoio visível “Valores por 100 g”. Não abrir sete campos na captura principal.
+7. Explicação breve, próxima dessa seção: “Sem esses valores, o resumo nutricional ficará parcial.” Não usar linguagem técnica ou sugerir preenchimento obrigatório.
+8. Única ação dominante do editor: “Usar este alimento”. Isso adiciona/resolve o item no rascunho e retorna à revisão; NÃO registra a refeição.
+9. Ação discreta “Remover este item”. Fechar retorna sem aplicar alterações desse editor. Descarte não remove os outros alimentos.
+10. Não mostrar um segundo botão “Confirmar e registrar” ativo no fundo, competindo com o editor.
 
-COMPORTAMENTO FUTURO, SEM TELAS EXTRAS
-Nova foto retorna à câmera; busca permite encontrar correspondência em TBCA, TACO ou Open Food Facts; manual permite informar nome, quantidade e unidade. Se nenhuma base corresponder, “Estimativa por IA” deve permanecer explicitamente rotulada. Não abrir esses fluxos, modal, teclado ou lista de resultados nesta composição.
+COMO OS OUTROS MODOS FUNCIONAM — NÃO GERAR CANVASES ADICIONAIS
+- Abrir a seção nutricional revela energia (kcal), carboidratos disponíveis (g), proteínas (g), gorduras (g), fibras (g), sódio (mg) e açúcares totais (g), todos opcionais e por 100 g, com labels/unidades persistentes. Campos vazios não viram zero. A seção rola sem esconder a ação no teclado. Se houver opção avançada de traço, ela é distinta de quantidade numérica.
+- Selecionar “Catálogo” substitui o formulário manual pela busca; não empilhar formulário e resultados ao mesmo tempo.
+- Ao trocar item com alternativas, mostrar primeiro até cinco opções sugeridas, com nome, preparo e descrição discriminante; depois permitir pesquisar. Exemplo de distinção: “Arroz branco — cozido, sem óleo” versus “Arroz branco — cozido, com óleo”. Fonte TBCA e comparação por 100 g podem ajudar sob demanda; IDs/códigos não são critério de escolha.
+- Tocar uma opção a seleciona para este item; “Usar este alimento” aplica a escolha local. Não exigir cinco passos de confirmação. Manter gramas já corrigidas, a menos que o usuário as altere.
+- Sem alternativa adequada: busca/manual continuam disponíveis. Busca sem resultado não significa que a análise falhou; erro técnico mostra ação de tentar a consulta novamente.
+- Estimativa por IA válida já fica pronta na revisão. Não abrir este editor só porque sua fonte é IA ou porque uma confiança está ausente.
+- Para item com gramas ausentes, pedir somente a porção quando a identidade já estiver resolvida.
+- Nova foto é alternativa global quando a imagem inteira não ajuda, com aviso de substituição; não torná-la o botão principal deste editor.
 
-DARK
-Fundo #050E1E, superfícies #071326–#102644, texto #DAE6FF/#98ACD1, âmbar #FFB45B para atenção, coral controlado e azul #81B6FF para ações. Use um foco atmosférico discreto na foto ou aviso, sem alarmismo, vermelho dominante ou glow espalhado.
+ACESSIBILIDADE E VIABILIDADE
+Viewport de referência 390×844dp, adaptável a 320–430dp em Android/iPhone, com safe areas, texto ampliável e alvos de toque de pelo menos 48×48dp. Contraste de texto normal 4.5:1 e controles 3:1; estado explicado por texto, não só cor. Conteúdo longo rola, sem encolher fontes para caber; rodapé fixo reserva espaço na lista e respeita teclado/área gestual.
+Ícones vetoriais consistentes e fotos incorporadas à interface, sem assets em canvases separados. Controles nativos e componentes viáveis no Flutter atual. Movimento somente funcional, 150–300ms; reduced motion usa fade curto ou atualização imediata. Não exigir vídeo, 3D, scan effect, shaders ou bibliotecas de animação.
 
-LIGHT
-Fundo #F3F7FC, superfícies #FFFFFF/#EAF1F8, texto #10213A/#52637A, âmbar #9A5600, coral #B94C3D, azul #1769AA e contorno #788CA3. Atenção deve ser legível e calma, não parecer erro crítico. Preservar profundidade sem sombra pesada ou branco uniforme.
-
-IMAGEM, ICONOGRAFIA E TOM
-Fotografia real da refeição integrada, sem canvas isolado. Montserrat em títulos, Be Vietnam Pro em interface. Ícones SVG arredondados, não emojis. Linguagem direta, responsável e sem termos técnicos como threshold, modelo, inferência ou acurácia.
-
-ACESSIBILIDADE E FLUTTER
-Android 390×844dp, robusto 360–430dp, safe areas, touch targets 48dp, espaço 8dp, contraste 4.5:1, componentes 3:1, status anunciado por texto + ícone, labels persistentes, ordem TalkBack clara, ampliação de texto e teclado futuro sem ocultar ações. Viável com ThemeData, tokens, widgets nativos, TextFormField, botões tonais, SVG e WebP; sem vídeo, 3D, Rive, Lottie, shader ou nova arquitetura.
-
-MOTION E FEEDBACK
-Feedback de toque em 80–150ms; transição entre caminhos em 150–300ms; sem haptic de erro agressivo. Haptic leve apenas ao confirmar uma escolha. Reduced motion usa fades curtos. Nenhuma animação infinita.
-
-PROIBIÇÕES
-Não bloquear o usuário, não inventar nutriente, quantidade, fonte oficial ou confiança alta. Não usar diagnóstico, culpa, “falha da IA”, vermelho dominante, alerta assustador, classificação moral, registro automático, resultados de busca, modal, bottom navigation, bento grid, glass/glow dominante ou canvas além do par de baixa confiança Dark/Light.
+NÃO INCLUIR
+TACO, Open Food Facts, fonte IA em alimento digitado manualmente, nutrientes inferidos do nada, “Preparação não identificada” marcada como estimativa pronta, porcentagem de certeza, bloqueio do prato inteiro, desaparecimento de itens válidos, avatar/help sobrepostos ou confirmação automática.
 
 VERIFICAÇÃO FINAL
-Confirme exatamente dois canvases independentes, mesma mensagem, candidato provisório e três caminhos, Dark e Light equivalentes, títulos exatos e nenhuma tela adicional.
+Somente dois canvases, editor Manual equivalente em ambos. Nome e gramas claros; nutrientes opcionais recolhidos e base 100 g explícita; seleção de modo Catálogo disponível; “Usar este alimento” resolve apenas o rascunho. O restante da refeição continua reconhecível e preservado.
 ```
 
