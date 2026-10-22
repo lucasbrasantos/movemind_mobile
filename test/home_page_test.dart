@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -82,6 +83,7 @@ Future<({AuthStore auth, HomeStore home})> _pump(
       child: AppProviders(
         appProvider: app,
         authStore: auth,
+        realMealStore: buildRealMealStore(auth),
         homeStore: home,
         profileStore: buildProfileStore(auth),
         child: protectedApp
@@ -517,7 +519,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(HomePage), findsOneWidget);
       }
-      for (final label in ['Refeição', 'Mais']) {
+      for (final label in ['Mais']) {
         await tester.ensureVisible(find.byKey(Key('home.pending.$label')));
         await tester.tap(find.byKey(Key('home.pending.$label')));
         await tester.pumpAndSettle();

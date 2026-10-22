@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +33,7 @@ Future<void> _pumpApp(WidgetTester tester, AppProvider app) async {
     AppProviders(
       appProvider: app,
       authStore: auth,
+        realMealStore: buildRealMealStore(auth),
       homeStore: buildHomeStore(auth),
       child: const MyApp(),
     ),
@@ -179,6 +181,7 @@ void main() {
       AppProviders(
         appProvider: app,
         authStore: auth,
+        realMealStore: buildRealMealStore(auth),
         homeStore: buildHomeStore(auth),
         child: const MyApp(),
       ),

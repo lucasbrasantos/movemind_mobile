@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:movemind/features/records/models/record_models.dart';
+import 'package:movemind/features/records/models/quick_record_action.dart';
 import 'package:movemind/features/records/widgets/quick_record_sheet.dart';
 import 'package:movemind/features/records/widgets/record_date_time_field.dart';
 import 'package:movemind/features/sleep/models/sleep_record.dart';
@@ -115,14 +115,14 @@ void main() {
         testWidgets(
           'quick sheet $brightness ${width}dp text $scale remains scrollable and returns the selected habit',
           (tester) async {
-            RecordHabit? selected;
+            QuickRecordAction? selected;
             await pumpRecordWidget(
               tester,
               Builder(
                 builder: (context) => Center(
                   child: FilledButton(
                     onPressed: () async {
-                      selected = await showModalBottomSheet<RecordHabit>(
+                      selected = await showModalBottomSheet<QuickRecordAction>(
                         context: context,
                         isScrollControlled: true,
                         useSafeArea: true,
@@ -150,7 +150,7 @@ void main() {
             await tester.ensureVisible(water);
             expect(tester.getSize(water).height, greaterThanOrEqualTo(48));
             await tapRecord(tester, water);
-            expect(selected, RecordHabit.water);
+            expect(selected, QuickRecordAction.water);
             expect(find.byType(QuickRecordSheet), findsNothing);
             expect(tester.takeException(), isNull);
           },

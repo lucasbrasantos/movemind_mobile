@@ -6,7 +6,7 @@ import '../../features/home/pages/home_page.dart';
 import '../../features/home/widgets/home_navigation.dart';
 import '../../features/profile/pages/profile_page.dart';
 import '../../features/records/models/record_editor_outcome.dart';
-import '../../features/records/models/record_models.dart';
+import '../../features/records/models/quick_record_action.dart';
 import '../../features/records/pages/records_page.dart';
 import '../../features/records/widgets/quick_record_sheet.dart';
 import '../../features/records/widgets/record_feedback.dart';
@@ -64,7 +64,7 @@ class _AppShellState extends State<AppShell> {
   Future<void> _register() async {
     if (_registerOpen) return;
     _registerOpen = true;
-    final habit = await showModalBottomSheet<RecordHabit>(
+    final action = await showModalBottomSheet<QuickRecordAction>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -83,13 +83,12 @@ class _AppShellState extends State<AppShell> {
     );
     if (!mounted) return;
     _registerOpen = false;
-    if (habit == null) return;
-    final result = await Navigator.pushNamed(
-      context,
-      habit == RecordHabit.water
-          ? AppRoutes.waterEditor
-          : AppRoutes.sleepEditor,
-    );
+    if (action == null) return;
+    final result = await Navigator.pushNamed(context, switch (action) {
+      QuickRecordAction.water => AppRoutes.waterEditor,
+      QuickRecordAction.sleep => AppRoutes.sleepEditor,
+      QuickRecordAction.meal => AppRoutes.mealEntry,
+    });
     if (mounted && result is RecordEditorOutcome) {
       showRecordFeedback(context, result);
     }

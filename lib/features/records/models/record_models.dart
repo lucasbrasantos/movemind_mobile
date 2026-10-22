@@ -1,6 +1,6 @@
 import '../../../core/errors/api_exception.dart';
 
-enum RecordHabit { water, sleep }
+enum RecordHabit { water, sleep, meal }
 
 abstract class HabitRecord {
   int get id;

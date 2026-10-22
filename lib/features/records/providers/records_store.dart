@@ -7,6 +7,7 @@ import '../../sleep/data/sleep_service.dart';
 import '../../sleep/models/sleep_record.dart';
 import '../../water/data/water_service.dart';
 import '../../water/models/water_record.dart';
+import '../../meals/data/meal_service.dart';
 import '../models/record_models.dart';
 
 enum RecordsStatus { initial, loading, ready, error }
@@ -46,8 +47,10 @@ class RecordsStore extends ChangeNotifier {
     required SleepService sleep,
     required AuthStore authStore,
     required Future<bool> Function() refreshHome,
+    MealService? meals,
     DateTime Function()? clock,
   }) : _water = water,
+       _meals = meals,
        _sleep = sleep,
        _auth = authStore,
        _refreshHome = refreshHome,
@@ -57,6 +60,7 @@ class RecordsStore extends ChangeNotifier {
     _auth.addListener(_sessionChanged);
   }
   final WaterService _water;
+  final MealService? _meals;
   final SleepService _sleep;
   final AuthStore _auth;
   final Future<bool> Function() _refreshHome;
@@ -172,9 +176,11 @@ class RecordsStore extends ChangeNotifier {
   ) async {
     bool valid() => _current(session) && current._generation == generation;
     try {
-      final RecordPage<HabitRecord> result = habit == RecordHabit.water
-          ? await _water.list(current.range, page: page)
-          : await _sleep.list(current.range, page: page);
+      final RecordPage<HabitRecord> result = switch (habit) {
+        RecordHabit.water => await _water.list(current.range, page: page),
+        RecordHabit.sleep => await _sleep.list(current.range, page: page),
+        RecordHabit.meal => await _meals!.list(current.range, page: page),
+      };
       if (!valid()) return false;
       if (result.page != page) throw invalidRecordData();
       final items = page == 1 ? <HabitRecord>[] : [...current._items];
@@ -272,10 +278,13 @@ class RecordsStore extends ChangeNotifier {
 
   Future<RecordMutation<HabitRecord>> delete(HabitRecord record) =>
       _write(record.habit, record.id, () async {
-        if (record.habit == RecordHabit.water) {
-          await _water.delete(record.id);
-        } else {
-          await _sleep.delete(record.id);
+        switch (record.habit) {
+          case RecordHabit.water:
+            await _water.delete(record.id);
+          case RecordHabit.sleep:
+            await _sleep.delete(record.id);
+          case RecordHabit.meal:
+            throw StateError('Use a operação recuperável de alimentação.');
         }
         return record;
       }, deleting: true);
@@ -373,6 +382,29 @@ class RecordsStore extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<void> mealMutationConfirmed() async {
+    final session = _session;
+    if (!_current(session)) return;
+    final current = feed(RecordHabit.meal);
+    ++current._generation;
+    current._pending = null;
+    current.loadingMore = false;
+    current.dirty = true;
+    final visited = current.status != RecordsStatus.initial;
+    final results = await Future.wait([
+      if (visited) refresh(RecordHabit.meal, force: true),
+      _refreshHomeSafely(session),
+    ]);
+    if (!_current(session)) return;
+    if (results.any((v) => !v)) {
+      refreshWarning = 'Refeição confirmada. Atualização dos dados pendente.';
+      _notify();
+      throw StateError('Atualização pendente');
+    }
+    refreshWarning = null;
+    _notify();
   }
 
   Future<bool> retryUpdates() async {

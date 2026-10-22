@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +109,7 @@ void main() {
       AppProviders(
         appProvider: buildAppProvider(),
         authStore: store,
+        realMealStore: buildRealMealStore(store),
         homeStore: buildHomeStore(store),
         profileStore: buildProfileStore(store),
         child: MaterialApp(
@@ -131,6 +133,7 @@ Widget _testApp(
 }) => AppProviders(
   appProvider: appProvider ?? buildAppProvider(),
   authStore: store,
+        realMealStore: buildRealMealStore(store),
   homeStore: buildHomeStore(store),
   profileStore: buildProfileStore(store),
   child: wrapMaterial ? MaterialApp(home: home) : home,

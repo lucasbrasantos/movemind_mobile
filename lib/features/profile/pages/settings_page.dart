@@ -325,6 +325,19 @@ class _SettingsPageState extends State<SettingsPage> {
                       color: accents.sleep,
                       onTap: () => _unavailable('Privacidade'),
                     ),
+                    if (AppConfig.mealsPreviewEnabled) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      _SettingsRow(
+                        label: 'Simulação de alimentação',
+                        description: 'Prévia de teste, sem registros reais',
+                        icon: Icons.science_outlined,
+                        color: accents.editorial,
+                        onTap: () => Navigator.pushNamed(
+                          context,
+                          AppRoutes.mealPreviewEntry,
+                        ),
+                      ),
+                    ],
                     if (AppConfig.debugScreensEnabled) ...[
                       const SizedBox(height: AppSpacing.sm),
                       _SettingsRow(

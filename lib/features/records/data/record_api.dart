@@ -9,6 +9,8 @@ T parseRecordResponse<T>(
   if (!response.isRequestSuccessful) {
     throw ApiException(
       type: ApiErrorType.validation,
+      statusCode: response.statusCode,
+      headers: response.headers,
       message: response.errorMessage.isEmpty
           ? 'Não foi possível concluir a operação.'
           : response.errorMessage,
@@ -27,6 +29,8 @@ void checkRecordDeletion(ApiResponse<dynamic> response) {
   if (!response.isRequestSuccessful) {
     throw ApiException(
       type: ApiErrorType.validation,
+      statusCode: response.statusCode,
+      headers: response.headers,
       message: response.errorMessage.isEmpty
           ? 'Não foi possível excluir o registro.'
           : response.errorMessage,

@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ Future<AuthStore> _pumpLogin(
     AppProviders(
       appProvider: buildAppProvider(),
       authStore: store,
+        realMealStore: buildRealMealStore(store),
       homeStore: buildHomeStore(store),
       profileStore: buildProfileStore(store),
       child: MaterialApp(
@@ -138,6 +140,7 @@ void main() {
         AppProviders(
           appProvider: app,
           authStore: store,
+        realMealStore: buildRealMealStore(store),
           homeStore: buildHomeStore(store),
           profileStore: buildProfileStore(store),
           child: MaterialApp(
@@ -292,6 +295,7 @@ void main() {
         AppProviders(
           appProvider: app,
           authStore: store,
+        realMealStore: buildRealMealStore(store),
           homeStore: buildHomeStore(store),
           profileStore: buildProfileStore(store),
           child: const MyApp(),
@@ -340,6 +344,7 @@ void main() {
           child: AppProviders(
             appProvider: buildAppProvider(),
             authStore: store,
+        realMealStore: buildRealMealStore(store),
             homeStore: buildHomeStore(store),
             profileStore: buildProfileStore(store),
             child: MaterialApp(

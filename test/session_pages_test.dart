@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -93,6 +94,7 @@ void main() {
         AppProviders(
           appProvider: buildAppProvider(),
           authStore: store,
+        realMealStore: buildRealMealStore(store),
           homeStore: buildHomeStore(store),
           child: MaterialApp(
             theme: AppTheme.light(),
@@ -171,6 +173,7 @@ void main() {
       AppProviders(
         appProvider: buildAppProvider(),
         authStore: store,
+        realMealStore: buildRealMealStore(store),
         homeStore: buildHomeStore(store),
         child: const MyApp(),
       ),
@@ -209,6 +212,7 @@ void main() {
         AppProviders(
           appProvider: app,
           authStore: store,
+        realMealStore: buildRealMealStore(store),
           homeStore: buildHomeStore(store),
           child: const MyApp(),
         ),
@@ -264,6 +268,7 @@ void main() {
             child: AppProviders(
               appProvider: buildAppProvider(),
               authStore: store,
+        realMealStore: buildRealMealStore(store),
               homeStore: buildHomeStore(store),
               child: MaterialApp(
                 theme: AppTheme.light(),

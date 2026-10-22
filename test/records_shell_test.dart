@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:movemind/features/auth/pages/login_page.dart';
 import 'package:movemind/features/auth/pages/session_expired_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/providers/home_store.dart';
+import 'package:movemind/features/meals/pages/meal_register_page.dart';
 import 'package:movemind/features/profile/pages/profile_page.dart';
 import 'package:movemind/features/records/models/record_models.dart';
 import 'package:movemind/features/records/pages/records_page.dart';
@@ -23,6 +25,7 @@ import 'profile_test_helpers.dart';
 import 'records_test_helpers.dart';
 import 'records_widget_helpers.dart';
 import 'test_helpers.dart';
+import 'meals_test_helpers.dart';
 
 Future<
   ({
@@ -31,6 +34,7 @@ Future<
     RecordsStore records,
     RecordTestApi api,
     List<http.Request> homeReads,
+    MealTestRig? meals,
   })
 >
 _pumpShell(
@@ -39,10 +43,17 @@ _pumpShell(
   Brightness brightness = Brightness.dark,
   Future<http.Response> Function(http.Request)? handler,
   Duration timeout = const Duration(seconds: 1),
+  bool mealPreview = false,
 }) async {
+  if (mealPreview) {
+    dotenv.loadFromString(
+      envString: 'APP_NAME=MoveMind\nMEALS_PREVIEW_ENABLED=true',
+    );
+  }
   api ??= RecordTestApi();
   final currentApi = api;
   final auth = await buildProfileAuth();
+  final meals = mealPreview ? await MealTestRig.create(auth: auth) : null;
   final homeReads = <http.Request>[];
   final home = buildHomeStore(
     auth,
@@ -106,9 +117,11 @@ _pumpShell(
         child: AppProviders(
           appProvider: app,
           authStore: auth,
+        realMealStore: buildRealMealStore(auth),
           homeStore: home,
           profileStore: profile,
           recordsStore: records,
+          mealFlowStore: meals?.store,
           child: const MyApp(),
         ),
       ),
@@ -122,6 +135,7 @@ _pumpShell(
     records: records,
     api: api,
     homeReads: homeReads,
+    meals: meals,
   );
 }
 
@@ -138,6 +152,47 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=false',
     ),
   );
+  for (final origin in ['Hoje', 'Registros', 'Perfil']) {
+    testWidgets(
+      'real meal entry returns to $origin and preserves water and sleep',
+      (tester) async {
+        final state = await _pumpShell(tester, mealPreview: true);
+        if (origin != 'Hoje') {
+          await tapRecord(tester, find.byKey(Key('home.nav.$origin')));
+        }
+        await tapRecord(tester, find.byKey(const Key('home.nav.Registrar')));
+        await tapRecord(tester, find.byKey(const Key('register.quick.meal')));
+        expect(find.byType(QuickRecordSheet), findsNothing);
+        expect(find.byType(MealRegisterPage), findsOneWidget);
+        expect(find.byType(AppNavigation), findsNothing);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        final navigation = tester.widget<AppNavigation>(
+          find.byType(AppNavigation),
+        );
+        expect(navigation.profileSelected, origin == 'Perfil');
+        expect(navigation.recordsSelected, origin == 'Registros');
+        expect(state.api.writes, isEmpty);
+        expect(
+          state.homeReads.where((read) => read.url.path.contains('refeicoes')),
+          isEmpty,
+        );
+        await state.auth.logout();
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginPage), findsOneWidget);
+        expect(state.meals!.store.hasDraft, isFalse);
+      },
+    );
+  }
+  testWidgets('real meal entry is available when preview flag is off', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    await tapRecord(tester, find.byKey(const Key('home.nav.Registrar')));
+    await tapRecord(tester, find.byKey(const Key('register.quick.meal')));
+    expect(find.byType(MealRegisterPage), findsOneWidget);
+    expect(find.text('Prévia · análise simulada, sem registrar refeições'), findsNothing);
+  });
   testWidgets(
     'records is lazy and preserves filter, scroll and originating tab through registration',
     (tester) async {

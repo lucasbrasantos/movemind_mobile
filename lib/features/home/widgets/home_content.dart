@@ -222,11 +222,13 @@ class HomeQuickCards extends StatelessWidget {
     required this.data,
     required this.onHabit,
     required this.onUnavailable,
+    this.onMeal,
     super.key,
   });
   final HomeData data;
   final ValueChanged<HomeHabit> onHabit;
   final ValueChanged<String> onUnavailable;
+  final VoidCallback? onMeal;
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +241,7 @@ class HomeQuickCards extends StatelessWidget {
       _PendingCard(
         label: 'Refeição',
         icon: Icons.restaurant_outlined,
-        onTap: () => onUnavailable('Refeições'),
+        onTap: onMeal ?? () => onUnavailable('Refeições'),
       ),
       _PendingCard(
         label: 'Mais',

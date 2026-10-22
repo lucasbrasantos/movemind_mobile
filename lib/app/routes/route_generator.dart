@@ -1,9 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/config/app_config.dart';
 import '../../features/auth/pages/login_page.dart';
 import '../../features/auth/pages/session_expired_page.dart';
 import '../../features/auth/providers/auth_store.dart';
+import '../../features/meals/pages/meal_entry_page.dart';
+import '../../features/meals/pages/meal_analysis_page.dart';
+import '../../features/meals/pages/meal_register_page.dart';
+import '../../features/meals/pages/meal_processing_page.dart';
+import '../../features/meals/pages/meal_review_page.dart';
+import '../../features/meals/pages/meal_catalog_page.dart';
+import '../../features/meals/pages/meal_manual_page.dart';
+import '../../features/meals/pages/meal_detail_page.dart';
+import '../../features/meals/pages/meal_camera_page.dart';
+import '../../features/meals/data/meal_camera_service.dart';
+import '../../features/meals/data/meal_photo_picker.dart';
+import '../../features/meals/providers/meal_camera_store.dart';
+import '../../features/meals/models/meal_models.dart';
 import '../../features/onboarding/pages/onboarding_page.dart';
 import '../../features/startup/pages/session_loading_page.dart';
 import '../../features/profile/pages/health_editor_page.dart';
@@ -36,11 +50,45 @@ class RouteGenerator {
             ? const OnboardingPage()
             : _authenticatedPage(settings),
     };
+    if (settings.name == AppRoutes.mealCamera) {
+      return MaterialPageRoute<MealPhoto>(
+        settings: settings,
+        builder: (_) => page,
+      );
+    }
     return MaterialPageRoute(settings: settings, builder: (_) => page);
   }
 
   static Widget _authenticatedPage(RouteSettings settings) =>
       switch (settings.name) {
+        AppRoutes.mealEntry => const MealRegisterPage(),
+        AppRoutes.mealCamera => ChangeNotifierProvider(
+          create: (context) => MealCameraStore(
+            service: context.read<MealCameraService>(),
+            auth: context.read<AuthStore>(),
+            picker: context.read<MealPhotoPicker>(),
+          ),
+          child: const MealCameraPage(),
+        ),
+        AppRoutes.mealAnalysis => const MealProcessingPage(),
+        AppRoutes.mealReview => const MealReviewPage(),
+        AppRoutes.mealCatalog => MealCatalogPage(
+          replacing: settings.arguments is String
+              ? settings.arguments as String
+              : null,
+        ),
+        AppRoutes.mealManual => MealManualPage(
+          replacing: settings.arguments is String
+              ? settings.arguments as String
+              : null,
+        ),
+        AppRoutes.mealDetail when settings.arguments is int => MealDetailPage(
+          id: settings.arguments as int,
+        ),
+        AppRoutes.mealPreviewEntry when AppConfig.mealsPreviewEnabled =>
+          const MealEntryPage(),
+        AppRoutes.mealPreviewAnalysis when AppConfig.mealsPreviewEnabled =>
+          const MealAnalysisPage(),
         AppRoutes.profile => const AppShell(startOnProfile: true),
         AppRoutes.settings => const SettingsPage(),
         AppRoutes.waterEditor => WaterEditorPage(

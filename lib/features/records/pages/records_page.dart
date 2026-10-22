@@ -7,6 +7,9 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/tonal_card.dart';
 import '../../sleep/models/sleep_record.dart';
 import '../../water/models/water_record.dart';
+import '../../meals/models/nutrition_models.dart';
+import '../../meals/providers/meal_store.dart';
+import '../../meals/widgets/nutrition_widgets.dart';
 import '../models/record_editor_outcome.dart';
 import '../models/record_models.dart';
 import '../models/record_review_request.dart';
@@ -101,6 +104,25 @@ class _RecordsPageState extends State<RecordsPage> {
   }
 
   Future<void> _edit(HabitRecord record) async {
+    if (record is MealNutrition) {
+      final meals = context.read<MealStore>();
+      await meals.restore();
+      if (meals.hasDraft && mounted) {
+        if (!await confirmMealAction(
+          context,
+          'Há um rascunho em andamento',
+          'Descartar para editar esta refeição?',
+        )) {
+          return;
+        }
+        await meals.discard();
+      }
+      if (meals.hasDraft) return;
+      if (await meals.beginEdit(record) && mounted) {
+        await Navigator.pushNamed(context, AppRoutes.mealReview);
+      }
+      return;
+    }
     final result = await Navigator.pushNamed(
       context,
       record.habit == RecordHabit.water
@@ -137,6 +159,24 @@ class _RecordsPageState extends State<RecordsPage> {
       ),
     );
     if (!mounted || confirm != true) return;
+    if (record is MealNutrition) {
+      final meals = context.read<MealStore>();
+      await meals.restore();
+      final removed = await meals.deleteMeal(record);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              removed
+                  ? 'Refeição excluída.'
+                  : meals.error ??
+                        'Consulte a operação pendente em Registrar → Refeição.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     final result = await store.delete(record);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -157,7 +197,11 @@ class _RecordsPageState extends State<RecordsPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = theme.extension<AppFeatureColors>()!;
-    final accent = _habit == RecordHabit.water ? colors.water : colors.sleep;
+    final accent = switch (_habit) {
+      RecordHabit.water => colors.water,
+      RecordHabit.sleep => colors.sleep,
+      RecordHabit.meal => colors.editorial,
+    };
     final store = context.watch<RecordsStore>();
     final feed = store.feed(_habit);
     final entries = <Widget>[];
@@ -189,9 +233,11 @@ class _RecordsPageState extends State<RecordsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TonalIcon(
-                  icon: record is WaterRecord
-                      ? Icons.water_drop_rounded
-                      : Icons.bedtime_rounded,
+                  icon: switch (record.habit) {
+                    RecordHabit.water => Icons.water_drop_rounded,
+                    RecordHabit.sleep => Icons.bedtime_rounded,
+                    RecordHabit.meal => Icons.restaurant_outlined,
+                  },
                   color: accent,
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -200,7 +246,9 @@ class _RecordsPageState extends State<RecordsPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        record is WaterRecord
+                        record is MealNutrition
+                            ? record.description
+                            : record is WaterRecord
                             ? '${record.volumeMl} mL'
                             : recordDurationLabel(
                                 (record as SleepRecord).durationMinutes,
@@ -208,6 +256,19 @@ class _RecordsPageState extends State<RecordsPage> {
                         style: theme.textTheme.titleMedium,
                       ),
                       const SizedBox(height: AppSpacing.xs),
+                      if (record is MealNutrition) ...[
+                        Text(
+                          '${record.total('ENERGIA_KCAL')?.display ?? '— kcal'}${record.complete ? '' : ' · Parcial'}',
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.mealDetail,
+                            arguments: record.id,
+                          ),
+                          child: const Text('Ver refeição'),
+                        ),
+                      ],
                       if (record is SleepRecord) ...[
                         Text(
                           'Dormiu: ${recordDateLabel(record.start)} · ${recordHourLabel(record.start)}',
@@ -298,16 +359,22 @@ class _RecordsPageState extends State<RecordsPage> {
                               selected: _habit == habit,
                               showCheckmark: false,
                               avatar: Icon(
-                                habit == RecordHabit.water
-                                    ? Icons.water_drop_rounded
-                                    : Icons.bedtime_rounded,
-                                color: habit == RecordHabit.water
-                                    ? colors.water
-                                    : colors.sleep,
+                                switch (habit) {
+                                  RecordHabit.water => Icons.water_drop_rounded,
+                                  RecordHabit.sleep => Icons.bedtime_rounded,
+                                  RecordHabit.meal => Icons.restaurant_outlined,
+                                },
+                                color: switch (habit) {
+                                  RecordHabit.water => colors.water,
+                                  RecordHabit.sleep => colors.sleep,
+                                  RecordHabit.meal => colors.editorial,
+                                },
                               ),
-                              label: Text(
-                                habit == RecordHabit.water ? 'Água' : 'Sono',
-                              ),
+                              label: Text(switch (habit) {
+                                RecordHabit.water => 'Água',
+                                RecordHabit.sleep => 'Sono',
+                                RecordHabit.meal => 'Refeições',
+                              }),
                               onSelected: (_) => _selectHabit(habit),
                             ),
                         ],

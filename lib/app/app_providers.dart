@@ -9,6 +9,15 @@ import '../features/auth/data/auth_service.dart';
 import '../features/auth/providers/auth_store.dart';
 import '../features/home/data/home_service.dart';
 import '../features/home/providers/home_store.dart';
+import '../features/meals/data/meal_photo_picker.dart';
+import '../features/meals/data/simulated_meal_analysis_service.dart';
+import '../features/meals/models/meal_models.dart';
+import '../features/meals/providers/meal_flow_store.dart';
+import '../features/meals/providers/meal_store.dart';
+import '../features/meals/data/meal_service.dart';
+import '../features/meals/data/meal_draft_storage.dart';
+import '../features/meals/data/meal_photo_normalizer.dart';
+import '../features/meals/data/meal_camera_service.dart';
 import '../features/onboarding/data/onboarding_service.dart';
 import '../features/onboarding/providers/onboarding_gate.dart';
 import '../features/onboarding/providers/onboarding_store.dart';
@@ -90,6 +99,7 @@ RecordsStore createRecordsStore(AuthStore authStore, HomeStore homeStore) {
   return RecordsStore(
     water: WaterService(client),
     sleep: SleepService(client),
+    meals: MealService(client),
     authStore: authStore,
     refreshHome: () async {
       await homeStore.refresh(force: true);
@@ -109,6 +119,36 @@ OnboardingStore createOnboardingStore(AuthStore authStore) => OnboardingStore(
   ),
 );
 
+MealFlowStore createMealFlowStore(AuthStore authStore, MealPhotoPicker picker) {
+  final settings = MealSimulationSettings();
+  return MealFlowStore(
+    authStore: authStore,
+    photoPicker: picker,
+    analysisService: SimulatedMealAnalysisService(settings: settings),
+    simulationSettings: settings,
+  );
+}
+
+MealStore createRealMealStore(
+  AuthStore auth,
+  RecordsStore records,
+  MealPhotoPicker picker,
+) => MealStore(
+  service: MealService(
+    ApiClient(
+      baseUrl: AppConfig.apiBaseUrl,
+      timeout: AppConfig.apiTimeout,
+      tokenProvider: () => auth.token,
+      onUnauthorized: auth.handleUnauthorized,
+    ),
+  ),
+  auth: auth,
+  storage: SecureMealDraftStorage(),
+  picker: picker,
+  normalizer: NativeMealPhotoNormalizer(),
+  onMutation: records.mealMutationConfirmed,
+);
+
 class AppProviders extends StatelessWidget {
   const AppProviders({
     required this.appProvider,
@@ -116,6 +156,8 @@ class AppProviders extends StatelessWidget {
     required this.homeStore,
     this.profileStore,
     this.recordsStore,
+    this.mealFlowStore,
+    this.realMealStore,
     this.onboardingGate,
     this.onboardingStore,
     required this.child,
@@ -127,6 +169,8 @@ class AppProviders extends StatelessWidget {
   final HomeStore homeStore;
   final ProfileStore? profileStore;
   final RecordsStore? recordsStore;
+  final MealFlowStore? mealFlowStore;
+  final MealStore? realMealStore;
   final OnboardingGate? onboardingGate;
   final OnboardingStore? onboardingStore;
   final Widget child;
@@ -135,14 +179,33 @@ class AppProviders extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<MealPhotoPicker>(create: (_) => NativeMealPhotoPicker()),
+        Provider<MealCameraService>(create: (_) => NativeMealCameraService()),
         ChangeNotifierProvider.value(value: appProvider),
         ChangeNotifierProvider.value(value: authStore),
         ChangeNotifierProvider.value(value: homeStore),
+        if (mealFlowStore != null)
+          ChangeNotifierProvider.value(value: mealFlowStore!)
+        else if (AppConfig.mealsPreviewEnabled)
+          ChangeNotifierProvider(
+            create: (context) =>
+                createMealFlowStore(authStore, context.read<MealPhotoPicker>()),
+          ),
         if (recordsStore != null)
           ChangeNotifierProvider.value(value: recordsStore!)
         else
           ChangeNotifierProvider(
             create: (_) => createRecordsStore(authStore, homeStore),
+          ),
+        if (realMealStore != null)
+          ChangeNotifierProvider.value(value: realMealStore!)
+        else
+          ChangeNotifierProvider(
+            create: (context) => createRealMealStore(
+              authStore,
+              context.read<RecordsStore>(),
+              context.read<MealPhotoPicker>(),
+            ),
           ),
         if (profileStore != null)
           ChangeNotifierProvider.value(value: profileStore!)

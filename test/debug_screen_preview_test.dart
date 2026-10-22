@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,7 @@ Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
     AppProviders(
       appProvider: app,
       authStore: auth,
+        realMealStore: buildRealMealStore(auth),
       homeStore: buildHomeStore(auth),
       profileStore: buildProfileStore(auth),
       child: const MyApp(),
@@ -153,6 +155,7 @@ void main() {
       AppProviders(
         appProvider: app,
         authStore: auth,
+        realMealStore: buildRealMealStore(auth),
         homeStore: buildHomeStore(auth),
         profileStore: buildProfileStore(auth),
         child: const MyApp(),

@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -74,6 +75,7 @@ Future<ProfileStore> _pump(
     providedContent = AppProviders(
       appProvider: app,
       authStore: auth,
+        realMealStore: buildRealMealStore(auth),
       homeStore: home,
       profileStore: store,
       child: content,

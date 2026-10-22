@@ -5,6 +5,7 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/tonal_card.dart';
 import '../../home/widgets/home_navigation.dart';
 import '../models/record_models.dart';
+import '../models/quick_record_action.dart';
 
 class QuickRecordSheet extends StatelessWidget {
   const QuickRecordSheet({super.key});
@@ -55,14 +56,19 @@ class QuickRecordSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              for (final habit in RecordHabit.values) ...[
+              for (final habit in [RecordHabit.water, RecordHabit.sleep]) ...[
                 TonalCard(
                   key: ValueKey('register.quick.${habit.name}'),
                   accent: habit == RecordHabit.water
                       ? colors.water
                       : colors.sleep,
                   glow: true,
-                  onTap: () => Navigator.pop(context, habit),
+                  onTap: () => Navigator.pop(
+                    context,
+                    habit == RecordHabit.water
+                        ? QuickRecordAction.water
+                        : QuickRecordAction.sleep,
+                  ),
                   padding: EdgeInsets.zero,
                   color: theme.colorScheme.surfaceContainerLowest,
                   child: Container(
@@ -128,7 +134,9 @@ class QuickRecordSheet extends StatelessWidget {
                 runSpacing: AppSpacing.sm,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: () => showHomeUnavailable(context, 'Refeição'),
+                    key: const Key('register.quick.meal'),
+                    onPressed: () =>
+                        Navigator.pop(context, QuickRecordAction.meal),
                     icon: const Icon(Icons.restaurant_outlined),
                     label: const Text('Refeição'),
                   ),

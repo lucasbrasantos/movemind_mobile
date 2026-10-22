@@ -5,6 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../../../app/app_images.dart';
 import '../../../app/app_provider.dart';
+import '../../../app/routes/app_routes.dart';
+import '../../meals/providers/meal_store.dart';
+import '../../meals/widgets/meal_home_summary.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../models/home_models.dart';
 import '../providers/home_store.dart';
@@ -60,7 +63,10 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _refresh() {
     if (!mounted) return Future.value();
     if (_errorDismissed) setState(() => _errorDismissed = false);
-    return _store!.refresh();
+    return Future.wait([
+      _store!.refresh(),
+      if (context.read<MealStore?>() case final meals?) meals.loadSummary(),
+    ]).then((_) {});
   }
 
   void _scrollTo(GlobalKey key) {
@@ -166,6 +172,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       const SizedBox(height: AppSpacing.xxl),
                       HomeQuickCards(
                         data: data,
+                        onMeal: () =>
+                            Navigator.pushNamed(context, AppRoutes.mealEntry),
                         onHabit: (habit) => _scrollTo(_habitKeys[habit]!),
                         onUnavailable: _unavailable,
                       ),
@@ -187,6 +195,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         onUnavailable: () => _unavailable('Insights'),
                       ),
                     ],
+                    const SizedBox(height: AppSpacing.xl),
+                    const MealHomeSummary(),
                   ],
                 ),
               ),

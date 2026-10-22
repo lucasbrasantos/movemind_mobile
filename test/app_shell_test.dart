@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -109,6 +110,7 @@ _pumpShell(
       child: AppProviders(
         appProvider: app,
         authStore: auth,
+        realMealStore: buildRealMealStore(auth),
         homeStore: home,
         profileStore: profile,
         child: const MyApp(),
