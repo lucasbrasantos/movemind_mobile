@@ -4,6 +4,12 @@ Cliente Flutter do MoveMind, organizado por features. A base atual integra
 login, sessão, onboarding, Home diária, Perfil e registros de Água/Sono à API. Configurações controla
 aparência e conta. As telas usam a direção Vitalidade Imersiva em Dark e Light.
 
+Android inclui cadastro, confirmação/recuperação por código e Google com vínculo
+seguro à conta existente. Configuração, arquitetura e validação:
+[guia de autenticação](docs/AUTH.md). O JSON Android com OAuth já foi conferido;
+o usuário confirmou login Google real. A validação de envio SMTP e dos demais
+cenários reais continua pendente. Autenticação continua obrigatória.
+
 Alimentação integra foto/manual, análise real, revisão, confirmação, detalhe,
 histórico, edição e exclusão: [guia do fluxo real](docs/MEALS.md).
 A simulação separada continua disponível em Configurações → Conta, somente

@@ -6,6 +6,13 @@ Aplicativo Flutter organizado por features, com Provider, http, flutter_dotenv,
 flutter_secure_storage, shared_preferences e flutter_svg. Autenticação real pela API, persistência
 segura de sessão, restauração inicial e logout já estão implementados.
 
+Cadastro por e-mail/senha, confirmação/recuperação por código e Google Android
+estão em `features/auth`, com `AuthStore` e `AuthFlowPage` centralizando etapas.
+`AuthShell` compartilha a composição do login. Vínculo Google exige prova recente
+da conta existente; Firebase não substitui a sessão MoveMind. Configurações →
+Conta → Métodos de acesso consulta senha/Google. Guia e pendências externas:
+`docs/AUTH.md`. Notificações e implementação iPhone ficam para outra entrega.
+
 Login, Startup, Sessão expirada e Home usam composições únicas Vitalidade Imersiva
 em Dark e Light. A Home diária consulta prioridades e resumos reais de água/sono,
 com loading, ausência de registros, falha e nova tentativa. Perfil e Configurações
@@ -72,6 +79,7 @@ lib/
       models/
       providers/
       pages/
+      widgets/
     home/
       data/
       models/
@@ -173,7 +181,7 @@ final textTheme = theme.textTheme;
 Shell é a estrutura compartilhada por um grupo de telas, não uma nova camada de
 negócio nem um componente obrigatório para toda página.
 
-- `AuthShell`, quando necessário, fica em `features/auth/widgets`: estrutura
+- `AuthShell` fica em `features/auth/widgets`: estrutura
   comum de autenticação, marca, fundo e comportamento do formulário/teclado.
 - `AppShell`, quando implementada a navegação autenticada, fica em `app/shell`:
   estrutura de destinos principais, barra de navegação e medidas dos seus insets.
@@ -182,8 +190,8 @@ negócio nem um componente obrigatório para toda página.
 - Evitar um shell por tela e um shell único com condicionais de todas as telas.
   A barra principal pertence ao AppShell; não duplicá-la em cada feature.
 - O AppScaffold atual é apenas um wrapper de Scaffold com AppBar e SafeArea.
-  AppShell já estrutura Hoje/Registros/Perfil; AuthShell continua reservado à reutilização
-  real dos fluxos de autenticação.
+  AppShell estrutura Hoje/Registros/Perfil; AuthShell é reutilizado por login,
+  cadastro, confirmação, recuperação e complemento de nome Google.
 
 O `AppShell` em `app/shell` possui a única `AppNavigation` compacta. Hoje,
 Registros e Perfil têm seleção real e preservam estado/rolagem; os dois últimos carregam
