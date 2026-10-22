@@ -20,17 +20,25 @@ Em 08/10/2026, o backend de alimentação foi implementado com foto privada
 Supabase, fila SQL, identificação Gemini, catálogo TBCA, revisão/confirmação e
 histórico nutricional. O `movemind_temp1` recebeu 5.869 alimentos. Contratos e
 exemplos estão no [guia do backend](https://github.com/lucasbrasantos/movemind_backend/blob/lucas/docs/ALIMENTACAO-BACKEND.md)
-e na coleção `postman/` daquele repositório. Telas/integração mobile de alimentação
-continuam pendentes; consultar o contrato real antes de planejar esse fluxo.
+e na coleção `postman/` daquele repositório. O fluxo mobile real está descrito
+em `docs/MEALS.md`; a simulação separada não chama esses endpoints. Consultar
+o contrato real antes de evoluir esse fluxo.
 Medidas são em gramas; nutrientes manuais são opcionais por 100 g. Sugestões
 persistidas não se atualizam após importar mais alimentos: um novo teste exige
 novo upload/UUID. Chaves dos provedores ficam somente no servidor.
 
 Em 20/10, o plano de alimentação em `design/MEALS-IMPLEMENTATION-PLAN.md` compara
-as quatro referências Dark com o backend V2.1. Principal TBCA, estimativa válida
+as cinco referências Dark com o backend V2.1. Principal TBCA, estimativa válida
 e revisão necessária são estados por item; não desviar todo o prato por baixa
 confiança nem apresentar fonte TACO/Open Food Facts ainda não implementada.
-O novo detalhe final e os temas devem ser validados antes das telas Flutter.
+Registrar/Análise da Etapa 1 foram validadas pelo usuário. A Etapa 2 conecta
+Home/Registrar/Registros à API real, com revisão por item, catálogo/manual,
+prévia, confirmação recuperável, detalhe, edição histórica e exclusão.
+`MealStore` controla o fluxo real e um rascunho protegido por usuário.
+Logout explícito limpa o rascunho; expiração de sessão permite retomada protegida.
+`MealFlowStore` continua apenas na simulação de Configurações → Conta,
+sob `MEALS_PREVIEW_ENABLED=true` exclusivamente em debug.
+Guia real: `docs/MEALS.md`; guia da simulação: `docs/MEALS-PREVIEW.md`.
 O setup iPhone/Windows, validado por USB em 10/10, está em `docs/IOS-XCROSS.md`;
 Wi-Fi completo permanece pendente. Configurações de IDE não carregam credenciais.
 
@@ -94,6 +102,12 @@ lib/
       data/
       models/
       pages/
+    meals/                  # fluxo real, captura e simulação debug separada
+      data/
+      models/
+      providers/
+      pages/
+      widgets/
     startup/
       pages/
 ```

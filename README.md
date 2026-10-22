@@ -4,6 +4,12 @@ Cliente Flutter do MoveMind, organizado por features. A base atual integra
 login, sessão, onboarding, Home diária, Perfil e registros de Água/Sono à API. Configurações controla
 aparência e conta. As telas usam a direção Vitalidade Imersiva em Dark e Light.
 
+Alimentação integra foto/manual, análise real, revisão, confirmação, detalhe,
+histórico, edição e exclusão: [guia do fluxo real](docs/MEALS.md).
+A simulação separada continua disponível em Configurações → Conta, somente
+em debug com `MEALS_PREVIEW_ENABLED=true`. Veja seu
+[roteiro e limites](docs/MEALS-PREVIEW.md).
+
 ## Estrutura
 
 ```text
@@ -58,6 +64,12 @@ lib/
       data/
       models/
       pages/
+    meals/
+      data/
+      models/
+      providers/
+      pages/
+      widgets/
     startup/
       pages/
   shared/
@@ -83,6 +95,7 @@ API_BASE_URL=http://10.0.2.2:5013
 API_TIMEOUT_SECONDS=15
 DEBUG_SCREENS=false
 CURRENT_SCREEN=1
+MEALS_PREVIEW_ENABLED=false
 ONBOARDING_ENABLED=true
 ONBOARDING_FORCE=false
 ```
@@ -461,3 +474,10 @@ Na entrega de Registros em 07/10/2026, análise sem problemas, **452 testes Flut
 **17 testes backend** e build Android debug passaram. A matriz inclui o sheet
 de registro rápido e os seletores Material/Cupertino. Ver o relatório para
 limitações de prévias, API/SQL, Postman, aparelho/emulador e iOS.
+# Alimentação real V2.1
+
+O fluxo **Home/Registrar → foto ou manual → análise → revisão → confirmação →
+detalhe → histórico/edição/exclusão** está integrado à API. Consulte
+[MEALS.md](docs/MEALS.md) para configuração, rascunho protegido e roteiro de teste.
+`MEALS_PREVIEW_ENABLED` libera somente a simulação em Configurações → Conta,
+em debug; não condiciona o fluxo real.
