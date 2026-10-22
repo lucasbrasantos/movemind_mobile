@@ -38,10 +38,20 @@ class ApiClient {
       _send('PUT', path, body: body);
   Future<ApiResponse<dynamic>> delete(String path) => _send('DELETE', path);
 
+  Future<ApiResponse<dynamic>> multipart(
+    String path, {
+    required Map<String, String> fields,
+    required List<http.MultipartFile> files,
+    Duration? timeout,
+  }) => _send('POST', path, fields: fields, files: files, timeout: timeout);
+
   Future<ApiResponse<dynamic>> _send(
     String method,
     String path, {
     Map<String, dynamic>? body,
+    Map<String, String>? fields,
+    List<http.MultipartFile>? files,
+    Duration? timeout,
   }) async {
     final token = _tokenProvider()?.trim();
     final hasToken = token != null && token.isNotEmpty;
@@ -54,14 +64,23 @@ class ApiClient {
       if (_isNgrokHost(uri.host)) {
         headers['ngrok-skip-browser-warning'] = 'true';
       }
-      final request = http.Request(method, uri)..headers.addAll(headers);
-      if (body != null) request.body = jsonEncode(body);
+      final http.BaseRequest request;
+      if (fields != null) {
+        request = http.MultipartRequest(method, uri)
+          ..fields.addAll(fields)
+          ..files.addAll(files ?? []);
+      } else {
+        final jsonRequest = http.Request(method, uri);
+        if (body != null) jsonRequest.body = jsonEncode(body);
+        request = jsonRequest;
+      }
+      request.headers.addAll(headers);
       // A response can stall after its headers arrive. Bound the full exchange
       // so record forms can report an unconfirmed write instead of hanging.
       final response = await (() async {
         final streamed = await _httpClient.send(request);
         return http.Response.fromStream(streamed);
-      })().timeout(_timeout);
+      })().timeout(timeout ?? _timeout);
       return await _handleResponse(
         response,
         sentToken: hasToken ? token : null,
@@ -121,7 +140,16 @@ class ApiClient {
     http.Response response, {
     required String? sentToken,
   }) async {
-    if (response.statusCode == 204) return ApiResponse.empty();
+    if (response.statusCode == 204) {
+      return ApiResponse<dynamic>(
+        isRequestSuccessful: true,
+        message: '',
+        errorMessage: '',
+        showSuccessMessage: false,
+        statusCode: 204,
+        headers: Map.unmodifiable(response.headers),
+      );
+    }
 
     // Um 401 só invalida a sessão que enviou o pedido. Uma resposta atrasada
     // após troca de conta não pode expirar a sessão nova. O corpo pode até ser
@@ -134,13 +162,23 @@ class ApiClient {
 
     Map<String, dynamic>? json;
     if (response.body.trim().isNotEmpty) {
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is Map<String, dynamic>) json = decoded;
+      try {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is Map<String, dynamic>) json = decoded;
+      } on FormatException {
+        // Gateway/provider errors can return HTML. Preserve their status and
+        // Retry-After; only malformed successful JSON is a parsing failure.
+        if (response.statusCode >= 200 && response.statusCode < 300) rethrow;
+      }
     }
 
     ApiResponse<dynamic>? envelope;
     if (json != null && json.containsKey('isRequestSuccessful')) {
-      envelope = ApiResponse<dynamic>.fromJson(json);
+      envelope = ApiResponse<dynamic>.fromJson(
+        json,
+        statusCode: response.statusCode,
+        headers: response.headers,
+      );
     }
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (envelope == null) {
@@ -155,6 +193,7 @@ class ApiClient {
       type: _mapErrorType(response.statusCode),
       message: _extractMessage(json, envelope, response.statusCode),
       statusCode: response.statusCode,
+      headers: Map.unmodifiable(response.headers),
     );
   }
 
@@ -192,6 +231,7 @@ class ApiClient {
     403 => 'Voce nao tem permissao para esta operacao.',
     404 => 'Recurso nao encontrado.',
     409 => 'A operacao conflita com o estado atual.',
+    429 => 'Muitas solicitações. Aguarde antes de tentar novamente.',
     >= 500 => 'O servidor encontrou um erro. Tente novamente.',
     _ => 'Nao foi possivel concluir a operacao.',
   };

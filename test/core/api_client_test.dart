@@ -175,7 +175,7 @@ void main() {
           isA<ApiException>().having(
             (e) => e.type,
             'type',
-            ApiErrorType.invalidResponse,
+            ApiErrorType.unauthorized,
           ),
         ),
       );

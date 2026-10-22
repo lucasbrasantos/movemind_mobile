@@ -7,16 +7,22 @@ class ApiResponse<T> {
     required this.errorMessage,
     required this.showSuccessMessage,
     this.payload,
+    this.statusCode = 200,
+    this.headers = const {},
   });
   final bool isRequestSuccessful;
   final String message;
   final String errorMessage;
   final bool showSuccessMessage;
   final T? payload;
+  final int statusCode;
+  final Map<String, String> headers;
 
   factory ApiResponse.fromJson(
     Map<String, dynamic> json, {
     T Function(Object? value)? payloadParser,
+    int statusCode = 200,
+    Map<String, String> headers = const {},
   }) {
     final successful = json['isRequestSuccessful'];
     if (successful is! bool) {
@@ -27,6 +33,8 @@ class ApiResponse<T> {
     }
     return ApiResponse<T>(
       isRequestSuccessful: successful,
+      statusCode: statusCode,
+      headers: Map.unmodifiable(headers),
       message: json['message'] is String ? json['message'] as String : '',
       errorMessage: json['errorMessage'] is String
           ? json['errorMessage'] as String
