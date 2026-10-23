@@ -21,6 +21,7 @@ import '../../features/meals/providers/meal_camera_store.dart';
 import '../../features/meals/models/meal_models.dart';
 import '../../features/onboarding/pages/onboarding_page.dart';
 import '../../features/startup/pages/session_loading_page.dart';
+import '../../features/startup/pages/session_recovery_page.dart';
 import '../../features/profile/pages/health_editor_page.dart';
 import '../../features/profile/pages/priorities_editor_page.dart';
 import '../../features/profile/pages/goals_editor_page.dart';
@@ -43,6 +44,7 @@ class RouteGenerator {
   }) {
     final page = switch (authStatus) {
       AuthStatus.initializing => const SessionLoadingPage(),
+      AuthStatus.initializationFailed => const SessionRecoveryPage(),
       AuthStatus.sessionExpired => const SessionExpiredPage(),
       AuthStatus.unauthenticated ||
       AuthStatus.authenticating => _publicPage(settings),

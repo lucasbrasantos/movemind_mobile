@@ -166,7 +166,7 @@ class _GoalsEditorPageState extends State<GoalsEditorPage> {
       return;
     }
     if (!draft.dirty && draft.existing) {
-      closeProfileEditor(context, null);
+      closeProfileEditor(context, null, saved: false);
       return;
     }
     if (draft.start.isBefore(_today())) {

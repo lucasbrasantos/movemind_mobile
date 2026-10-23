@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../app/routes/app_routes.dart';
-import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
+import '../../../shared/widgets/app_feedback.dart';
 import '../../records/widgets/record_date_time_field.dart';
 import '../models/nutrition_models.dart';
 import '../providers/meal_store.dart';
@@ -36,9 +37,11 @@ class _MealDetailPageState extends State<MealDetailPage> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => _error = e is ApiException
-              ? e.message
-              : 'Não foi possível consultar a refeição.',
+          () => _error = FailureMessages.message(
+            e,
+            operation: FailureOperation.load,
+            subject: 'a refeição',
+          ),
         );
       }
     } finally {
@@ -150,7 +153,10 @@ class _MealDetailPageState extends State<MealDetailPage> {
                       return;
                     }
                     final removed = await store.deleteMeal(meal);
-                    if (context.mounted && removed) Navigator.pop(context);
+                    if (context.mounted && removed) {
+                      AppFeedback.show(context, 'Refeição excluída.');
+                      Navigator.pop(context);
+                    }
                   },
             icon: const Icon(Icons.delete_outline_rounded),
             label: const Text('Excluir refeição'),

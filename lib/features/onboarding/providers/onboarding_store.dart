@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
 import '../data/onboarding_service.dart';
 
 class OnboardingStore extends ChangeNotifier {
@@ -34,7 +34,11 @@ class OnboardingStore extends ChangeNotifier {
       goals = results[2];
       return true;
     } catch (cause) {
-      error = _message(cause);
+      error = FailureMessages.message(
+        cause,
+        operation: FailureOperation.load,
+        subject: 'sua configuração',
+      );
       return false;
     } finally {
       loading = false;
@@ -72,7 +76,6 @@ class OnboardingStore extends ChangeNotifier {
     }
   }
 
-  String _message(Object cause) => cause is ApiException
-      ? cause.message
-      : 'Nao foi possivel salvar. Tente novamente.';
+  String _message(Object cause) =>
+      FailureMessages.message(cause, operation: FailureOperation.save);
 }

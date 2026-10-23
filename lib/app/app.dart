@@ -12,6 +12,7 @@ import 'shell/app_shell.dart';
 import '../features/onboarding/pages/onboarding_page.dart';
 import '../features/onboarding/providers/onboarding_gate.dart';
 import '../features/startup/pages/session_loading_page.dart';
+import '../features/startup/pages/session_recovery_page.dart';
 import 'app_provider.dart';
 import 'routes/route_generator.dart';
 import 'theme/app_theme.dart';
@@ -29,6 +30,7 @@ class _MyAppState extends State<MyApp> {
   final _startupNavigatorKey = GlobalKey<NavigatorState>();
   final _loginNavigatorKey = GlobalKey<NavigatorState>();
   var _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  var _messengerKey = GlobalKey<ScaffoldMessengerState>();
   String? _navigatorSessionToken;
   final _onboardingNavigatorKey = GlobalKey<NavigatorState>();
   final _expiredNavigatorKey = GlobalKey<NavigatorState>();
@@ -62,6 +64,7 @@ class _MyAppState extends State<MyApp> {
         if (_navigatorSessionToken != auth.token) {
           _navigatorSessionToken = auth.token;
           _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+          _messengerKey = GlobalKey<ScaffoldMessengerState>();
         }
         final gateReady =
             onboarding?.readyFor(auth.sessionInfo?.userId) ?? true;
@@ -74,7 +77,8 @@ class _MyAppState extends State<MyApp> {
             visibleStatus == AuthStatus.authenticated &&
             (onboarding?.shouldShow ?? false);
         final navigatorKey = switch (visibleStatus) {
-          AuthStatus.initializing => _startupNavigatorKey,
+          AuthStatus.initializing ||
+          AuthStatus.initializationFailed => _startupNavigatorKey,
           AuthStatus.unauthenticated ||
           AuthStatus.authenticating => _loginNavigatorKey,
           AuthStatus.authenticated =>
@@ -97,6 +101,7 @@ class _MyAppState extends State<MyApp> {
           darkTheme: AppTheme.dark(),
           themeMode: app.themeMode,
           navigatorKey: navigatorKey,
+          scaffoldMessengerKey: _messengerKey,
           themeAnimationDuration:
               (MediaQuery.maybeOf(context)?.disableAnimations ?? false)
               ? Duration.zero
@@ -110,6 +115,7 @@ class _MyAppState extends State<MyApp> {
           },
           home: switch (visibleStatus) {
             AuthStatus.initializing => const SessionLoadingPage(),
+            AuthStatus.initializationFailed => const SessionRecoveryPage(),
             AuthStatus.unauthenticated ||
             AuthStatus.authenticating => const AuthFlowPage(),
             AuthStatus.authenticated =>

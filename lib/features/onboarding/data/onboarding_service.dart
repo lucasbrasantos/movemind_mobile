@@ -1,4 +1,3 @@
-import '../../../core/errors/api_exception.dart';
 import '../../../core/http/api_client.dart';
 
 class OnboardingService {
@@ -6,24 +5,14 @@ class OnboardingService {
   final ApiClient _client;
 
   Future<Map<String, dynamic>> _get(String path) async {
-    final value = (await _client.get(path)).payload;
-    if (value is Map<String, dynamic>) return value;
-    throw const ApiException(
-      type: ApiErrorType.invalidResponse,
-      message: 'A API retornou dados invalidos.',
-    );
+    return (await _client.get(path)).decodeObject((value) => value);
   }
 
   Future<Map<String, dynamic>> _put(
     String path,
     Map<String, dynamic> body,
   ) async {
-    final value = (await _client.put(path, body: body)).payload;
-    if (value is Map<String, dynamic>) return value;
-    throw const ApiException(
-      type: ApiErrorType.invalidResponse,
-      message: 'A API retornou dados invalidos.',
-    );
+    return (await _client.put(path, body: body)).decodeObject((value) => value);
   }
 
   Future<Map<String, dynamic>> priorities() => _get('/api/v1/me/prioridades');

@@ -78,7 +78,7 @@ class _HealthEditorPageState extends State<HealthEditorPage> {
       return;
     }
     if (!_dirty) {
-      closeProfileEditor(context, null);
+      closeProfileEditor(context, null, saved: false);
       return;
     }
     final weight = _parse(_weight.text);

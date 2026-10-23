@@ -196,7 +196,7 @@ void main() {
         isA<ApiException>().having(
           (e) => e.message,
           'message',
-          'Email invalido.',
+          'Confira os dados e tente novamente.',
         ),
       ),
     );

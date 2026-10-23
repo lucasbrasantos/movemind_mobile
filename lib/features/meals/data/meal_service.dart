@@ -16,6 +16,8 @@ class MealService {
 
   Future<Json> _get(String url) async =>
       parseRecordResponse(await client.get(url), (j) => j);
+  Future<T> _read<T>(String url, T Function(Json) parse) async =>
+      (await client.get(url)).decodeObject(parse);
   Future<MealAnalysis> upload(String filePath, String requestId) async {
     final file = await http.MultipartFile.fromPath(
       'Imagem',
@@ -35,9 +37,9 @@ class MealService {
   }
 
   Future<MealAnalysis> analysis(int id) async =>
-      MealAnalysis(await _get('$path/analises/$id'));
+      _read('$path/analises/$id', MealAnalysis.new);
   Future<MealAnalysis> analysisByRequest(String id) async =>
-      MealAnalysis(await _get('$path/analises/requisicoes/$id'));
+      _read('$path/analises/requisicoes/$id', MealAnalysis.new);
   Future<void> cancel(int id) async =>
       checkRecordDeletion(await client.delete('$path/analises/$id'));
   Future<MealAnalysis> reprocess(int id, String requestId) async =>
@@ -52,11 +54,11 @@ class MealService {
     final response = await client.get(
       '$path/analises/$id/alimentos/$itemId/alternativas',
     );
-    if (!response.isRequestSuccessful) throw invalidRecordData();
-    // The persisted alternatives contract is an object, not another search.
-    final data = response.payload;
-    final values = data is List ? data : mealObject(data)['alternativas'];
-    return mealObjects(values).map(CatalogFood.new).toList();
+    return response.decodePayload((data) {
+      // The persisted alternatives contract is an object, not another search.
+      final values = data is List ? data : mealObject(data)['alternativas'];
+      return mealObjects(values).map(CatalogFood.new).toList();
+    });
   }
 
   Future<({List<CatalogFood> items, bool hasMore})> search(
@@ -72,15 +74,17 @@ class MealService {
         'direcao': 'asc',
       },
     ).query;
-    final json = await _get('/api/v1/alimentos?$query');
-    return (
-      items: mealObjects(json['itens']).map(CatalogFood.new).toList(),
-      hasMore: page < (json['totalPaginas'] as int),
+    return _read(
+      '/api/v1/alimentos?$query',
+      (json) => (
+        items: mealObjects(json['itens']).map(CatalogFood.new).toList(),
+        hasMore: page < (json['totalPaginas'] as int),
+      ),
     );
   }
 
   Future<CatalogFood> food(int id) async =>
-      CatalogFood(await _get('/api/v1/alimentos/$id'));
+      _read('/api/v1/alimentos/$id', CatalogFood.new);
   Future<MealNutrition> preview(Json payload, {int? id}) async =>
       parseRecordResponse(
         await client.post(
@@ -97,9 +101,9 @@ class MealService {
         MealNutrition.new,
       );
   Future<MealNutrition> get(int id) async =>
-      MealNutrition(await _get('$path/$id'));
+      _read('$path/$id', MealNutrition.new);
   Future<MealNutrition> byRequest(String id) async =>
-      MealNutrition(await _get('$path/requisicoes/$id'));
+      _read('$path/requisicoes/$id', MealNutrition.new);
   Future<void> delete(int id) async =>
       checkRecordDeletion(await client.delete('$path/$id'));
   Future<RecordPage<MealNutrition>> list(
@@ -115,11 +119,17 @@ class MealService {
         'direcao': 'desc',
       },
     ).query;
-    return RecordPage.fromJson(await _get('$path?$query'), MealNutrition.new);
+    return _read(
+      '$path?$query',
+      (json) => RecordPage.fromJson(json, MealNutrition.new),
+    );
   }
 
-  Future<Json> summary(DateTime date) =>
-      _get('$path/resumo-diario?data=${recordDate(date)}');
+  /// Omitting the date asks the API for its own current civil day. Explicit
+  /// dates keep the Home domains aligned without depending on the device zone.
+  Future<Json> summary([DateTime? date]) => _get(
+    '$path/resumo-diario${date == null ? '' : '?data=${recordDate(recordDay(date))}'}',
+  );
   Future<Json> photo(int id, {bool analysis = false}) =>
       _get('$path/${analysis ? 'analises/' : ''}$id/foto');
 }

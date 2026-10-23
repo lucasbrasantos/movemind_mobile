@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
 import '../../auth/providers/auth_store.dart';
 import '../../records/models/record_models.dart';
 import '../data/meal_draft_storage.dart';
@@ -22,11 +23,13 @@ class MealStore extends ChangeNotifier {
     required MealPhotoPicker picker,
     required MealPhotoNormalizer normalizer,
     Future<void> Function()? onMutation,
+    DateTime Function()? clock,
   }) : _auth = auth,
        _storage = storage,
        _picker = picker,
        _normalizer = normalizer,
-       _onMutation = onMutation {
+       _onMutation = onMutation,
+       _summaryClock = clock ?? DateTime.now {
     _readOwner();
     _auth.addListener(_authChanged);
   }
@@ -36,6 +39,7 @@ class MealStore extends ChangeNotifier {
   final MealPhotoPicker _picker;
   final MealPhotoNormalizer _normalizer;
   final Future<void> Function()? _onMutation;
+  final DateTime Function() _summaryClock;
   final _uuid = const Uuid();
   int? _owner;
   String? _token;
@@ -54,8 +58,13 @@ class MealStore extends ChangeNotifier {
   String? _notifiedVersion;
   Future<void>? _restoring;
   Json? dailySummary;
+  DateTime? _summaryDate;
+  DateTime? _summaryObservedDay;
+  String? _summaryRequestKey;
   String? summaryError;
   bool summaryLoading = false;
+  DateTime? get summaryDate => _summaryDate;
+  bool get summaryUpdating => summaryLoading && dailySummary != null;
   int _summaryGeneration = 0, _analysisRevision = 0;
   Future<void>? _summaryPending;
   bool _retryAllowed = false;
@@ -100,6 +109,9 @@ class MealStore extends ChangeNotifier {
     ++_analysisRevision;
     ++_summaryGeneration;
     dailySummary = null;
+    _summaryDate = null;
+    _summaryObservedDay = null;
+    _summaryRequestKey = null;
     summaryError = null;
     summaryLoading = false;
     _summaryPending = null;
@@ -128,23 +140,11 @@ class MealStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  String _message(Object e) => e is ApiException
-      ? e.message
-      : e is MealPhotoException
-      ? e.message
-      : 'Não foi possível concluir. Tente novamente.';
-  bool _uncertain(Object e) =>
-      e is! ApiException ||
-      e.statusCode != 429 &&
-          switch (e.type) {
-            ApiErrorType.timeout ||
-            ApiErrorType.connection ||
-            ApiErrorType.invalidResponse ||
-            ApiErrorType.server ||
-            ApiErrorType.unknown => true,
-            _ => false,
-          };
-  bool _notFound(Object e) => e is ApiException && e.statusCode == 404;
+  String _message(Object e) =>
+      e is MealPhotoException ? e.message : FailureMessages.message(e);
+  bool _uncertain(Object e) => e is! ApiException || e.uncertainWrite;
+  bool _notFound(Object e, String code) =>
+      e is ApiException && e.isApiNotFound(code);
 
   Future<void> restore() {
     if (_restored || !_current(_generation)) return Future.value();
@@ -797,17 +797,24 @@ class MealStore extends ChangeNotifier {
       }
     } catch (e) {
       if (_current(g)) {
-        if (_notFound(e) && draft?.operation == 'delete') {
+        if (_notFound(e, 'meal_not_found') && draft?.operation == 'delete') {
           await _storage.clear(_owner!);
           if (!_current(g)) return;
           draft = null;
           await _refreshAfterMutation();
-        } else if (_notFound(e) && draft?.operation == 'upload') {
+        } else if (_notFound(
+              e,
+              draft?.analysisId == null
+                  ? 'meal_analysis_request_not_found'
+                  : 'meal_analysis_not_found',
+            ) &&
+            draft?.operation == 'upload') {
           _retryAllowed = _uploadPhoto != null;
           error = _uploadPhoto == null
               ? 'Envio não localizado. Após descartar esta operação, selecione a foto novamente.'
               : 'Envio ainda não localizado. Consulte novamente ou reenvie a mesma foto.';
-        } else if (_notFound(e) && draft?.operation == 'confirm') {
+        } else if (_notFound(e, 'meal_request_not_found') &&
+            draft?.operation == 'confirm') {
           _retryAllowed = true;
           error =
               'Confirmação ainda não localizada. Consulte novamente ou reenvie o conteúdo preservado.';
@@ -1017,14 +1024,31 @@ class MealStore extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> loadSummary({bool force = false}) {
+  Future<void> loadSummary({bool force = false, DateTime? date}) {
     if (!_current(_generation)) return Future.value();
-    if (!force && _summaryPending != null) return _summaryPending!;
-    final revision = ++_summaryGeneration, g = _generation;
+    _discardExpiredSummary();
+    final day = date == null ? null : recordDay(date);
+    final key = day == null ? 'server-day' : recordDate(day);
+    if (!force && _summaryPending != null && _summaryRequestKey == key) {
+      return _summaryPending!;
+    }
+    final revision = ++_summaryGeneration;
+    final owner = _owner!, token = _token!;
+    // Keep a snapshot identified by its validated date while refreshing. The
+    // dashboard compares that date with its anchor before showing it. An
+    // explicit day switch clears it immediately, including after failed reads.
+    if (day != null && day != _summaryDate) {
+      dailySummary = null;
+      _summaryDate = null;
+    }
+    _summaryRequestKey = key;
     summaryLoading = true;
     summaryError = null;
     _notify();
-    return _summaryPending = _loadSummary(revision, g);
+    if (!_current(_generation) || revision != _summaryGeneration) {
+      return Future.value();
+    }
+    return _summaryPending = _loadSummary(revision, day, owner, token);
   }
 
   void clearPendingManual() {
@@ -1034,11 +1058,39 @@ class MealStore extends ChangeNotifier {
     changed();
   }
 
-  Future<void> _loadSummary(int revision, int g) async {
-    bool current() => _current(g) && revision == _summaryGeneration;
+  Future<void> _loadSummary(
+    int revision,
+    DateTime? requestedDay,
+    int owner,
+    String token,
+  ) async {
+    // Draft discard increments _generation too. Summary identity belongs to the
+    // session/day instead and must still settle after an unrelated discard.
+    bool current() {
+      if (_disposed ||
+          revision != _summaryGeneration ||
+          !_auth.isAuthenticated ||
+          _owner != owner ||
+          _token != token ||
+          _auth.token != token) {
+        return false;
+      }
+      if (_discardExpiredSummary()) {
+        _notify();
+        return false;
+      }
+      return true;
+    }
+
     try {
-      final value = await service.summary(brasiliaNow());
-      if (current()) dailySummary = value;
+      final value = await service.summary(requestedDay);
+      if (!current()) return;
+      final day = _validateSummary(value);
+      if (requestedDay != null && day != requestedDay) {
+        throw invalidRecordData();
+      }
+      dailySummary = value;
+      _summaryDate = day;
     } catch (e) {
       if (current()) summaryError = _message(e);
     } finally {
@@ -1048,6 +1100,62 @@ class MealStore extends ChangeNotifier {
         _notify();
       }
     }
+  }
+
+  bool _discardExpiredSummary() {
+    final now = _summaryClock().toUtc().subtract(const Duration(hours: 3));
+    final day = recordDay(now);
+    final changed = _summaryObservedDay != null && _summaryObservedDay != day;
+    _summaryObservedDay = day;
+    if (!changed) return false;
+    ++_summaryGeneration;
+    dailySummary = null;
+    _summaryDate = null;
+    _summaryRequestKey = null;
+    _summaryPending = null;
+    summaryLoading = false;
+    summaryError =
+        'O dia mudou. Atualize o resumo de alimentação para continuar.';
+    return true;
+  }
+
+  DateTime _validateSummary(Json value) {
+    final date = value['data'];
+    if (date is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) {
+      throw invalidRecordData();
+    }
+    final day = DateTime.tryParse('${date}T00:00:00Z');
+    if (day == null || day.year < 1 || recordDate(day) != date) {
+      throw invalidRecordData();
+    }
+    recordInt(value, 'quantidadeRegistros');
+    if (value['totais'] is! List ||
+        value['totaisCompletos'] is! bool ||
+        value['possuiEstimativas'] is! bool) {
+      throw invalidRecordData();
+    }
+    final codes = <String>{};
+    for (final total in mealObjects(value['totais'])) {
+      final nutrient = MealNutrient(total);
+      final code = total['codigo'];
+      final unit = total['unidade'];
+      final amount = total['quantidade'];
+      if (code is! String ||
+          code.trim().isEmpty ||
+          !codes.add(nutrient.code) ||
+          unit is! String ||
+          unit.trim().isEmpty ||
+          total['nome'] is! String ||
+          total['completo'] is! bool ||
+          total['possuiTrace'] is! bool ||
+          amount != null &&
+              (amount is! num || !amount.isFinite || amount < 0) ||
+          mealNutrients.containsKey(nutrient.code) &&
+              mealNutrients[nutrient.code]!.$2 != unit) {
+        throw invalidRecordData();
+      }
+    }
+    return day;
   }
 
   Future<void> _refreshAfterMutation() async {

@@ -1,4 +1,7 @@
 import 'dart:io';
+import '../http/api_request_context.dart';
+
+enum ApiErrorOrigin { api, transport, unexpectedResponse, local }
 
 enum ApiErrorType {
   validation,
@@ -6,6 +9,7 @@ enum ApiErrorType {
   forbidden,
   notFound,
   conflict,
+  rateLimited,
   server,
   timeout,
   connection,
@@ -22,6 +26,8 @@ class ApiException implements Exception {
     this.headers = const {},
     this.code,
     this.payload,
+    this.origin = ApiErrorOrigin.local,
+    this.request,
   });
   final ApiErrorType type;
   final String message;
@@ -30,6 +36,35 @@ class ApiException implements Exception {
   final Map<String, String> headers;
   final String? code;
   final Object? payload;
+  final ApiErrorOrigin origin;
+  final ApiRequestContext? request;
+
+  bool isApiNotFound(String expectedCode) =>
+      origin == ApiErrorOrigin.api && statusCode == 404 && code == expectedCode;
+
+  bool get uncertainWrite =>
+      origin == ApiErrorOrigin.unexpectedResponse ||
+      code == 'endpoint_not_found' ||
+      switch (type) {
+        ApiErrorType.timeout ||
+        ApiErrorType.connection ||
+        ApiErrorType.invalidResponse ||
+        ApiErrorType.server ||
+        ApiErrorType.unknown => true,
+        _ => false,
+      };
+
+  ApiException withRequest(ApiRequestContext value) => ApiException(
+    type: type,
+    message: message,
+    statusCode: statusCode,
+    technicalError: technicalError,
+    headers: headers,
+    code: code,
+    payload: payload,
+    origin: origin,
+    request: request ?? value,
+  );
 
   DateTime? retryAt([DateTime? now]) {
     final value = headers['retry-after'];
@@ -46,5 +81,6 @@ class ApiException implements Exception {
   }
 
   @override
-  String toString() => 'ApiException($type, $statusCode): $message';
+  String toString() =>
+      'ApiException($type, $statusCode, $code, ${request?.id})';
 }

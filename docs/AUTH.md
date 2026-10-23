@@ -4,6 +4,11 @@ O acesso continua obrigatório. A conta e o histórico pertencem ao Identity da
 API; o SDK Firebase não é uma sessão MoveMind. Cadastro, senha, confirmação e
 Google concluem pela mesma persistência segura e pelo mesmo onboarding.
 
+Falha temporária ao validar uma sessão salva conserva a credencial e oferece
+nova tentativa, mantendo o acesso bloqueado. **Ir para o login** a remove por
+escolha explícita; expiração e 401 continuam encerrando a sessão. Mensagens e
+confirmações seguem o [padrão compartilhado](FEEDBACK.md).
+
 ## Organização
 
 - `AuthStore` mantém sessão, operação atual e etapas `login`, `register`,

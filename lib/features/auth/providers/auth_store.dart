@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
 import '../../../core/storage/session_storage.dart';
 import '../data/auth_service.dart';
 import '../data/auth_challenge_storage.dart';
@@ -10,6 +11,7 @@ import '../models/user_model.dart';
 
 enum AuthStatus {
   initializing,
+  initializationFailed,
   unauthenticated,
   authenticating,
   authenticated,
@@ -32,14 +34,17 @@ class AuthStore extends ChangeNotifier {
     required SessionStorage sessionStorage,
     AuthChallengeStorage? challengeStorage,
     GoogleAuthService? googleService,
+    DateTime Function()? clock,
   }) : _authService = authService,
        _sessionStorage = sessionStorage,
        _challengeStorage = challengeStorage,
-       _googleService = googleService;
+       _googleService = googleService,
+       _clock = clock ?? DateTime.now;
   final AuthService _authService;
   final SessionStorage _sessionStorage;
   final AuthChallengeStorage? _challengeStorage;
   final GoogleAuthService? _googleService;
+  final DateTime Function() _clock;
   AuthStatus _status = AuthStatus.initializing;
   AuthStep _step = AuthStep.login;
   String? _token;
@@ -71,6 +76,12 @@ class AuthStore extends ChangeNotifier {
   List<String> get roles => _sessionInfo?.roles ?? _userRoles;
   String? get errorMessage => _errorMessage;
   String? get notice => _notice;
+  bool consumeNotice(String expected) {
+    if (_notice != expected) return false;
+    _notice = null;
+    return true;
+  }
+
   AuthChallenge? get challenge => _challenge;
   String? get linkEmail => _linkEmail;
   AccessMethods? get methods => _methods;
@@ -97,8 +108,16 @@ class AuthStore extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
-    if (_status != AuthStatus.initializing || _busy) return;
+    if ((_status != AuthStatus.initializing &&
+            _status != AuthStatus.initializationFailed) ||
+        _busy) {
+      return;
+    }
+    final retry = _status == AuthStatus.initializationFailed;
+    _status = AuthStatus.initializing;
+    _errorMessage = null;
     _busy = true;
+    if (retry) _notify();
     final generation = ++_generation;
     try {
       final stored = await _serialize(_sessionStorage.read);
@@ -113,7 +132,7 @@ class AuthStore extends ChangeNotifier {
         _notify();
         return;
       }
-      if (!stored.expiresAt.isAfter(DateTime.now().toUtc())) {
+      if (!stored.expiresAt.isAfter(_clock().toUtc())) {
         await _clearSession(nextStatus: AuthStatus.sessionExpired);
         return;
       }
@@ -121,7 +140,8 @@ class AuthStore extends ChangeNotifier {
       _expiresAt = stored.expiresAt;
       final session = await _authService.validateSession();
       if (!_current(generation) || _status != AuthStatus.initializing) return;
-      if (!session.authenticated) {
+      if (!session.authenticated ||
+          !stored.expiresAt.isAfter(_clock().toUtc())) {
         await _clearSession(nextStatus: AuthStatus.sessionExpired);
         return;
       }
@@ -131,13 +151,24 @@ class AuthStore extends ChangeNotifier {
       _notify();
     } on ApiException catch (error) {
       if (_current(generation) && _status == AuthStatus.initializing) {
-        await _clearSession(errorMessage: error.message);
+        if (_expiresAt?.isAfter(_clock().toUtc()) == false ||
+            error.type == ApiErrorType.unauthorized ||
+            error.origin == ApiErrorOrigin.api &&
+                error.type == ApiErrorType.forbidden) {
+          await _clearSession(nextStatus: AuthStatus.sessionExpired);
+        } else {
+          _status = AuthStatus.initializationFailed;
+          _errorMessage = FailureMessages.message(
+            error,
+            operation: FailureOperation.restoreSession,
+          );
+        }
       }
     } catch (_) {
       if (_current(generation) && _status == AuthStatus.initializing) {
-        await _clearSession(
-          errorMessage: 'Nao foi possivel validar sua sessao. Entre novamente.',
-        );
+        _status = AuthStatus.initializationFailed;
+        _errorMessage =
+            'Não foi possível acessar sua sessão agora. Tente novamente.';
       }
     } finally {
       if (_current(generation)) {
@@ -197,8 +228,15 @@ class AuthStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<bool> _run(Future<void> Function(int generation) action) async {
-    if (isLoading || _status == AuthStatus.sessionExpired) return false;
+  Future<bool> _run(
+    Future<void> Function(int generation) action, {
+    FailureOperation operation = FailureOperation.general,
+  }) async {
+    if (isLoading ||
+        _status == AuthStatus.sessionExpired ||
+        _status == AuthStatus.initializationFailed) {
+      return false;
+    }
     final generation = ++_generation;
     _busy = true;
     _errorMessage = null;
@@ -229,14 +267,14 @@ class AuthStore extends ChangeNotifier {
         _linkEmail = null;
         _step = AuthStep.login;
       }
-      _errorMessage =
-          error.type == ApiErrorType.unauthorized && error.code == null
-          ? 'Credenciais invalidas.'
-          : error.message;
+      _errorMessage = FailureMessages.message(error, operation: operation);
       return false;
     } catch (_) {
       if (_current(generation)) {
-        _errorMessage = 'Não foi possível concluir. Tente novamente.';
+        _errorMessage = FailureMessages.message(
+          StateError('operation'),
+          operation: operation,
+        );
       }
       return false;
     } finally {
@@ -272,6 +310,7 @@ class AuthStore extends ChangeNotifier {
         await _complete(result, g, link: _pendingGoogleToken != null);
       }
     },
+    operation: FailureOperation.signIn,
   );
 
   Future<bool> register({
@@ -288,7 +327,7 @@ class AuthStore extends ChangeNotifier {
     _challenge = pending;
     _step = AuthStep.confirmEmail;
     await _persistChallenge(g);
-  });
+  }, operation: FailureOperation.register);
 
   Future<bool> confirmEmail(String code) => _run((g) async {
     if (_challenge == null) return;
@@ -308,7 +347,7 @@ class AuthStore extends ChangeNotifier {
     _challenge = pending;
     if (!recovery) await _persistChallenge(g);
     _notice = 'Código solicitado. Confira também a pasta de spam.';
-  });
+  }, operation: FailureOperation.requestCode);
 
   Future<bool> forgotPassword(String email) => _run((g) async {
     final pending = await _authService.forgotPassword(email);
@@ -320,7 +359,7 @@ class AuthStore extends ChangeNotifier {
     _linkEmail = null;
     _notice =
         'Se houver uma conta disponível, enviaremos um código para este e-mail.';
-  });
+  }, operation: FailureOperation.requestCode);
 
   Future<bool> resetPassword(String code, String password) => _run((g) async {
     if (_challenge == null) return;
@@ -373,7 +412,7 @@ class AuthStore extends ChangeNotifier {
         }
         rethrow;
       }
-    });
+    }, operation: FailureOperation.google);
     return success && !cancelled;
   }
 
@@ -400,8 +439,7 @@ class AuthStore extends ChangeNotifier {
       );
     }
     if (!_current(generation)) return;
-    if (session.token.isEmpty ||
-        !session.expiresAt.isAfter(DateTime.now().toUtc())) {
+    if (session.token.isEmpty || !session.expiresAt.isAfter(_clock().toUtc())) {
       throw const ApiException(
         type: ApiErrorType.invalidResponse,
         message: 'A API retornou uma sessão inválida.',
@@ -417,9 +455,14 @@ class AuthStore extends ChangeNotifier {
         await _challengeStorage?.clear();
       });
     } catch (_) {
-      await _serialize(_sessionStorage.clear);
+      try {
+        await _serialize(() async {
+          if (_current(generation)) await _sessionStorage.clear();
+        });
+      } catch (_) {}
       throw const ApiException(
         type: ApiErrorType.unknown,
+        code: 'session_storage_failed',
         message:
             'Não foi possível salvar sua sessão com segurança. Tente entrar novamente.',
       );

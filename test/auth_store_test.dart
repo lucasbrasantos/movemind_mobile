@@ -148,11 +148,10 @@ void main() {
     expect(store.isAuthenticated, isFalse);
   });
 
-  test('rejected or unreachable session clears local authentication', () async {
+  test('rejected session clears local authentication', () async {
     for (final (response, expectedStatus) in <(http.Response, AuthStatus)>[
       (http.Response('', 401), AuthStatus.sessionExpired),
       (http.Response('<html>not json</html>', 401), AuthStatus.sessionExpired),
-      (http.Response('', 503), AuthStatus.unauthenticated),
     ]) {
       final storage = MemorySessionStorage()
         ..value = StoredSession(

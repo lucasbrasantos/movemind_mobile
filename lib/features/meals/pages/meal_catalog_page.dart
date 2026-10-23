@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
-import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
 import '../models/nutrition_models.dart';
 import '../providers/meal_store.dart';
 import '../widgets/nutrition_widgets.dart';
@@ -92,9 +92,11 @@ class _MealCatalogPageState extends State<MealCatalogPage> {
     } catch (e) {
       if (mounted && generation == _generation) {
         setState(
-          () => _error = e is ApiException
-              ? e.message
-              : 'Não foi possível buscar alimentos.',
+          () => _error = FailureMessages.message(
+            e,
+            operation: FailureOperation.load,
+            subject: 'os alimentos',
+          ),
         );
       }
     } finally {
@@ -160,9 +162,11 @@ class _MealCatalogPageState extends State<MealCatalogPage> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => _error = e is ApiException
-              ? e.message
-              : 'Não foi possível abrir o alimento.',
+          () => _error = FailureMessages.message(
+            e,
+            operation: FailureOperation.load,
+            subject: 'o alimento',
+          ),
         );
       }
     } finally {

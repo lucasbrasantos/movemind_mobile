@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../../shared/widgets/app_feedback.dart';
 import '../../records/models/record_models.dart';
 import '../../records/widgets/record_date_time_field.dart';
 import '../providers/meal_store.dart';
@@ -253,8 +254,13 @@ class _MealReviewPageState extends State<MealReviewPage> {
           onPressed: disabled
               ? null
               : () async {
+                  final editing = store.editing;
                   final value = await store.confirm();
                   if (context.mounted && value != null && !store.hasDraft) {
+                    AppFeedback.show(
+                      context,
+                      editing ? 'Refeição atualizada.' : 'Refeição registrada.',
+                    );
                     Navigator.pushReplacementNamed(
                       context,
                       AppRoutes.mealDetail,

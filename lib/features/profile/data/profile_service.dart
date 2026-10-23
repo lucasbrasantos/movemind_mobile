@@ -1,4 +1,3 @@
-import '../../../core/errors/api_exception.dart';
 import '../../../core/http/api_client.dart';
 import '../../auth/models/user_model.dart';
 import '../models/profile_models.dart';
@@ -47,12 +46,7 @@ class ProfileService {
 
   Future<T> _get<T>(String path, T Function(Map<String, dynamic>) parse) async {
     final response = await _client.get(path);
-    return _parse(
-      response.isRequestSuccessful,
-      response.payload,
-      response.errorMessage,
-      parse,
-    );
+    return response.decodeObject(parse);
   }
 
   Future<T> _put<T>(
@@ -61,35 +55,6 @@ class ProfileService {
     T Function(Map<String, dynamic>) parse,
   ) async {
     final response = await _client.put(path, body: body);
-    return _parse(
-      response.isRequestSuccessful,
-      response.payload,
-      response.errorMessage,
-      parse,
-    );
-  }
-
-  T _parse<T>(
-    bool success,
-    Object? payload,
-    String message,
-    T Function(Map<String, dynamic>) parse,
-  ) {
-    if (!success) {
-      throw ApiException(
-        type: ApiErrorType.validation,
-        message: message.isEmpty
-            ? 'Não foi possível concluir a operação.'
-            : message,
-      );
-    }
-    if (payload is! Map<String, dynamic>) throw invalidProfileData();
-    try {
-      return parse(payload);
-    } on ApiException {
-      rethrow;
-    } catch (_) {
-      throw invalidProfileData();
-    }
+    return response.decodeObject(parse);
   }
 }

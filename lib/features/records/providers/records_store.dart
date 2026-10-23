@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
 import '../../auth/providers/auth_store.dart';
 import '../../home/models/home_models.dart';
 import '../../sleep/data/sleep_service.dart';
@@ -351,22 +352,22 @@ class RecordsStore extends ChangeNotifier {
     } catch (error) {
       if (!_current(session)) return const RecordMutation();
       final uncertain =
-          creating &&
-          (error is! ApiException ||
-              switch (error.type) {
-                ApiErrorType.timeout ||
-                ApiErrorType.connection ||
-                ApiErrorType.invalidResponse ||
-                ApiErrorType.server ||
-                ApiErrorType.unknown => true,
-                _ => false,
-              });
-      return RecordMutation(
-        uncertain: uncertain,
-        error: uncertain
-            ? 'Não foi possível confirmar o registro. Ele pode ter sido salvo; consulte o histórico antes de enviar novamente.'
-            : _message(error, 'Não foi possível concluir a operação.'),
-      );
+          creating && (error is! ApiException || error.uncertainWrite);
+      final message = uncertain
+          ? 'Não foi possível confirmar o registro. Ele pode ter sido salvo; consulte o histórico antes de enviar novamente.'
+          : FailureMessages.message(
+              error,
+              operation: deleting
+                  ? FailureOperation.remove
+                  : FailureOperation.save,
+            );
+      if (deleting) {
+        // The notice may disappear; the unresolved operation stays discoverable
+        // in the history. Its retry action only reads the server.
+        feed(habit).error = message;
+        feed(habit).dirty = true;
+      }
+      return RecordMutation(uncertain: uncertain, error: message);
     } finally {
       if (_current(session)) {
         _busy.remove(key);
@@ -430,7 +431,7 @@ class RecordsStore extends ChangeNotifier {
   }
 
   String _message(Object error, String fallback) =>
-      error is ApiException ? error.message : '$fallback Tente novamente.';
+      FailureMessages.message(error);
   @override
   void dispose() {
     _disposed = true;

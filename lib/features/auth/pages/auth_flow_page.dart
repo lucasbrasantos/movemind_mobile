@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../../shared/widgets/app_feedback.dart';
 import '../providers/auth_store.dart';
 import '../widgets/auth_shell.dart';
 import '../widgets/auth_feedback.dart';
@@ -28,6 +29,7 @@ class _AuthFlowPageState extends State<AuthFlowPage> {
   }
 
   Future<void> _back() async {
+    AppFeedback.clear(context);
     await context.read<AuthStore>().cancelFlow();
     if (mounted && Navigator.canPop(context)) Navigator.pop(context);
   }

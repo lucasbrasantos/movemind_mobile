@@ -47,7 +47,7 @@ class _PrioritiesEditorPageState extends State<PrioritiesEditorPage> {
       return;
     }
     if (!_dirty) {
-      closeProfileEditor(context, null);
+      closeProfileEditor(context, null, saved: false);
       return;
     }
     setState(() {

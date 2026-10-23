@@ -3,6 +3,12 @@
 Etapa 2 implementada em Flutter, mantendo a prévia simulada separada. A API é a
 fonte de verdade para identificação, correspondências e cálculos nutricionais.
 
+Erros e confirmações seguem o [padrão compartilhado](FEEDBACK.md). Recuperação
+aceita ausência somente em envelope reconhecido e código específico:
+`meal_not_found`, `meal_request_not_found`, `meal_analysis_not_found` ou
+`meal_analysis_request_not_found`, conforme a consulta. Um 404 genérico ou de
+servidor antigo conserva a operação pendente, sem autorizar reenvio automático.
+
 ## Como avaliar
 
 1. Suba o backend e o banco de desenvolvimento. A migration existente deve estar

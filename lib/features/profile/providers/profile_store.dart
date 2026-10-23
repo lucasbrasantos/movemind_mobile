@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_store.dart';
 import '../data/profile_service.dart';
@@ -172,9 +172,10 @@ class ProfileStore extends ChangeNotifier {
       if (apply != null) _data = apply(_data!);
     } catch (error) {
       if (!_isCurrent(generation)) return false;
-      _saveError = error is ApiException
-          ? error.message
-          : 'Não foi possível salvar. Tente novamente.';
+      _saveError = FailureMessages.message(
+        error,
+        operation: FailureOperation.save,
+      );
       _isSaving = false;
       notifyListeners();
       return false;
@@ -208,12 +209,11 @@ class ProfileStore extends ChangeNotifier {
     return true;
   }
 
-  String _loadMessage(Object error) =>
-      error is ApiException &&
-          (error.type == ApiErrorType.connection ||
-              error.type == ApiErrorType.timeout)
-      ? 'Confira sua conexão e tente novamente.'
-      : 'Não foi possível carregar seu perfil. Tente novamente.';
+  String _loadMessage(Object error) => FailureMessages.message(
+    error,
+    operation: FailureOperation.load,
+    subject: 'seu perfil',
+  );
 
   @override
   void dispose() {

@@ -410,7 +410,12 @@ void main() {
       await tester.tap(find.text('Concluir configuração'));
       await tester.pumpAndSettle();
       expect(find.text('Etapa 4 de 4'), findsOneWidget);
-      expect(find.text('Falha ao salvar'), findsOneWidget);
+      expect(
+        find.text(
+          'Não foi possível salvar as alterações agora. Tente novamente.',
+        ),
+        findsOneWidget,
+      );
       expect(writes, hasLength(1));
       await tester.tap(find.text('Concluir configuração'));
       await tester.pumpAndSettle();

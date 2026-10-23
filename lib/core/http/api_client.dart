@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-
 import 'package:http/http.dart' as http;
-
+import 'package:uuid/uuid.dart';
 import '../errors/api_exception.dart';
+import 'api_diagnostics.dart';
+import 'api_request_context.dart';
 import 'api_response.dart';
 
 typedef TokenProvider = String? Function();
@@ -17,17 +18,31 @@ class ApiClient {
     required TokenProvider tokenProvider,
     required UnauthorizedHandler onUnauthorized,
     http.Client? httpClient,
+    ApiDiagnosticLogger? diagnosticLogger,
+    DateTime Function()? clock,
+    String Function()? requestIdFactory,
   }) : _baseUrl = baseUrl,
        _timeout = timeout,
        _tokenProvider = tokenProvider,
        _onUnauthorized = onUnauthorized,
-       _httpClient = httpClient ?? http.Client();
-
+       _httpClient = httpClient ?? http.Client(),
+       _logger = diagnosticLogger ?? _debugFailure,
+       _clock = clock ?? DateTime.now,
+       _requestId = requestIdFactory ?? const Uuid().v4;
   final String _baseUrl;
   final Duration _timeout;
   final TokenProvider _tokenProvider;
   final UnauthorizedHandler _onUnauthorized;
   final http.Client _httpClient;
+  final ApiDiagnosticLogger _logger;
+  final DateTime Function() _clock;
+  final String Function() _requestId;
+  final Map<String, DateTime> _cooldowns = {};
+  String? _cooldownSession;
+
+  static void _debugFailure(ApiDiagnostic event) {
+    if (event.type != null) debugApiDiagnostic(event);
+  }
 
   Future<ApiResponse<dynamic>> get(String path) => _send('GET', path);
   Future<ApiResponse<dynamic>> post(
@@ -45,7 +60,6 @@ class ApiClient {
   Future<ApiResponse<dynamic>> put(String path, {Map<String, dynamic>? body}) =>
       _send('PUT', path, body: body);
   Future<ApiResponse<dynamic>> delete(String path) => _send('DELETE', path);
-
   Future<ApiResponse<dynamic>> multipart(
     String path, {
     required Map<String, String> fields,
@@ -63,14 +77,64 @@ class ApiClient {
     bool authenticated = true,
     String? bearer,
   }) async {
-    final token = authenticated ? (bearer ?? _tokenProvider())?.trim() : null;
+    final identity = _tokenProvider()?.trim();
+    if (_cooldownSession != identity) {
+      _cooldowns.clear();
+      _cooldownSession = identity;
+    }
+    final token = authenticated ? (bearer ?? identity)?.trim() : null;
     final hasToken = token != null && token.isNotEmpty;
-    final headers = <String, String>{'Accept': 'application/json'};
-    if (body != null) headers['Content-Type'] = 'application/json';
-    if (hasToken) headers['Authorization'] = 'Bearer $token';
+    final id = _requestId();
+    final elapsed = Stopwatch()..start();
+    Uri? uri;
+    int? status;
+    Map<String, String> responseHeaders = const {};
+    ApiRequestContext context() => ApiRequestContext(
+      id: _validId(responseHeaders['x-request-id']) ?? id,
+      method: method,
+      route: _safeRoute(uri?.path ?? path.split('?').first),
+      server: uri == null ? null : '${uri.scheme}://${uri.host}:${uri.port}',
+      elapsedMilliseconds: elapsed.elapsedMilliseconds,
+    );
+    String? key;
+    void diagnose({ApiException? error}) {
+      try {
+        _logger(
+          ApiDiagnostic(
+            context(),
+            status: status ?? error?.statusCode,
+            type: error?.type,
+            origin: error?.origin,
+            code: error?.code,
+          ),
+        );
+      } catch (_) {}
+    }
 
     try {
-      final uri = _buildUri(path);
+      uri = _buildUri(path);
+      key = '$method ${uri.path}';
+      final now = _clock().toUtc();
+      _cooldowns.removeWhere((_, until) => !until.isAfter(now));
+      final until = _cooldowns[key];
+      if (until != null) {
+        throw ApiException(
+          type: ApiErrorType.rateLimited,
+          message: 'Aguarde antes de tentar novamente.',
+          statusCode: 429,
+          code: 'retry_wait',
+          headers: {
+            'retry-after':
+                '${(until.difference(now).inMilliseconds / 1000).ceil()}',
+          },
+        );
+      }
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        'X-Request-ID': id,
+      };
+      if (body != null) headers['Content-Type'] = 'application/json';
+      if (hasToken) headers['Authorization'] = 'Bearer $token';
       if (_isNgrokHost(uri.host)) {
         headers['ngrok-skip-browser-warning'] = 'true';
       }
@@ -85,70 +149,86 @@ class ApiClient {
         request = jsonRequest;
       }
       request.headers.addAll(headers);
-      // A response can stall after its headers arrive. Bound the full exchange
-      // so record forms can report an unconfirmed write instead of hanging.
       final response = await (() async {
         final streamed = await _httpClient.send(request);
         return http.Response.fromStream(streamed);
       })().timeout(timeout ?? _timeout);
-      return await _handleResponse(
+      status = response.statusCode;
+      responseHeaders = Map.unmodifiable(
+        response.headers.map(
+          (key, value) => MapEntry(key.toLowerCase(), value),
+        ),
+      );
+      final value = await _handleResponse(
         response,
+        headers: responseHeaders,
         sentToken: hasToken ? token : null,
+        request: context(),
       );
-    } on ApiException {
-      rethrow;
-    } on TimeoutException catch (error) {
-      throw ApiException(
-        type: ApiErrorType.timeout,
-        message: 'A API demorou para responder. Tente novamente.',
-        technicalError: error,
-      );
-    } on SocketException catch (error) {
-      throw ApiException(
-        type: ApiErrorType.connection,
-        message: 'Nao foi possivel conectar ao servidor.',
-        technicalError: error,
-      );
-    } on http.ClientException catch (error) {
-      throw ApiException(
-        type: ApiErrorType.connection,
-        message: 'Nao foi possivel conectar ao servidor.',
-        technicalError: error,
-      );
-    } on FormatException catch (error) {
-      throw ApiException(
-        type: ApiErrorType.invalidResponse,
-        message: 'A API retornou uma resposta invalida.',
-        technicalError: error,
-      );
-    } catch (error) {
-      throw ApiException(
-        type: ApiErrorType.unknown,
-        message: 'Ocorreu um erro inesperado. Tente novamente.',
-        technicalError: error,
-      );
+      diagnose();
+      return value;
+    } catch (cause) {
+      final ApiException error;
+      if (cause is ApiException) {
+        error = cause.withRequest(context());
+      } else {
+        final type = switch (cause) {
+          TimeoutException() => ApiErrorType.timeout,
+          SocketException() ||
+          http.ClientException() ||
+          HandshakeException() => ApiErrorType.connection,
+          FormatException() => ApiErrorType.invalidResponse,
+          _ => ApiErrorType.unknown,
+        };
+        error = ApiException(
+          type: type,
+          origin:
+              type == ApiErrorType.connection || type == ApiErrorType.timeout
+              ? ApiErrorOrigin.transport
+              : ApiErrorOrigin.unexpectedResponse,
+          message: _defaultMessage(status),
+          statusCode: status,
+          headers: responseHeaders,
+          technicalError: cause,
+          request: context(),
+        );
+      }
+      if (error.type == ApiErrorType.rateLimited &&
+          key != null &&
+          error.origin != ApiErrorOrigin.local) {
+        final until = error.retryAt(_clock());
+        if (until != null && until.isAfter(_clock().toUtc())) {
+          if (_cooldowns.length >= 128) _cooldowns.clear();
+          _cooldowns[key] = until;
+        }
+      }
+      diagnose(error: error);
+      throw error;
     }
   }
 
-  Uri _buildUri(String path) {
-    final normalizedPath = path.startsWith('/') ? path : '/$path';
-    return Uri.parse('$_baseUrl$normalizedPath');
-  }
-
-  static bool _isNgrokHost(String host) {
-    final normalized = host.toLowerCase();
-    return const [
-      'ngrok-free.dev',
-      'ngrok-free.app',
-      'ngrok.dev',
-      'ngrok.app',
-      'ngrok.io',
-    ].any((domain) => normalized.endsWith('.$domain'));
-  }
+  Uri _buildUri(String path) =>
+      Uri.parse('$_baseUrl${path.startsWith('/') ? path : '/$path'}');
+  static bool _isNgrokHost(String host) => const [
+    'ngrok-free.dev',
+    'ngrok-free.app',
+    'ngrok.dev',
+    'ngrok.app',
+    'ngrok.io',
+  ].any((domain) => host.toLowerCase().endsWith('.$domain'));
+  static String? _validId(String? value) =>
+      value != null &&
+          RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+          ).hasMatch(value)
+      ? value
+      : null;
 
   Future<ApiResponse<dynamic>> _handleResponse(
     http.Response response, {
     required String? sentToken,
+    required Map<String, String> headers,
+    required ApiRequestContext request,
   }) async {
     if (response.statusCode == 204) {
       return ApiResponse<dynamic>(
@@ -157,94 +237,138 @@ class ApiClient {
         errorMessage: '',
         showSuccessMessage: false,
         statusCode: 204,
-        headers: Map.unmodifiable(response.headers),
+        headers: headers,
+        request: request,
       );
     }
-
-    // Um 401 só invalida a sessão que enviou o pedido. Uma resposta atrasada
-    // após troca de conta não pode expirar a sessão nova. O corpo pode até ser
-    // vazio ou malformado: a decisão depende do status e do Bearer atual.
+    // Invalidate only the session that actually sent this Bearer, even with a malformed body.
     if (response.statusCode == 401 &&
         sentToken != null &&
         _tokenProvider()?.trim() == sentToken) {
       await _onUnauthorized();
     }
-
     Map<String, dynamic>? json;
-    if (response.body.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        if (decoded is Map<String, dynamic>) json = decoded;
-      } on FormatException {
-        // Gateway/provider errors can return HTML. Preserve their status and
-        // Retry-After; only malformed successful JSON is a parsing failure.
-        if (response.statusCode >= 200 && response.statusCode < 300) rethrow;
-      }
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) json = decoded;
+    } on FormatException {
+      /* Non-JSON failures keep their HTTP status. */
     }
-
-    ApiResponse<dynamic>? envelope;
-    if (json != null && json.containsKey('isRequestSuccessful')) {
-      envelope = ApiResponse<dynamic>.fromJson(
-        json,
-        statusCode: response.statusCode,
-        headers: response.headers,
-      );
-    }
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (envelope == null) {
-        throw const ApiException(
-          type: ApiErrorType.invalidResponse,
-          message: 'A API retornou uma resposta invalida.',
-        );
-      }
-      return envelope;
-    }
+    final recognized =
+        json?['isRequestSuccessful'] is bool &&
+        json?['message'] is String &&
+        json?['errorMessage'] is String &&
+        json?['showSuccessMessage'] is bool &&
+        (json?['code'] == null ||
+            json?['code'] is String &&
+                RegExp(
+                  r'^[A-Za-z0-9_]{1,64}$',
+                ).hasMatch(json!['code'] as String));
+    final envelope = recognized
+        ? ApiResponse<dynamic>.fromJson(
+            json!,
+            statusCode: response.statusCode,
+            headers: headers,
+            request: request,
+            onInvalidPayload: (error) {
+              try {
+                _logger(
+                  ApiDiagnostic(
+                    request,
+                    status: response.statusCode,
+                    type: error.type,
+                    origin: error.origin,
+                    code: error.code,
+                  ),
+                );
+              } catch (_) {}
+            },
+          )
+        : null;
+    final httpSuccess = response.statusCode >= 200 && response.statusCode < 300;
+    if (httpSuccess && envelope?.isRequestSuccessful == true) return envelope!;
+    final origin = recognized
+        ? ApiErrorOrigin.api
+        : ApiErrorOrigin.unexpectedResponse;
+    final type = httpSuccess
+        ? (envelope == null
+              ? ApiErrorType.invalidResponse
+              : ApiErrorType.validation)
+        : _mapErrorType(response.statusCode);
+    final businessMessage = envelope?.errorMessage.trim();
     throw ApiException(
-      type: _mapErrorType(response.statusCode),
-      message: _extractMessage(json, envelope, response.statusCode),
+      type: type,
+      origin: origin,
+      message:
+          recognized &&
+              response.statusCode < 500 &&
+              businessMessage?.isNotEmpty == true
+          ? businessMessage!
+          : _defaultMessage(response.statusCode),
       statusCode: response.statusCode,
-      headers: Map.unmodifiable(response.headers),
+      headers: headers,
       code: envelope?.code,
       payload: envelope?.payload,
+      request: request,
     );
   }
 
-  String _extractMessage(
-    Map<String, dynamic>? json,
-    ApiResponse<dynamic>? envelope,
-    int statusCode,
-  ) {
-    if (envelope != null) {
-      final value = envelope.errorMessage.isNotEmpty
-          ? envelope.errorMessage
-          : envelope.message;
-      if (value.isNotEmpty) return value;
-    }
-    final detail = json?['detail'];
-    if (detail is String && detail.isNotEmpty) return detail;
-    final title = json?['title'];
-    if (title is String && title.isNotEmpty) return title;
-    return _defaultMessage(statusCode);
-  }
-
-  ApiErrorType _mapErrorType(int statusCode) => switch (statusCode) {
-    400 => ApiErrorType.validation,
+  static ApiErrorType _mapErrorType(int status) => switch (status) {
+    400 || 422 => ApiErrorType.validation,
     401 => ApiErrorType.unauthorized,
     403 => ApiErrorType.forbidden,
     404 => ApiErrorType.notFound,
     409 => ApiErrorType.conflict,
+    429 => ApiErrorType.rateLimited,
     >= 500 => ApiErrorType.server,
     _ => ApiErrorType.unknown,
   };
-
-  String _defaultMessage(int statusCode) => switch (statusCode) {
-    400 => 'Verifique os dados informados.',
-    401 => 'Credenciais invalidas ou sessao expirada.',
-    403 => 'Voce nao tem permissao para esta operacao.',
-    404 => 'Recurso nao encontrado.',
-    409 => 'A operacao conflita com o estado atual.',
+  static String _defaultMessage(int? status) => switch (status) {
+    400 || 422 => 'Confira os dados e tente novamente.',
+    401 => 'Sua sessão não está disponível. Entre novamente.',
+    403 => 'Esta ação não está permitida para sua conta.',
+    409 => 'As informações mudaram. Atualize os dados antes de continuar.',
     429 => 'Muitas solicitações. Aguarde antes de tentar novamente.',
-    >= 500 => 'O servidor encontrou um erro. Tente novamente.',
-    _ => 'Nao foi possivel concluir a operacao.',
+    _ => 'Não foi possível concluir agora. Tente novamente em instantes.',
   };
+  static String _safeRoute(String path) {
+    const known = {
+      'api',
+      'v1',
+      'auth',
+      'login',
+      'register',
+      'session',
+      'email',
+      'confirm',
+      'resend',
+      'password',
+      'forgot',
+      'reset',
+      'google',
+      'link',
+      'me',
+      'metodos-acesso',
+      'perfil-saude',
+      'prioridades',
+      'metas',
+      'agua',
+      'sono',
+      'registros',
+      'refeicoes',
+      'resumo-diario',
+      'resumo',
+      'requisicoes',
+      'analises',
+      'reprocessar',
+      'alimentos',
+      'alternativas',
+      'foto',
+      'previa',
+      'usuarios',
+      'server',
+      'ping',
+    };
+    return '/${path.split('/').where((part) => part.isNotEmpty).map((part) => known.contains(part) ? part : ':value').join('/')}';
+  }
 }

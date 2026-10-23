@@ -66,7 +66,7 @@ void main() {
       rig.service.saveError = mealTimeout;
       await rig.store.confirm();
       final frozen = cloneMeal(rig.store.draft!.frozen!);
-      rig.service.lookupError = mealMissing;
+      rig.service.lookupError = mealRequestMissing;
       rig.service.saveError = null;
       await rig.store.retryOperation();
       expect(rig.service.saves, 2);
@@ -424,6 +424,7 @@ void main() {
       await rig.manual();
       rig.service.saveError = const ApiException(
         type: ApiErrorType.conflict,
+        origin: ApiErrorOrigin.api,
         statusCode: 409,
         message: 'Análise expirou',
       );
@@ -448,7 +449,8 @@ void main() {
       rig.service.analysisValue = analysisTestPayload(state: 6);
       await rig.photo();
       rig.service.retryError = const ApiException(
-        type: ApiErrorType.unknown,
+        type: ApiErrorType.rateLimited,
+        origin: ApiErrorOrigin.api,
         statusCode: 429,
         message: 'Quota',
         headers: {'retry-after': '60'},

@@ -5,6 +5,8 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/tonal_card.dart';
+import '../../../shared/widgets/app_feedback.dart';
+import '../../auth/providers/auth_store.dart';
 import '../../sleep/models/sleep_record.dart';
 import '../../water/models/water_record.dart';
 import '../../meals/models/nutrition_models.dart';
@@ -137,6 +139,9 @@ class _RecordsPageState extends State<RecordsPage> {
 
   Future<void> _delete(HabitRecord record) async {
     final store = context.read<RecordsStore>();
+    final auth = context.read<AuthStore>();
+    final token = auth.token;
+    bool current() => mounted && auth.isAuthenticated && auth.token == token;
     if (store.isBusy(record.habit, record.id)) return;
     final description = record is WaterRecord
         ? '${record.volumeMl} mL em ${recordDateLabel(record.dateTime)} às ${recordHourLabel(record.dateTime)}'
@@ -158,37 +163,40 @@ class _RecordsPageState extends State<RecordsPage> {
         ],
       ),
     );
-    if (!mounted || confirm != true) return;
+    if (!current() || confirm != true) return;
+    if (!mounted) return;
     if (record is MealNutrition) {
       final meals = context.read<MealStore>();
       await meals.restore();
       final removed = await meals.deleteMeal(record);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              removed
-                  ? 'Refeição excluída.'
-                  : meals.error ??
-                        'Consulte a operação pendente em Registrar → Refeição.',
-            ),
-          ),
+      if (mounted && current()) {
+        AppFeedback.show(
+          context,
+          removed
+              ? 'Refeição excluída.'
+              : meals.error ??
+                    'Consulte a operação pendente em Registrar → Refeição.',
+          kind: removed ? AppFeedbackKind.success : AppFeedbackKind.error,
+          isCurrent: current,
         );
       }
       return;
     }
     final result = await store.delete(record);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.confirmed
-              ? result.refreshPending
-                    ? 'Registro excluído. Atualização pendente.'
-                    : 'Registro excluído.'
-              : result.error ?? 'Não foi possível excluir o registro.',
-        ),
-      ),
+    if (!mounted || !current()) return;
+    AppFeedback.show(
+      context,
+      result.confirmed
+          ? result.refreshPending
+                ? 'Registro excluído. Atualização pendente.'
+                : 'Registro excluído.'
+          : result.error ?? 'Não foi possível excluir o registro.',
+      kind: !result.confirmed
+          ? AppFeedbackKind.error
+          : result.refreshPending
+          ? AppFeedbackKind.warning
+          : AppFeedbackKind.success,
+      isCurrent: current,
     );
   }
 

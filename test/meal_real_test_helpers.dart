@@ -19,8 +19,17 @@ import 'test_helpers.dart';
 Json cloneMeal(Json j) => mealObject(jsonDecode(jsonEncode(j)));
 const mealMissing = ApiException(
   type: ApiErrorType.notFound,
+  origin: ApiErrorOrigin.api,
+  code: 'meal_not_found',
   statusCode: 404,
   message: 'Não encontrado',
+);
+const mealRequestMissing = ApiException(
+  type: ApiErrorType.notFound,
+  origin: ApiErrorOrigin.api,
+  code: 'meal_request_not_found',
+  statusCode: 404,
+  message: 'Confirmação não encontrada.',
 );
 const mealTimeout = ApiException(
   type: ApiErrorType.timeout,
@@ -263,7 +272,7 @@ class FakeNutritionService extends MealService {
   @override
   Future<MealNutrition> byRequest(String id) async {
     if (lookupError != null) throw lookupError!;
-    if (saved == null) throw mealMissing;
+    if (saved == null) throw mealRequestMissing;
     return saved!;
   }
 
@@ -290,13 +299,14 @@ class FakeNutritionService extends MealService {
   }
 
   @override
-  Future<Json> summary(DateTime date) async {
+  Future<Json> summary([DateTime? date]) async {
     summaries++;
     return {
-      'data': recordDate(date),
+      'data': recordDate(date ?? brasiliaNow()),
       'quantidadeRegistros': saved == null ? 0 : 1,
       'totais': mealTestPayload()['totais'],
       'totaisCompletos': false,
+      'possuiEstimativas': false,
     };
   }
 
