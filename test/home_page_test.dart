@@ -1,4 +1,3 @@
-import 'meal_real_test_helpers.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -22,10 +21,18 @@ import 'package:movemind/features/auth/pages/session_expired_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
 import 'package:movemind/features/home/providers/home_store.dart';
-import 'package:movemind/features/home/widgets/home_summary.dart';
+import 'package:movemind/features/home/widgets/home_habit_cards.dart';
+import 'package:movemind/features/meals/providers/meal_store.dart';
+import 'package:movemind/features/meals/widgets/meal_home_summary.dart';
+import 'package:movemind/features/records/models/record_editor_outcome.dart';
+import 'package:movemind/features/records/models/record_models.dart';
+import 'package:movemind/features/records/models/record_review_request.dart';
 
+import 'meal_real_test_helpers.dart';
+import 'meals_test_helpers.dart';
 import 'test_helpers.dart';
 import 'profile_test_helpers.dart';
+import 'records_test_helpers.dart';
 
 Object _payload(
   http.Request request, {
@@ -51,6 +58,9 @@ Future<({AuthStore auth, HomeStore home})> _pump(
   Brightness brightness = Brightness.dark,
   bool protectedApp = false,
   bool settle = true,
+  _HomeNutritionService? nutrition,
+  ValueChanged<RouteSettings>? onRoute,
+  RecordEditorOutcome? routeResult,
   Future<http.Response> Function(http.Request)? handler,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -77,14 +87,27 @@ Future<({AuthStore auth, HomeStore home})> _pump(
     handler:
         handler ?? (request) async => jsonResponse(envelope(_payload(request))),
   );
+  final meals = MealStore(
+    service: nutrition ?? _HomeNutritionService(),
+    auth: auth,
+    storage: MemoryMealStorage(),
+    picker: TestMealPicker(),
+    normalizer: TestMealNormalizer(),
+    onMutation: () async {},
+  );
+  addTearDown(meals.dispose);
   await tester.pumpWidget(
     RepaintBoundary(
       key: const Key('home.capture'),
       child: AppProviders(
         appProvider: app,
         authStore: auth,
-        realMealStore: buildRealMealStore(auth),
+        realMealStore: meals,
         homeStore: home,
+        recordsStore: buildRecordsStore(
+          auth,
+          handler: (_) async => jsonResponse(envelope(recordPagePayload([]))),
+        ),
         profileStore: buildProfileStore(auth),
         child: protectedApp
             ? const MyApp()
@@ -104,6 +127,21 @@ Future<({AuthStore auth, HomeStore home})> _pump(
                   ),
                   child: child!,
                 ),
+                onGenerateRoute: (settings) {
+                  onRoute?.call(settings);
+                  return MaterialPageRoute<Object?>(
+                    settings: settings,
+                    builder: (context) => Scaffold(
+                      appBar: AppBar(title: const Text('Destino de teste')),
+                      body: Center(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(context, routeResult),
+                          child: const Text('Concluir'),
+                        ),
+                      ),
+                    ),
+                  );
+                },
                 home: const AppShell(),
               ),
       ),
@@ -172,6 +210,66 @@ Future<void> _pullToRefresh(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> _expectCompleteTapTargets(WidgetTester tester) async {
+  final originalSize = tester.view.physicalSize;
+  final controller = tester.widget<SingleChildScrollView>(
+    find.byKey(const Key('home.scroll')),
+  ).controller!;
+  try {
+    // O guideline mede os nós semânticos já recortados pelo viewport. Mantém
+    // largura/escala e expande só a altura para inspecionar cada alvo inteiro,
+    // sem confundir um botão parcialmente rolado com um controle menor que 48dp.
+    tester.view.physicalSize = Size(
+      originalSize.width,
+      originalSize.height + controller.position.maxScrollExtent.ceil() + 1,
+    );
+    controller.jumpTo(0);
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    expect(tester.takeException(), isNull);
+  } finally {
+    tester.view.physicalSize = originalSize;
+    await tester.pumpAndSettle();
+  }
+}
+
+class _HomeNutritionService extends FakeNutritionService {
+  _HomeNutritionService({Map<String, dynamic>? value})
+    : value =
+          value ??
+          {
+            'quantidadeRegistros': 1,
+            'totais': mealTestPayload()['totais'],
+            'totaisCompletos': true,
+            'possuiEstimativas': false,
+          };
+
+  Map<String, dynamic> value;
+  Object? summaryError;
+
+  @override
+  Future<Map<String, dynamic>> summary([DateTime? date]) async {
+    summaries++;
+    if (summaryError != null) throw summaryError!;
+    return {...value, 'data': recordDate(date ?? DateTime.utc(2026, 10, 2))};
+  }
+}
+
+class _SavedRecord implements HabitRecord {
+  const _SavedRecord(this.habit);
+  @override
+  final RecordHabit habit;
+  @override
+  int get id => 123;
+  @override
+  int get origin => 1;
+  @override
+  String? get notes => null;
+  @override
+  DateTime get dateTime => DateTime.utc(2026, 10, 2, 12);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -209,119 +307,67 @@ void main() {
   );
 
   testWidgets(
-    'real summary values and name replace mockup numbers; hero opens the summary',
+    'three independent summaries replace the repeated hero composition',
     (tester) async {
       final result = await _pump(tester);
       expect(result.home.status, HomeStatus.ready);
       expect(find.text('Olá, Cris'), findsOneWidget);
       expect(find.text('Hoje, 2 de outubro'), findsOneWidget);
-      expect(find.text('1,69 L'), findsNWidgets(2));
-      expect(find.text('6 h 45 min'), findsNWidgets(2));
-      expect(find.text('64%'), findsNothing);
-      expect(find.text('3 de 5 ações essenciais'), findsNothing);
+      expect(find.byType(HomeWaterCard), findsOneWidget);
+      expect(find.byType(HomeSleepCard), findsOneWidget);
+      expect(find.byType(MealHomeSummary), findsOneWidget);
+      expect(find.text('1,69 L'), findsOneWidget);
+      expect(find.text('6 h 45 min'), findsOneWidget);
+      expect(find.text('Ver resumo de hoje'), findsNothing);
+      expect(find.text('Resumo de hoje'), findsNothing);
+      expect(find.text('Ver insights'), findsNothing);
+    expect(find.text('Referência padrão'), findsNothing);
+    expect(find.text('Meta com referência padrão'), findsNothing);
+    expect(find.text('Meta configurada'), findsNothing);
+      expect(find.byKey(const Key('home.pending.Mais')), findsNothing);
       expect(find.byType(TextFormField), findsNothing);
-      await tester.tap(find.text('Ver resumo de hoje'));
-      await tester.pumpAndSettle();
-      final scroll = tester.widget<SingleChildScrollView>(
-        find.byKey(const Key('home.scroll')),
+      expect(
+        tester.getTopLeft(find.byKey(const Key('home.water.card'))).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const Key('home.sleep.card'))).dy,
+        ),
       );
-      expect(scroll.controller!.offset, greaterThan(0));
-      expect(find.text('1,69 L de 2,3 L no período'), findsOneWidget);
-      expect(find.text('6 h 45 min de 8 h no período'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('home.sleep.card'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('home.meal.card'))).dy),
+      );
       expect(tester.takeException(), isNull);
     },
   );
 
-  for (final type in ['agua', 'sono']) {
-    testWidgets(
-      '$type priority controls presence of quick cards and summaries',
-      (tester) async {
-        await _pump(
-          tester,
-          handler: (request) async =>
-              jsonResponse(envelope(_payload(request, priorities: [type]))),
-        );
-        expect(find.byKey(Key('home.quick.$type')), findsOneWidget);
-        expect(
-          find.byKey(Key('home.quick.${type == 'agua' ? 'sono' : 'agua'}')),
-          findsNothing,
-        );
-        expect(
-          find.text(type == 'agua' ? 'Sono iniciado hoje' : 'Água hoje'),
-          findsNothing,
-        );
-        expect(find.text('Sugestões para começar'), findsNothing);
-      },
-    );
-  }
-
-  testWidgets('unconfigured priorities show clearly identified suggestions', (
-    tester,
-  ) async {
-    final methods = <String>[];
-    await _pump(
+  for (final priorities in [
+    <String>[],
+    ['agua'],
+    ['sono'],
+  ]) {
+    testWidgets('priorities $priorities do not hide any Home domain', (
       tester,
-      handler: (request) async {
-        methods.add(request.method);
-        return jsonResponse(envelope(_payload(request, priorities: [])));
-      },
-    );
-    expect(find.text('Sugestões para começar'), findsOneWidget);
-    expect(find.text('Sugestão'), findsNWidgets(2));
-    expect(find.byKey(const Key('home.quick.agua')), findsOneWidget);
-    expect(find.byKey(const Key('home.quick.sono')), findsOneWidget);
-    expect(methods, everyElement('GET'));
-  });
-
-  testWidgets(
-    'weekly and mixed goals use their own totals and API percentages',
-    (tester) async {
+    ) async {
+      final methods = <String>[];
       await _pump(
         tester,
-        handler: (request) async => jsonResponse(
-          envelope(
-            _payload(
-              request,
-              water: homeWaterPayload(
-                period: homeGoalPayload(
-                  start: '2026-09-27',
-                  end: '2026-10-03',
-                  periodicity: 'mista',
-                  achieved: 3400,
-                  target: 14000,
-                  percentage: 28.17,
-                  defaultApplied: true,
-                ),
-              ),
-              sleep: homeSleepPayload(
-                dailyGoal: null,
-                periods: [
-                  homeGoalPayload(
-                    start: '2026-09-27',
-                    end: '2026-10-03',
-                    periodicity: 'semanal',
-                    achieved: 1230,
-                    target: 3360,
-                    percentage: 36.61,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        handler: (request) async {
+          methods.add(request.method);
+          return jsonResponse(
+            envelope(_payload(request, priorities: priorities)),
+          );
+        },
       );
-      expect(find.text('Meta do período'), findsOneWidget);
-      expect(find.text('Meta semanal'), findsOneWidget);
-      expect(find.text('Meta diária'), findsNothing);
-      expect(find.text('27/09 a 03/10'), findsNWidgets(2));
-      expect(find.text('3,4 L de 14 L no período'), findsOneWidget);
-      expect(find.text('20 h 30 min de 56 h no período'), findsOneWidget);
-      expect(find.text('28,2% da meta'), findsOneWidget);
-      expect(find.text('Meta com referência padrão'), findsOneWidget);
-    },
-  );
+      for (final id in ['water', 'sleep', 'meal']) {
+        expect(find.byKey(Key('home.$id.card')), findsOneWidget);
+        expect(find.byKey(Key('home.$id.register')), findsOneWidget);
+      }
+      expect(find.text('Sugestões para começar'), findsNothing);
+      expect(methods, everyElement('GET'));
+    });
+  }
 
-  testWidgets('no records uses the empty state and the real default goals', (
+  testWidgets('weekly and mixed goals preserve API totals and percentages', (
     tester,
   ) async {
     await _pump(
@@ -331,25 +377,80 @@ void main() {
           _payload(
             request,
             water: homeWaterPayload(
-              consumed: 0,
-              records: 0,
               period: homeGoalPayload(
-                target: 2000,
-                achieved: 0,
-                percentage: 0,
-                configured: false,
-                defaultApplied: true,
+                start: '2026-09-27',
+                end: '2026-10-03',
+                periodicity: 'mista',
+                achieved: 3400,
+                target: 14000,
+                percentage: 128.17,
               ),
             ),
             sleep: homeSleepPayload(
-              minutes: 0,
-              records: 0,
+              dailyGoal: null,
+              periods: [
+                homeGoalPayload(
+                  start: '2026-09-27',
+                  end: '2026-10-03',
+                  periodicity: 'semanal',
+                  achieved: 1230,
+                  target: 3360,
+                  percentage: 136.61,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Meta mista · 128,2%'), findsOneWidget);
+    expect(find.text('Meta semanal · 136,6%'), findsOneWidget);
+    expect(find.text('3,4 L de 14 L · 27/09 a 03/10'), findsOneWidget);
+    expect(find.text('20 h 30 min de 56 h · 27/09 a 03/10'), findsOneWidget);
+    final water = find.byKey(const Key('home.water.card'));
+    final sleep = find.byKey(const Key('home.sleep.card'));
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.descendant(
+              of: water,
+              matching: find.byType(CircularProgressIndicator),
+            ),
+          )
+          .value,
+      1,
+    );
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.descendant(
+              of: sleep,
+              matching: find.byType(LinearProgressIndicator),
+            ),
+          )
+          .value,
+      1,
+    );
+  });
+
+  testWidgets('default goal references are disclosed without relabeling configured goals', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      handler: (request) async => jsonResponse(
+        envelope(
+          _payload(
+            request,
+            water: homeWaterPayload(
+              period: homeGoalPayload(configured: false, defaultApplied: true),
+            ),
+            sleep: homeSleepPayload(
               periods: [
                 homeGoalPayload(
                   target: 480,
-                  achieved: 0,
-                  percentage: 0,
-                  configured: false,
+                  achieved: 405,
+                  configured: true,
                   defaultApplied: true,
                 ),
               ],
@@ -358,14 +459,132 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Seu dia começa com um registro.'), findsOneWidget);
-    expect(find.text('Ainda sem registros hoje'), findsOneWidget);
-    expect(find.text('Referência padrão'), findsNWidgets(2));
-    expect(find.text('Não foi possível atualizar seu dia'), findsNothing);
-    expect(find.text('Dia 1'), findsNothing);
+    expect(find.descendant(
+      of: find.byKey(const Key('home.water.card')),
+      matching: find.text('Referência padrão'),
+    ), findsOneWidget);
+    expect(find.descendant(
+      of: find.byKey(const Key('home.sleep.card')),
+      matching: find.text('Meta com referência padrão'),
+    ), findsOneWidget);
+    expect(find.text('Meta configurada'), findsNothing);
   });
 
-  testWidgets('loading has no metrics or error and respects reduced motion', (
+  testWidgets('goals outside the displayed day never produce progress', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      handler: (request) async => jsonResponse(
+        envelope(
+          _payload(
+            request,
+            water: homeWaterPayload(
+              period: homeGoalPayload(
+                start: '2026-10-03',
+                end: '2026-10-03',
+                percentage: 90,
+              ),
+            ),
+            sleep: homeSleepPayload(
+              periods: [
+                homeGoalPayload(
+                  start: '2026-10-03',
+                  end: '2026-10-03',
+                  percentage: 90,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('1,69 L'), findsOneWidget);
+    expect(find.text('6 h 45 min'), findsOneWidget);
+    expect(find.text('Sem meta disponível para este dia'), findsNWidgets(2));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('meal-only data has no misleading global empty state', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      handler: (request) async => jsonResponse(
+        envelope(
+          _payload(
+            request,
+            water: homeWaterPayload(consumed: 0, records: 0),
+            sleep: homeSleepPayload(minutes: 0, records: 0),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Ainda sem registros'), findsNWidgets(2));
+    expect(find.text('1 refeição registrada no dia'), findsOneWidget);
+    expect(find.text('Ainda sem registros hoje'), findsNothing);
+    expect(find.text('Seu dia começa com um registro.'), findsNothing);
+  });
+
+  testWidgets('empty states remain specific to each domain', (tester) async {
+    await _pump(
+      tester,
+      nutrition: _HomeNutritionService(
+        value: {
+          'quantidadeRegistros': 0,
+          'totais': <Object>[],
+          'totaisCompletos': true,
+          'possuiEstimativas': false,
+        },
+      ),
+      handler: (request) async => jsonResponse(
+        envelope(
+          _payload(
+            request,
+            water: homeWaterPayload(consumed: 0, records: 0),
+            sleep: homeSleepPayload(minutes: 0, records: 0),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Ainda sem registros'), findsNWidgets(2));
+    expect(find.text('Ainda sem refeições registradas'), findsOneWidget);
+    expect(find.text('0 L'), findsOneWidget);
+    expect(find.text('0 min'), findsOneWidget);
+  });
+
+  testWidgets(
+    'partial nutrition keeps estimates and absent nutrients explicit',
+    (tester) async {
+      await _pump(
+        tester,
+        nutrition: _HomeNutritionService(
+          value: {
+            'quantidadeRegistros': 2,
+            'totais': [
+              {
+                'codigo': 'ENERGIA_KCAL',
+                'nome': 'Energia',
+                'unidade': 'kcal',
+                'quantidade': 380,
+                'completo': false,
+                'possuiTrace': false,
+              },
+            ],
+            'totaisCompletos': false,
+            'possuiEstimativas': true,
+          },
+        ),
+      );
+      expect(find.text('2 refeições registradas no dia'), findsOneWidget);
+      expect(find.text('Resumo parcial · Inclui estimativas'), findsOneWidget);
+      expect(find.text('— g'), findsNWidgets(3));
+      expect(find.textContaining('restantes'), findsNothing);
+    },
+  );
+
+  testWidgets('initial loading does not invent metrics or repeat requests', (
     tester,
   ) async {
     final gate = Completer<http.Response>();
@@ -383,220 +602,265 @@ void main() {
     );
     await tester.pump();
     expect(result.home.status, HomeStatus.loading);
-    expect(find.text('Atualizando seu dia…'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Carregando água…'), findsOneWidget);
+    expect(find.text('Carregando sono…'), findsOneWidget);
     expect(find.text('1,69 L'), findsNothing);
-    expect(find.byType(HomeSummary), findsNothing);
-    expect(find.byKey(const Key('home.refresh')), findsNothing);
     await _pullToRefresh(tester);
     expect(waterCalls, 1);
-    expect(result.home.status, HomeStatus.loading);
     gate.complete(jsonResponse(envelope(homeWaterPayload())));
     await tester.pumpAndSettle();
     expect(result.home.status, HomeStatus.ready);
   });
 
-  testWidgets(
-    'pull to refresh loads new API values without concurrent requests',
-    (tester) async {
-      var refreshing = false;
-      var waterCalls = 0;
-      final gate = Completer<http.Response>();
-      final result = await _pump(
-        tester,
-        handler: (request) async {
-          if (request.url.path.endsWith('resumo-diario')) {
-            waterCalls++;
-            if (refreshing) return gate.future;
-          }
-          return jsonResponse(envelope(_payload(request)));
-        },
-      );
-      refreshing = true;
-      await _pullToRefresh(tester);
-      expect(result.home.status, HomeStatus.loading);
-      expect(find.text('1,69 L'), findsNothing);
-      expect(waterCalls, 2);
-      await _pullToRefresh(tester);
-      expect(waterCalls, 2);
-      gate.complete(
-        jsonResponse(
-          envelope(
-            homeWaterPayload(
-              consumed: 1900,
-              period: homeGoalPayload(achieved: 1900, percentage: 82.61),
-            ),
+  testWidgets('refresh preserves same-day snapshot and coalesces requests', (
+    tester,
+  ) async {
+    var refreshing = false;
+    var waterCalls = 0;
+    final gate = Completer<http.Response>();
+    final result = await _pump(
+      tester,
+      handler: (request) async {
+        if (request.url.path.endsWith('resumo-diario')) {
+          waterCalls++;
+          if (refreshing) return gate.future;
+        }
+        return jsonResponse(envelope(_payload(request)));
+      },
+    );
+    refreshing = true;
+    await _pullToRefresh(tester);
+    expect(result.home.status, HomeStatus.loading);
+    expect(find.text('1,69 L'), findsOneWidget);
+    expect(find.text('Atualizando…'), findsWidgets);
+    expect(waterCalls, 2);
+    await _pullToRefresh(tester);
+    expect(waterCalls, 2);
+    gate.complete(
+      jsonResponse(
+        envelope(
+          homeWaterPayload(
+            consumed: 1900,
+            period: homeGoalPayload(achieved: 1900, percentage: 82.61),
           ),
         ),
-      );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1,9 L'), findsOneWidget);
+    expect(waterCalls, 2);
+  });
+
+  testWidgets('water failure preserves sleep and meals and retry only reads', (
+    tester,
+  ) async {
+    var fail = false;
+    final methods = <String>[];
+    await _pump(
+      tester,
+      handler: (request) async {
+        methods.add(request.method);
+        if (fail && request.url.path.endsWith('resumo-diario')) {
+          return jsonResponse(envelope(null, success: false), status: 503);
+        }
+        return jsonResponse(envelope(_payload(request)));
+      },
+    );
+    fail = true;
+    await _pullToRefresh(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('1,69 L'), findsOneWidget);
+    expect(find.text('6 h 45 min'), findsOneWidget);
+    expect(find.text('1 refeição registrada no dia'), findsOneWidget);
+    expect(find.textContaining('Atualização pendente.'), findsOneWidget);
+    expect(find.byKey(const Key('home.water.retry')), findsOneWidget);
+    fail = false;
+    await tester.ensureVisible(find.byKey(const Key('home.water.retry')));
+    await tester.tap(find.byKey(const Key('home.water.retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home.water.retry')), findsNothing);
+    expect(methods, everyElement('GET'));
+  });
+
+  testWidgets(
+    'meal refresh failure preserves the snapshot and its retry recovers',
+    (tester) async {
+      final nutrition = _HomeNutritionService();
+      await _pump(tester, nutrition: nutrition);
+      nutrition.summaryError = mealTimeout;
+      await _pullToRefresh(tester);
       await tester.pumpAndSettle();
-      expect(result.home.status, HomeStatus.ready);
-      expect(find.text('1,9 L'), findsNWidgets(2));
-      expect(waterCalls, 2);
+      expect(find.text('1,69 L'), findsOneWidget);
+      expect(find.text('6 h 45 min'), findsOneWidget);
+      expect(find.text('1 refeição registrada no dia'), findsOneWidget);
+      expect(find.byKey(const Key('home.meal.retry')), findsOneWidget);
+      nutrition.summaryError = null;
+      await tester.ensureVisible(find.byKey(const Key('home.meal.retry')));
+      await tester.tap(find.byKey(const Key('home.meal.retry')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home.meal.retry')), findsNothing);
+      expect(nutrition.saves, 0);
     },
   );
+
+  for (final (id, habit) in [
+    ('water', RecordHabit.water),
+    ('sleep', RecordHabit.sleep),
+    ('meal', RecordHabit.meal),
+  ]) {
+    testWidgets('$id body opens the domain review with the API day', (
+      tester,
+    ) async {
+      RouteSettings? route;
+      await _pump(tester, onRoute: (value) => route = value);
+      final review = find.byKey(Key('home.$id.review'));
+      await tester.ensureVisible(review);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(route?.name, AppRoutes.recordsReview);
+      final request = route!.arguments! as RecordReviewRequest;
+      expect(request.habit, habit);
+      expect(recordDate(request.date), '2026-10-02');
+      expect(find.text('Destino de teste'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (id, routeName, habit) in [
+    ('water', AppRoutes.waterEditor, RecordHabit.water),
+    ('sleep', AppRoutes.sleepEditor, RecordHabit.sleep),
+  ]) {
+    testWidgets(
+      '$id register action opens editor and preserves save feedback',
+      (tester) async {
+        RouteSettings? route;
+        await _pump(
+          tester,
+          onRoute: (value) => route = value,
+          routeResult: RecordEditorOutcome(
+            record: _SavedRecord(habit),
+            created: true,
+          ),
+        );
+        final action = find.byKey(Key('home.$id.register'));
+        await tester.ensureVisible(action);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        expect(route?.name, routeName);
+        await tester.tap(find.text('Concluir'));
+        await tester.pumpAndSettle();
+        expect(find.text('Registro salvo.'), findsOneWidget);
+        expect(find.byType(HomePage), findsOneWidget);
+        expect(
+          find.text('Desfazer'),
+          habit == RecordHabit.water ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
+
+  testWidgets('meal register opens the real meal entry route', (tester) async {
+    RouteSettings? route;
+    await _pump(tester, onRoute: (value) => route = value);
+    await tester.ensureVisible(find.byKey(const Key('home.meal.register')));
+    await tester.tap(find.byKey(const Key('home.meal.register')));
+    await tester.pumpAndSettle();
+    expect(route?.name, AppRoutes.mealEntry);
+  });
 
   testWidgets('Profile keeps the session and back returns to Home', (
     tester,
   ) async {
     final result = await _pump(tester, protectedApp: true);
-    for (final closeWithButton in [true, false]) {
-      await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(result.auth.status, AuthStatus.authenticated);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsNothing);
+    expect(find.byType(HomePage), findsOneWidget);
+  });
+
+  testWidgets('Insights and notifications retain their unavailable dialog', (
+    tester,
+  ) async {
+    final methods = <String>[];
+    await _pump(
+      tester,
+      handler: (request) async {
+        methods.add(request.method);
+        return jsonResponse(envelope(_payload(request)));
+      },
+    );
+    final initialCalls = methods.length;
+    for (final action in [
+      find.byKey(const Key('home.nav.Insights')),
+      find.byTooltip('Notificações'),
+    ]) {
+      await tester.tap(action);
       await tester.pumpAndSettle();
-      expect(find.byType(ProfilePage), findsOneWidget);
-      expect(find.byKey(const Key('home.profile.dialog')), findsNothing);
-      expect(result.auth.status, AuthStatus.authenticated);
-      if (closeWithButton) {
-        await tester.tap(find.byKey(const Key('home.nav.Hoje')));
-      } else {
-        await tester.binding.handlePopRoute();
-      }
+      expect(find.text('Ainda não implementado'), findsOneWidget);
+      await tester.tap(find.text('Entendi'));
       await tester.pumpAndSettle();
-      expect(find.byType(ProfilePage), findsNothing);
-      expect(result.auth.status, AuthStatus.authenticated);
-      expect(find.byType(HomePage), findsOneWidget);
     }
+    expect(methods.length, initialCalls);
+    expect(methods, everyElement('GET'));
+    expect(find.byType(TextFormField), findsNothing);
+  });
+
+  testWidgets('401 closes protected pages, dialogs and previous Home data', (
+    tester,
+  ) async {
+    var unauthorized = false;
+    final result = await _pump(
+      tester,
+      protectedApp: true,
+      handler: (request) async {
+        if (unauthorized && request.url.path.endsWith('/prioridades')) {
+          return http.Response('', 401);
+        }
+        return jsonResponse(envelope(_payload(request)));
+      },
+    );
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile.settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings.logout')));
+    await tester.tap(find.byKey(const Key('settings.logout')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings.logout.dialog')), findsOneWidget);
+    unauthorized = true;
+    await result.home.refresh();
+    await tester.pumpAndSettle();
+    expect(find.byType(SessionExpiredPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byKey(const Key('settings.logout.dialog')), findsNothing);
+    expect(result.home.data, isNull);
+    await tester.tap(find.text('Entrar novamente'));
+    await tester.pumpAndSettle();
+    Navigator.of(
+      tester.element(find.byType(LoginPage)),
+    ).pushNamed(AppRoutes.home);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsNothing);
+    expect(find.byType(LoginPage), findsWidgets);
   });
 
   testWidgets(
-    'refresh failure clears metrics; dismiss keeps retry and retry recovers',
-    (tester) async {
-      var fail = false;
-      final result = await _pump(
-        tester,
-        brightness: Brightness.light,
-        handler: (request) async {
-          if (fail && request.url.path.endsWith('resumo-diario')) {
-            return jsonResponse(envelope(null, success: false), status: 503);
-          }
-          return jsonResponse(envelope(_payload(request)));
-        },
-      );
-      fail = true;
-      await _pullToRefresh(tester);
-      await tester.pumpAndSettle();
-      expect(result.home.status, HomeStatus.error);
-      expect(find.text('Dados temporariamente indisponíveis'), findsOneWidget);
-      expect(find.text('1,69 L'), findsNothing);
-      expect(find.byKey(const Key('home.loading')), findsNothing);
-      expect(find.textContaining('sincronização'), findsNothing);
-      expect(find.text('Modo offline'), findsNothing);
-      await tester.tap(find.byTooltip('Dispensar aviso'));
-      await tester.pumpAndSettle();
-      expect(find.text('Não foi possível atualizar seu dia'), findsNothing);
-      fail = false;
-      await tester.ensureVisible(find.byKey(const Key('home.retry.fallback')));
-      await tester.tap(find.byKey(const Key('home.retry.fallback')));
-      await tester.pumpAndSettle();
-      expect(result.home.status, HomeStatus.ready);
-      expect(find.text('1,69 L'), findsNWidgets(2));
-    },
-  );
-
-  testWidgets(
-    'pending destinations show the agreed popup and never save records',
-    (tester) async {
-      final methods = <String>[];
-      await _pump(
-        tester,
-        handler: (request) async {
-          methods.add(request.method);
-          return jsonResponse(envelope(_payload(request)));
-        },
-      );
-      final initialCalls = methods.length;
-      expect(find.textContaining('Em breve'), findsNothing);
-      expect(find.text('Ainda não disponível'), findsNothing);
-      for (final label in ['Insights']) {
-        await tester.tap(find.byKey(Key('home.nav.$label')));
-        await tester.pumpAndSettle();
-        expect(find.text('Ainda não implementado'), findsOneWidget);
-        expect(
-          find.textContaining('$label: esta funcionalidade'),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Entendi'));
-        await tester.pumpAndSettle();
-        expect(find.byType(HomePage), findsOneWidget);
-      }
-      for (final label in ['Mais']) {
-        await tester.ensureVisible(find.byKey(Key('home.pending.$label')));
-        await tester.tap(find.byKey(Key('home.pending.$label')));
-        await tester.pumpAndSettle();
-        expect(find.text('Ainda não implementado'), findsOneWidget);
-        await tester.tap(find.text('Entendi'));
-        await tester.pumpAndSettle();
-      }
-      await tester.ensureVisible(find.text('Ver insights'));
-      await tester.tap(find.text('Ver insights'));
-      await tester.pumpAndSettle();
-      expect(find.text('Ainda não implementado'), findsOneWidget);
-      expect(
-        find.textContaining('Insights: esta funcionalidade'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Entendi'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home.nav.Hoje')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Notificações'));
-      await tester.pumpAndSettle();
-      expect(find.text('Ainda não implementado'), findsOneWidget);
-      expect(methods.length, initialCalls);
-      expect(methods, everyElement('GET'));
-      expect(find.byType(TextFormField), findsNothing);
-    },
-  );
-
-  testWidgets(
-    '401 closes Home, Settings and its logout dialog; routes remain protected',
-    (tester) async {
-      var unauthorized = false;
-      final result = await _pump(
-        tester,
-        protectedApp: true,
-        handler: (request) async {
-          if (unauthorized && request.url.path.endsWith('/prioridades')) {
-            return http.Response('', 401);
-          }
-          return jsonResponse(envelope(_payload(request)));
-        },
-      );
-      await tester.tap(find.byKey(const Key('home.nav.Perfil')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('profile.settings')));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('settings.logout')));
-      await tester.tap(find.byKey(const Key('settings.logout')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('settings.logout.dialog')), findsOneWidget);
-      unauthorized = true;
-      await result.home.refresh();
-      await tester.pumpAndSettle();
-      expect(find.byType(SessionExpiredPage), findsOneWidget);
-      expect(find.byType(HomePage), findsNothing);
-      expect(find.byType(SettingsPage), findsNothing);
-      expect(find.byKey(const Key('settings.logout.dialog')), findsNothing);
-      expect(result.home.data, isNull);
-      await tester.tap(find.text('Entrar novamente'));
-      await tester.pumpAndSettle();
-      Navigator.of(
-        tester.element(find.byType(LoginPage)),
-      ).pushNamed(AppRoutes.home);
-      await tester.pumpAndSettle();
-      expect(find.byType(HomePage), findsNothing);
-      expect(find.byType(LoginPage), findsWidgets);
-    },
-  );
-
-  testWidgets(
-    'resuming the app refreshes the day without client calendar calculations',
+    'resume adopts the API day and requests sleep for that exact day',
     (tester) async {
       var nextDay = false;
+      final sleepDates = <Map<String, String>>[];
       await _pump(
         tester,
         handler: (request) async {
           final date = nextDay ? '2026-10-03' : '2026-10-02';
+          if (request.url.path.endsWith('/sono/resumo')) {
+            sleepDates.add(request.url.queryParameters);
+          }
           return jsonResponse(
             envelope(
               _payload(
@@ -613,92 +877,41 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.text('Hoje, 3 de outubro'), findsOneWidget);
+      expect(sleepDates.last['inicio'], '2026-10-03');
+      expect(sleepDates.last['fim'], '2026-10-03');
     },
   );
 
   for (final brightness in Brightness.values) {
-    for (final width in [320.0, 360.0, 390.0]) {
-      for (final scale in [1.0, 1.2, 1.8]) {
+    for (final width in [320.0, 360.0, 390.0, 430.0]) {
+      for (final scale in [1.0, 2.0]) {
         testWidgets(
-          '${brightness.name} ${width.toInt()}dp, text $scale keeps controls accessible and summary reachable',
+          '${brightness.name} ${width.toInt()}dp text $scale keeps all cards and controls accessible',
           (tester) async {
             await _pump(
               tester,
               brightness: brightness,
               width: width,
               scale: scale,
-              boldText: scale == 1.2,
+              boldText: scale == 2,
             );
             expect(tester.takeException(), isNull);
-            final navLabel = find.descendant(
-              of: find.byKey(const Key('home.nav.Registros')),
-              matching: find.text('Registros'),
-            );
-            if (navLabel.evaluate().isNotEmpty) {
-              final paragraph = tester.renderObject<RenderParagraph>(navLabel);
-              expect(
-                paragraph
-                    .getBoxesForSelection(
-                      const TextSelection(baseOffset: 0, extentOffset: 9),
-                    )
-                    .map((box) => box.top)
-                    .toSet(),
-                hasLength(1),
-              );
-            }
-            for (final (type, label) in [
-              ('agua', 'Hidratação'),
-              ('sono', 'Sono'),
-            ]) {
-              final card = find.byKey(Key('home.quick.$type'));
-              final title = tester.renderObject<RenderParagraph>(
-                find.descendant(of: card, matching: find.text(label)),
-              );
-              final lines = title
-                  .getBoxesForSelection(
-                    TextSelection(baseOffset: 0, extentOffset: label.length),
-                  )
-                  .map((box) => box.top)
-                  .toSet();
-              expect(
-                lines,
-                hasLength(1),
-                reason: 'Título deve caber sem fragmentar',
-              );
-              expect(title.textScaler.scale(16), closeTo(16 * scale, 0.01));
-            }
             if (width == 390 && scale == 1) {
               await _renderFullPage(tester, 'home-${brightness.name}-full.png');
             }
             final semantics = tester.ensureSemantics();
-            await expectLater(
-              tester,
-              meetsGuideline(androidTapTargetGuideline),
-            );
-            await expectLater(
-              tester,
-              meetsGuideline(labeledTapTargetGuideline),
-            );
-            await tester.tap(find.byKey(const Key('home.nav.Perfil')));
-            await tester.pumpAndSettle();
-            expect(find.byType(ProfilePage), findsOneWidget);
-            expect(tester.takeException(), isNull);
-            await expectLater(
-              tester,
-              meetsGuideline(androidTapTargetGuideline),
-            );
-            await expectLater(
-              tester,
-              meetsGuideline(labeledTapTargetGuideline),
-            );
-            await tester.tap(find.byKey(const Key('home.nav.Hoje')));
-            await tester.pumpAndSettle();
-            semantics.dispose();
-            await tester.ensureVisible(find.text('Ver resumo de hoje'));
-            await tester.tap(find.text('Ver resumo de hoje'));
-            await tester.pumpAndSettle();
-            expect(find.byType(HomeSummary), findsOneWidget);
-            expect(tester.takeException(), isNull);
+            for (final id in ['water', 'sleep', 'meal']) {
+              final action = find.byKey(Key('home.$id.register'));
+              await tester.ensureVisible(action);
+              await tester.pumpAndSettle();
+              expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+              expect(tester.takeException(), isNull);
+              await expectLater(
+                tester,
+                meetsGuideline(labeledTapTargetGuideline),
+              );
+            }
+            await _expectCompleteTapTargets(tester);
             await tester.tap(find.byKey(const Key('home.nav.Hoje')));
             await tester.pumpAndSettle();
             expect(
@@ -710,6 +923,7 @@ void main() {
                   .offset,
               0,
             );
+            semantics.dispose();
           },
         );
       }

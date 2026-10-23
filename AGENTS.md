@@ -6,6 +6,14 @@ Aplicativo Flutter organizado por features, com Provider, http, flutter_dotenv,
 flutter_secure_storage, shared_preferences e flutter_svg. Autenticação real pela API, persistência
 segura de sessão, restauração inicial e logout já estão implementados.
 
+Erros e confirmações seguem `docs/FEEDBACK.md`: ApiClient classifica origem e
+preserva `code`, `payload`, `Retry-After` e `X-Request-ID`; services usam
+`decodeObject/decodePayload`, providers usam FailureMessages. Não mostrar
+respostas técnicas/HTML. `initializationFailed` mantém credenciais sem liberar
+rotas e oferece retry/login explícito. `AppFeedback` centraliza avisos temporários
+com `persist: false`; pendências continuam na tela. Recuperação alimentar exige
+404 reconhecido e código da consulta, nunca apenas o status.
+
 Cadastro por e-mail/senha, confirmação/recuperação por código e Google Android
 estão em `features/auth`, com `AuthStore` e `AuthFlowPage` centralizando etapas.
 `AuthShell` compartilha a composição do login. Vínculo Google exige prova recente
@@ -13,9 +21,12 @@ da conta existente; Firebase não substitui a sessão MoveMind. Configurações 
 Conta → Métodos de acesso consulta senha/Google. Guia e pendências externas:
 `docs/AUTH.md`. Notificações e implementação iPhone ficam para outra entrega.
 
-Login, Startup, Sessão expirada e Home usam composições únicas Vitalidade Imersiva
-em Dark e Light. A Home diária consulta prioridades e resumos reais de água/sono,
-com loading, ausência de registros, falha e nova tentativa. Perfil e Configurações
+Login, Startup e Sessão expirada usam composições únicas Vitalidade Imersiva
+em Dark e Light. A Home diária foi simplificada em três cards de Água, Sono e
+Alimentação, com material discreto e a marca/cores preservadas. `HomeDashboardStore`
+coordena `HomeStore`/`MealStore`, data da API e estados independentes. Prioridades
+salvas não ocultam cards nem são alteradas pela Home. Guia: `docs/HOME.md`;
+plano aprovado e histórico: `design/HOME-REDESIGN-PLAN.md`. Perfil e Configurações
 integram identidade, saúde, prioridades, metas e aparência; os editores reutilizam
 controles do onboarding. Água/Sono têm cadastro/edição focados, e Registros consulta
 o histórico com filtros, paginação e exclusão confirmada. A direção
@@ -226,13 +237,26 @@ preservando o timestamp original se não editado. Duração confirmada e períod
 são retornados pela API. Localizações Flutter pt-BR cobrem seletores nativos.
 
 Fotografia editorial de Água é um asset original em `AppImages.waterEditorial`.
-Anel de Água usa percentual da API; órbita de Sono é decorativa, sem meta/score.
+Anel do editor de Água usa percentual da API; órbita do editor de Sono é
+decorativa, sem meta/score. Na Home, Água usa anel e Sono progresso linear do
+período real, sem criar score ou chamar o total de última noite.
 Texto ampliado reorganiza o conteúdo, sem reduzir a fonte escolhida.
 
 Notificações, Privacidade e destinos pendentes da barra explicam a
 indisponibilidade por popup ao toque, sem switches nem rótulos na composição.
-O topo da Home contém logo e notificações; atualiza por gesto, retry ou retomada.
-Ícones tonais e glows suaves usam `AppFeatureColors` e `TonalCard`/`TonalIcon`.
+O topo da Home contém logo, saudação/data e notificações; atualiza por gesto,
+retry ou retomada. Os três cards usam `HomeSurface`/`AppGlass`, com blur recortado
+e superfície opaca em alto contraste. Outras telas continuam usando os controles
+tonais existentes e `AppFeatureColors`.
+
+Água fornece o dia civil da API. Se falhar, Sono pode usar a data validada do
+resumo alimentar; não consultar Sono sem datas como substituto, pois o endpoint
+retorna um intervalo padrão. O dashboard só publica resumos alinhados ao mesmo
+dia. Metas/percentuais vêm do backend e mantêm período e referências padrão;
+sem período aplicável, mostrar a métrica sem inventar progresso. Nutrição mostra
+totais/estimativas/completude, sem calorias restantes ou metas ainda inexistentes.
+Refresh preserva snapshots somente na mesma sessão/dia e informa atualização ou
+falha posterior; mudança de conta/token/dia descarta dados e respostas antigas.
 
 ## Fluxo de implementação das telas
 

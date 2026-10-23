@@ -275,7 +275,11 @@ void main() {
       expect(find.byType(ProfilePage), findsOneWidget);
       expect(result.profile.data?.priorities, {'sono'});
       expect(result.api.homeRequests.length, greaterThan(homeReadsBefore));
-      expect(result.home.data?.water, isNull);
+      expect(
+        result.home.priorities?.habits.map((habit) => habit.apiType),
+        ['sono'],
+      );
+      expect(result.home.data?.water?.consumedMl, 1690);
       expect(result.home.data?.sleep, isNotNull);
       final writes = result.api.profileRequests
           .where((request) => request.method == 'PUT')
@@ -287,6 +291,9 @@ void main() {
       });
       await _tap(tester, find.byKey(const Key('home.nav.Hoje')));
       expect(find.byType(HomePage), findsOneWidget);
+      for (final domain in ['water', 'sleep', 'meal']) {
+        expect(find.byKey(Key('home.$domain.card')), findsOneWidget);
+      }
     },
   );
 
@@ -306,13 +313,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(result.api.priorities, ['sono']);
       expect(result.home.status, HomeStatus.ready);
-      expect(result.home.data?.water, isNull);
+      expect(
+        result.home.priorities?.habits.map((habit) => habit.apiType),
+        ['sono'],
+      );
+      expect(result.home.data?.water?.consumedMl, 1690);
       expect(find.byType(PrioritiesEditorPage), findsNothing);
       result.api.holdHomePriorities!.complete();
       await oldHomeRead;
       await tester.pumpAndSettle();
       expect(result.profile.data?.priorities, {'sono'});
-      expect(result.home.data?.water, isNull);
+      // A leitura antiga trazia Água/Sono como prioridades. Sua resposta não
+      // pode desfazer a preferência salva; os resumos continuam visíveis.
+      expect(
+        result.home.priorities?.habits.map((habit) => habit.apiType),
+        ['sono'],
+      );
+      expect(result.home.data?.water?.consumedMl, 1690);
       expect(result.home.data?.sleep, isNotNull);
       expect(find.byType(PrioritiesEditorPage), findsNothing);
       expect(find.byType(ProfilePage), findsOneWidget);

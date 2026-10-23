@@ -43,7 +43,7 @@ abstract final class HomeFormat {
       switch (period.periodicity) {
         GoalPeriodicity.daily => 'Meta diária',
         GoalPeriodicity.weekly => 'Meta semanal',
-        GoalPeriodicity.mixed => 'Meta do período',
+        GoalPeriodicity.mixed => 'Meta mista',
       };
 
   static String goalDates(HomeGoalPeriod period) => period.start == period.end

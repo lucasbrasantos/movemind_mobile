@@ -1,91 +1,192 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../../app/routes/app_routes.dart';
+import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
-import '../../records/models/record_models.dart';
-import '../../records/models/record_review_request.dart';
+import '../../home/widgets/home_format.dart';
+import '../../home/widgets/home_surface.dart';
 import '../models/nutrition_models.dart';
-import '../providers/meal_store.dart';
-import 'nutrition_widgets.dart';
 
 class MealHomeSummary extends StatelessWidget {
-  const MealHomeSummary({super.key});
+  const MealHomeSummary({
+    required this.data,
+    required this.loading,
+    required this.updating,
+    required this.error,
+    required this.onRetry,
+    required this.onRegister,
+    this.onReview,
+    super.key,
+  });
+  final Json? data;
+  final bool loading, updating;
+  final String? error;
+  final VoidCallback onRetry, onRegister;
+  final VoidCallback? onReview;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final store = context.watch<MealStore?>();
-    if (store == null) return const SizedBox.shrink();
-    final data = store.dailySummary;
-    final totals = mealObjects(data?['totais']).map(MealNutrient.new).toList();
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final color = theme.extension<AppFeatureColors>()!.editorial;
+    final value = data;
+    final count = value?['quantidadeRegistros'] as int? ?? 0;
+    final nutrients = mealObjects(
+      value?['totais'],
+    ).map(MealNutrient.new).toList();
     MealNutrient? find(String code) {
-      for (final n in totals) {
-        if (n.code == code) return n;
+      for (final item in nutrients) {
+        if (item.code == code) return item;
       }
       return null;
     }
 
-    return MealCard(
+    String amount(String code) {
+      final number = find(code)?.amount;
+      return number == null ? '—' : HomeFormat.number(number, decimals: 1);
+    }
+
+    final body = Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Alimentação de hoje', style: theme.textTheme.titleLarge),
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(Icons.restaurant_outlined, color: color, size: 22),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text('Alimentação', style: textTheme.titleMedium),
+              ),
+              if (onReview != null)
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.md),
-          if (store.summaryLoading) const LinearProgressIndicator(),
-          if (store.summaryError != null) ...[
-            const Text('O resumo nutricional não está disponível agora.'),
-            TextButton(
-              onPressed: () => store.loadSummary(force: true),
-              child: const Text('Atualizar resumo'),
+          if (value != null) ...[
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: amount('ENERGIA_KCAL'),
+                    style: textTheme.headlineLarge,
+                  ),
+                  TextSpan(text: ' kcal', style: textTheme.titleMedium),
+                ],
+              ),
             ),
-          ] else if (data != null) ...[
-            if ((data['quantidadeRegistros'] as int? ?? 0) == 0)
-              const Text('Nenhuma refeição registrada hoje.')
-            else ...[
-              Text(
-                find('ENERGIA_KCAL')?.display ?? '— kcal',
-                style: theme.textTheme.headlineSmall,
-              ),
-              Text(
-                '${data['quantidadeRegistros']} refeições${data['totaisCompletos'] == true ? '' : ' · Resumo parcial'}${data['possuiEstimativas'] == true ? ' · Inclui estimativas' : ''}',
-              ),
-              const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              count == 0
+                  ? 'Ainda sem refeições registradas'
+                  : '$count ${count == 1 ? 'refeição registrada' : 'refeições registradas'} no dia',
+              style: textTheme.bodyMedium,
+            ),
+            if (count != 0) ...[
+              const SizedBox(height: AppSpacing.lg),
               Wrap(
-                spacing: AppSpacing.lg,
-                runSpacing: AppSpacing.sm,
+                spacing: AppSpacing.xl,
+                runSpacing: AppSpacing.md,
                 children: [
                   for (final code in [
-                    'CARBOIDRATO_DISPONIVEL_G',
                     'PROTEINAS_G',
+                    'CARBOIDRATO_DISPONIVEL_G',
                     'GORDURAS_G',
                   ])
-                    Text(
-                      '${mealNutrients[code]!.$1}: ${find(code)?.display ?? '— g'}',
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${amount(code)} g', style: textTheme.titleMedium),
+                        Text(
+                          mealNutrients[code]!.$1,
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                 ],
               ),
-            ],
-          ],
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: 8,
-            children: [
-              FilledButton.tonal(
-                onPressed: () =>
-                    Navigator.pushNamed(context, AppRoutes.mealEntry),
-                child: const Text('Registrar refeição'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  AppRoutes.recordsReview,
-                  arguments: RecordReviewRequest(
-                    RecordHabit.meal,
-                    brasiliaNow(),
-                  ),
+              if (value['totaisCompletos'] != true ||
+                  value['possuiEstimativas'] == true) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  [
+                    if (value['totaisCompletos'] != true) 'Resumo parcial',
+                    if (value['possuiEstimativas'] == true)
+                      'Inclui estimativas',
+                  ].join(' · '),
+                  style: textTheme.bodySmall?.copyWith(color: color),
                 ),
-                child: const Text('Ver refeições do dia'),
-              ),
+              ],
             ],
+          ] else if (loading) ...[
+            const Text('Carregando alimentação…'),
+            const SizedBox(height: AppSpacing.md),
+            if (MediaQuery.disableAnimationsOf(context))
+              const Icon(Icons.hourglass_empty_rounded)
+            else
+              const LinearProgressIndicator(),
+          ] else if (error == null)
+            const Text('O resumo alimentar ainda não está disponível.'),
+          if (value != null && (loading || updating)) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text('Atualizando…', style: textTheme.bodySmall),
+          ],
+          if (error != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              value == null
+                  ? 'Não foi possível carregar a alimentação.'
+                  : 'Não foi possível atualizar. Exibindo a leitura anterior deste dia.',
+              style: textTheme.bodyMedium,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('home.meal.retry'),
+                onPressed: onRetry,
+                child: const Text('Tentar novamente'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    return HomeSurface(
+      key: const Key('home.meal.card'),
+      accent: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: onReview != null,
+            label: 'Ver refeições do dia',
+            child: InkWell(
+              key: const Key('home.meal.review'),
+              onTap: onReview,
+              child: body,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('home.meal.register'),
+                onPressed: onRegister,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Registrar refeição'),
+              ),
+            ),
           ),
         ],
       ),

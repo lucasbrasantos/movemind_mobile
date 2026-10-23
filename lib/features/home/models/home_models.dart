@@ -15,8 +15,9 @@ class HomePriorities {
 
   final List<HomeHabit> habits;
   bool get usesSuggestions => habits.isEmpty;
-  List<HomeHabit> get visibleHabits =>
-      usesSuggestions ? HomeHabit.values : habits;
+  // Prioridades continuam sendo preferências persistidas. A Home apresenta
+  // ambos os domínios, mesmo quando somente um deles foi priorizado.
+  List<HomeHabit> get visibleHabits => HomeHabit.values;
 
   factory HomePriorities.fromJson(Map<String, dynamic> json) {
     final types = json['tipos'];
@@ -92,6 +93,11 @@ class HomeWaterSummary {
   final int recordCount;
   final HomeGoalPeriod goalPeriod;
 
+  HomeGoalPeriod? get applicableGoalPeriod =>
+      !date.isBefore(goalPeriod.start) && !date.isAfter(goalPeriod.end)
+      ? goalPeriod
+      : null;
+
   factory HomeWaterSummary.fromJson(Map<String, dynamic> json) =>
       HomeWaterSummary(
         date: _date(json, 'data'),
@@ -120,7 +126,7 @@ class HomeSleepSummary {
 
   factory HomeSleepSummary.fromJson(Map<String, dynamic> json) {
     final periods = json['periodosMeta'];
-    if (periods is! List || periods.isEmpty) throw _invalidData();
+    if (periods is! List) throw _invalidData();
     final dailyGoal = json['metaDiariaMinutos'];
     return HomeSleepSummary(
       start: _date(json, 'inicio'),
@@ -134,6 +140,15 @@ class HomeSleepSummary {
         (period) => HomeGoalPeriod.fromJson(_object(period)),
       ),
     );
+  }
+
+  HomeGoalPeriod? applicableGoalPeriod(DateTime date) {
+    for (final period in goalPeriods) {
+      if (!date.isBefore(period.start) && !date.isAfter(period.end)) {
+        return period;
+      }
+    }
+    return null;
   }
 }
 
@@ -170,7 +185,7 @@ DateTime _date(Map<String, dynamic> json, String key) {
   if (date == null || date.toIso8601String().substring(0, 10) != value) {
     throw _invalidData();
   }
-  return date;
+  return DateTime.utc(date.year, date.month, date.day);
 }
 
 double _number(Map<String, dynamic> json, String key) {

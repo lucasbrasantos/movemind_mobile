@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
@@ -27,6 +29,10 @@ class AppNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final highContrast = MediaQuery.highContrastOf(context);
+    const radius = BorderRadius.vertical(
+      top: Radius.circular(AppRadii.hero),
+    );
     const labels = ['Hoje', 'Registros', 'Registrar', 'Insights', 'Perfil'];
     const icons = [
       Icons.calendar_today_rounded,
@@ -57,13 +63,21 @@ class AppNavigation extends StatelessWidget {
           return width;
         })
         .reduce((a, b) => a > b ? a : b);
-    return DecoratedBox(
+    final navigation = DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppRadii.hero),
+        color: scheme.surfaceContainer.withValues(
+          alpha: highContrast
+              ? 1
+              : theme.brightness == Brightness.dark
+              ? AppGlass.darkOpacity
+              : AppGlass.lightOpacity,
         ),
-        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: radius,
+        border: Border.all(
+          color: highContrast
+              ? scheme.outline
+              : scheme.outlineVariant.withValues(alpha: AppGlass.borderOpacity),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -105,6 +119,18 @@ class AppNavigation extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return ClipRRect(
+      borderRadius: radius,
+      child: highContrast
+          ? navigation
+          : BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: AppGlass.blur,
+                sigmaY: AppGlass.blur,
+              ),
+              child: navigation,
+            ),
     );
   }
 }

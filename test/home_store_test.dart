@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:movemind/core/http/api_client.dart';
 import 'package:movemind/core/storage/session_storage.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
+import 'package:movemind/features/home/data/home_service.dart';
 import 'package:movemind/features/home/models/home_models.dart';
 import 'package:movemind/features/home/providers/home_store.dart';
 
@@ -54,9 +57,30 @@ Object _payload(
   _ => throw StateError('Unexpected request: ${request.url}'),
 };
 
+HomeStore _withClock(
+  AuthStore auth,
+  DateTime Function() clock,
+  Future<http.Response> Function(http.Request) handler,
+) {
+  final client = ApiClient(
+    baseUrl: 'http://localhost:5013',
+    timeout: const Duration(seconds: 2),
+    tokenProvider: () => auth.token,
+    onUnauthorized: auth.handleUnauthorized,
+    httpClient: MockClient(handler),
+  );
+  final store = HomeStore(
+    service: HomeService(client),
+    authStore: auth,
+    clock: clock,
+  );
+  addTearDown(store.dispose);
+  return store;
+}
+
 void main() {
   test(
-    'water priority loads only its visible summary with authenticated GETs',
+    'water priority is preserved while both summaries load with authenticated GETs',
     () async {
       final auth = await _auth();
       final requests = <http.Request>[];
@@ -71,10 +95,11 @@ void main() {
       );
       await store.refresh();
       expect(store.status, HomeStatus.ready);
-      expect(store.data!.priorities.visibleHabits, [HomeHabit.water]);
+      expect(store.data!.priorities.habits, [HomeHabit.water]);
+      expect(store.data!.priorities.visibleHabits, HomeHabit.values);
       expect(store.data!.water!.consumedMl, 1690);
-      expect(store.data!.sleep, isNull);
-      expect(requests, hasLength(3));
+      expect(store.data!.sleep!.totalMinutes, 405);
+      expect(requests, hasLength(4));
       expect(requests.every((r) => r.method == 'GET'), isTrue);
       expect(
         requests.every(
@@ -86,7 +111,7 @@ void main() {
   );
 
   test(
-    'sleep-only priority hides water and uses the date chosen by the API',
+    'sleep-only priority preserves water and uses the date chosen by the API',
     () async {
       final auth = await _auth();
       final requests = <http.Request>[];
@@ -109,11 +134,11 @@ void main() {
       );
       await store.refresh();
       expect(store.status, HomeStatus.ready);
-      expect(store.data!.water, isNull);
+      expect(store.data!.water!.consumedMl, 1690);
       expect(store.data!.sleep!.totalMinutes, 405);
       final query = requests.last.url.queryParameters;
       expect(query, {'inicio': date, 'fim': date});
-      expect(store.data!.date, DateTime(2030, 1, 17));
+      expect(store.data!.date, DateTime.utc(2030, 1, 17));
     },
   );
 
@@ -218,7 +243,7 @@ void main() {
   );
 
   test(
-    'concurrent refreshes share a request and retry removes old values',
+    'concurrent refreshes share a request and preserve a same-day snapshot',
     () async {
       final auth = await _auth();
       var fail = false;
@@ -245,7 +270,8 @@ void main() {
       final second = store.refresh();
       expect(identical(first, second), isTrue);
       expect(store.status, HomeStatus.loading);
-      expect(store.data, isNull);
+      expect(store.data!.water!.consumedMl, 1690);
+      expect(store.waterLoading, isTrue);
       gate.complete(jsonResponse(envelope(homeWaterPayload())));
       await first;
       expect(waterCalls, 2);
@@ -253,7 +279,8 @@ void main() {
       fail = true;
       await store.refresh();
       expect(store.status, HomeStatus.error);
-      expect(store.data, isNull);
+      expect(store.data!.water!.consumedMl, 1690);
+      expect(store.waterError, isNotNull);
       fail = false;
       await store.refresh();
       expect(store.status, HomeStatus.ready);
@@ -281,6 +308,260 @@ void main() {
     expect(store.data, isNull);
     expect(sleepCalls, 0);
   });
+
+  test(
+    'a forced refresh discards a late response from its predecessor',
+    () async {
+      final auth = await _auth();
+      final oldWater = Completer<http.Response>();
+      var waterCalls = 0;
+      final store = buildHomeStore(
+        auth,
+        handler: (request) async {
+          if (request.url.path.endsWith('/agua/resumo-diario')) {
+            if (++waterCalls == 1) return oldWater.future;
+            return jsonResponse(envelope(homeWaterPayload(consumed: 510)));
+          }
+          return jsonResponse(envelope(_payload(request)));
+        },
+      );
+      final oldLoad = store.refresh();
+      await store.refresh(force: true);
+      expect(store.water!.consumedMl, 510);
+      oldWater.complete(jsonResponse(envelope(homeWaterPayload())));
+      await oldLoad;
+      expect(store.water!.consumedMl, 510);
+      expect(store.isLoading, isFalse);
+    },
+  );
+
+  test('identity failure does not suppress water or sleep', () async {
+    final auth = await _auth();
+    final store = buildHomeStore(
+      auth,
+      handler: (request) async => request.url.path == '/api/v1/me'
+          ? jsonResponse(envelope(null, success: false), status: 503)
+          : jsonResponse(envelope(_payload(request))),
+    );
+    await store.refresh();
+    expect(store.userError, isNotNull);
+    expect(store.user, isNull);
+    expect(store.water!.consumedMl, 1690);
+    expect(store.sleep!.totalMinutes, 405);
+    expect(store.waterError, isNull);
+    expect(store.sleepError, isNull);
+    expect(store.isLoading, isFalse);
+  });
+
+  test('sleep failure leaves water independently available', () async {
+    final auth = await _auth();
+    final gate = Completer<http.Response>();
+    final store = buildHomeStore(
+      auth,
+      handler: (request) async => request.url.path.endsWith('/sono/resumo')
+          ? gate.future
+          : jsonResponse(envelope(_payload(request))),
+    );
+    final load = store.refresh();
+    await Future<void>.delayed(Duration.zero);
+    expect(store.water!.consumedMl, 1690);
+    expect(store.waterLoading, isFalse);
+    expect(store.sleepLoading, isTrue);
+    gate.complete(jsonResponse(envelope(null, success: false), status: 503));
+    await load;
+    expect(store.waterError, isNull);
+    expect(store.sleepError, isNotNull);
+    expect(store.water!.recordCount, 2);
+  });
+
+  test(
+    'a new API day removes the old sleep before its replacement arrives',
+    () async {
+      final auth = await _auth();
+      var date = '2026-10-02';
+      final nextSleep = Completer<http.Response>();
+      final store = buildHomeStore(
+        auth,
+        handler: (request) async {
+          if (date == '2026-10-03' &&
+              request.url.path.endsWith('/sono/resumo')) {
+            return nextSleep.future;
+          }
+          return jsonResponse(
+            envelope(
+              _payload(
+                request,
+                water: homeWaterPayload(date: date),
+                sleep: homeSleepPayload(date: date),
+              ),
+            ),
+          );
+        },
+      );
+      await store.refresh();
+      date = '2026-10-03';
+      final load = store.refresh();
+      await Future<void>.delayed(Duration.zero);
+      expect(store.date, DateTime.utc(2026, 10, 3));
+      expect(store.water!.date, DateTime.utc(2026, 10, 3));
+      expect(store.sleep, isNull);
+      nextSleep.complete(jsonResponse(envelope(homeSleepPayload(date: date))));
+      await load;
+      expect(store.sleep!.start, DateTime.utc(2026, 10, 3));
+    },
+  );
+
+  test(
+    'validated food date recovers sleep when water fails and discards old water',
+    () async {
+      final auth = await _auth();
+      var waterFails = false;
+      final sleepQueries = <String>[];
+      final store = buildHomeStore(
+        auth,
+        handler: (request) async {
+          if (request.url.path.endsWith('/agua/resumo-diario') && waterFails) {
+            return jsonResponse(envelope(null, success: false), status: 503);
+          }
+          if (request.url.path.endsWith('/sono/resumo')) {
+            final date = request.url.queryParameters['inicio']!;
+            sleepQueries.add(date);
+            return jsonResponse(envelope(homeSleepPayload(date: date)));
+          }
+          return jsonResponse(envelope(_payload(request)));
+        },
+      );
+      await store.refresh();
+      waterFails = true;
+      await store.refresh();
+      expect(store.water!.date, DateTime.utc(2026, 10, 2));
+      await store.loadSleepForDate(DateTime.utc(2026, 10, 3));
+      expect(store.date, DateTime.utc(2026, 10, 3));
+      expect(store.water, isNull);
+      expect(store.waterError, isNotNull);
+      expect(store.sleep!.start, DateTime.utc(2026, 10, 3));
+      expect(store.sleepError, isNull);
+      expect(sleepQueries, ['2026-10-02', '2026-10-03']);
+    },
+  );
+
+  test(
+    'current water day takes precedence over a conflicting fallback',
+    () async {
+      final auth = await _auth();
+      final store = buildHomeStore(auth);
+      await store.refresh();
+      await store.loadSleepForDate(DateTime.utc(2030, 1, 1));
+      expect(store.date, DateTime.utc(2026, 10, 2));
+      expect(store.sleep!.start, store.water!.date);
+    },
+  );
+
+  test('late sleep fallback cannot replace a newer business date', () async {
+    final auth = await _auth();
+    final oldSleep = Completer<http.Response>();
+    final store = buildHomeStore(
+      auth,
+      handler: (request) async {
+        if (request.url.path.endsWith('/agua/resumo-diario')) {
+          return jsonResponse(envelope(null, success: false), status: 503);
+        }
+        if (request.url.path.endsWith('/sono/resumo')) {
+          final date = request.url.queryParameters['inicio']!;
+          if (date == '2026-10-02') return oldSleep.future;
+          return jsonResponse(envelope(homeSleepPayload(date: date)));
+        }
+        return jsonResponse(envelope(_payload(request)));
+      },
+    );
+    await store.refresh();
+    final oldLoad = store.loadSleepForDate(DateTime.utc(2026, 10, 2));
+    await store.loadSleepForDate(DateTime.utc(2026, 10, 3));
+    oldSleep.complete(jsonResponse(envelope(homeSleepPayload())));
+    await oldLoad;
+    expect(store.date, DateTime.utc(2026, 10, 3));
+    expect(store.sleep!.start, store.date);
+    expect(store.sleepLoading, isFalse);
+  });
+
+  test(
+    'Brasilia day rollover clears metrics even when the new water request fails',
+    () async {
+      final auth = await _auth();
+      var instant = DateTime.utc(2026, 10, 3, 2, 59);
+      var fail = false;
+      final store = _withClock(auth, () => instant, (request) async {
+        if (fail && request.url.path.endsWith('/agua/resumo-diario')) {
+          return jsonResponse(envelope(null, success: false), status: 503);
+        }
+        return jsonResponse(envelope(_payload(request)));
+      });
+      await store.refresh();
+      expect(store.water, isNotNull);
+      instant = DateTime.utc(2026, 10, 3, 3, 1);
+      fail = true;
+      final load = store.refresh();
+      expect(store.date, isNull);
+      expect(store.water, isNull);
+      expect(store.sleep, isNull);
+      await load;
+      expect(store.water, isNull);
+      expect(store.sleep, isNull);
+    },
+  );
+
+  test(
+    'an in-flight response from before Brasilia midnight is discarded',
+    () async {
+      final auth = await _auth();
+      var instant = DateTime.utc(2026, 10, 3, 2, 59);
+      final oldWater = Completer<http.Response>();
+      final store = _withClock(auth, () => instant, (request) async {
+        if (request.url.path.endsWith('/agua/resumo-diario')) {
+          return oldWater.future;
+        }
+        return jsonResponse(envelope(_payload(request)));
+      });
+      final load = store.refresh();
+      await Future<void>.delayed(Duration.zero);
+      instant = DateTime.utc(2026, 10, 3, 3, 1);
+      oldWater.complete(jsonResponse(envelope(homeWaterPayload())));
+      await load;
+      expect(store.date, isNull);
+      expect(store.water, isNull);
+      expect(store.sleep, isNull);
+      expect(store.waterError, isNotNull);
+      expect(store.isLoading, isFalse);
+    },
+  );
+
+  test(
+    'missing applicable goal periods retain the metric without invented progress',
+    () async {
+      final auth = await _auth();
+      final store = buildHomeStore(
+        auth,
+        handler: (request) async => jsonResponse(
+          envelope(
+            _payload(
+              request,
+              water: homeWaterPayload(
+                period: homeGoalPayload(start: '2026-10-03', end: '2026-10-04'),
+              ),
+              sleep: homeSleepPayload(periods: []),
+            ),
+          ),
+        ),
+      );
+      await store.refresh();
+      expect(store.status, HomeStatus.ready);
+      expect(store.water!.consumedMl, 1690);
+      expect(store.water!.applicableGoalPeriod, isNull);
+      expect(store.sleep!.totalMinutes, 405);
+      expect(store.sleep!.applicableGoalPeriod(store.date!), isNull);
+      expect(store.sleep!.goalPeriods, isEmpty);
+    },
+  );
 
   for (final lateUnauthorized in [false, true]) {
     test(
@@ -360,7 +641,6 @@ void main() {
     'missing priorities',
     'failed envelope',
     'wrong account',
-    'invalid period',
   ]) {
     test(
       '$invalid produces an error, not empty suggestions or mock data',
@@ -379,18 +659,7 @@ void main() {
             }
             return jsonResponse(
               envelope(
-                _payload(
-                  request,
-                  userId: invalid == 'wrong account' ? 99 : 7,
-                  water: invalid == 'invalid period'
-                      ? homeWaterPayload(
-                          period: homeGoalPayload(
-                            start: '2026-10-03',
-                            end: '2026-10-04',
-                          ),
-                        )
-                      : null,
-                ),
+                _payload(request, userId: invalid == 'wrong account' ? 99 : 7),
               ),
             );
           },

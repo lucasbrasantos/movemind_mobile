@@ -7,6 +7,7 @@ import 'package:movemind/app/app_provider.dart';
 import 'package:movemind/app/app_providers.dart';
 import 'package:movemind/app/routes/app_routes.dart';
 import 'package:movemind/app/routes/route_generator.dart';
+import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/features/auth/pages/login_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
@@ -113,6 +114,7 @@ void main() {
         homeStore: buildHomeStore(store),
         profileStore: buildProfileStore(store),
         child: MaterialApp(
+          theme: AppTheme.light(),
           initialRoute: AppRoutes.login,
           onGenerateRoute: (settings) =>
               RouteGenerator.generateRoute(settings, authStatus: store.status),
@@ -133,8 +135,8 @@ Widget _testApp(
 }) => AppProviders(
   appProvider: appProvider ?? buildAppProvider(),
   authStore: store,
-        realMealStore: buildRealMealStore(store),
+  realMealStore: buildRealMealStore(store),
   homeStore: buildHomeStore(store),
   profileStore: buildProfileStore(store),
-  child: wrapMaterial ? MaterialApp(home: home) : home,
+  child: wrapMaterial ? MaterialApp(theme: AppTheme.light(), home: home) : home,
 );

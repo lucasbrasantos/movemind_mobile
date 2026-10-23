@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/failure_messages.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_store.dart';
 import '../data/home_service.dart';
@@ -9,28 +10,69 @@ import '../models/home_models.dart';
 enum HomeStatus { initial, loading, ready, error }
 
 class HomeStore extends ChangeNotifier {
-  HomeStore({required HomeService service, required AuthStore authStore})
-    : _service = service,
-      _authStore = authStore {
+  HomeStore({
+    required HomeService service,
+    required AuthStore authStore,
+    DateTime Function()? clock,
+  }) : _service = service,
+       _authStore = authStore,
+       _clock = clock ?? DateTime.now {
     _readSession();
     _authStore.addListener(_onAuthChanged);
   }
 
   final HomeService _service;
   final AuthStore _authStore;
+  final DateTime Function() _clock;
   int? _userId;
   String? _sessionToken;
-  int _generation = 0;
-  bool _disposed = false;
-  Future<void>? _pending;
-  HomeStatus _status = HomeStatus.initial;
-  HomeData? _data;
-  String? _errorMessage;
+  int _generation = 0, _sleepRevision = 0, _waterGeneration = -1;
+  bool _disposed = false, _started = false;
+  Future<void>? _pending, _sleepPending;
+  DateTime? _sleepRequestedDate, _observedDay;
+  UserModel? _user;
+  HomePriorities? _priorities;
+  HomeWaterSummary? _water;
+  HomeSleepSummary? _sleep;
+  DateTime? _date;
 
-  HomeStatus get status => _status;
-  HomeData? get data => _data;
-  String? get errorMessage => _errorMessage;
-  bool get isLoading => _status == HomeStatus.loading;
+  UserModel? get user => _user;
+  HomePriorities? get priorities => _priorities;
+  HomeWaterSummary? get water => _water;
+  HomeSleepSummary? get sleep => _sleep;
+  DateTime? get date => _date;
+  bool userLoading = false, prioritiesLoading = false;
+  bool waterLoading = false, sleepLoading = false;
+  String? userError, prioritiesError, waterError, sleepError;
+
+  bool get isLoading =>
+      userLoading || prioritiesLoading || waterLoading || sleepLoading;
+
+  HomeStatus get status {
+    if (!_started) return HomeStatus.initial;
+    if (isLoading) return HomeStatus.loading;
+    if (errorMessage != null) return HomeStatus.error;
+    return HomeStatus.ready;
+  }
+
+  String? get errorMessage =>
+      userError ?? prioritiesError ?? waterError ?? sleepError;
+
+  // Compatibilidade com consumidores anteriores. Os cards novos usam estados
+  // independentes sem esperar identidade/prioridades para mostrar os resumos.
+  HomeData? get data {
+    final valueUser = _user, valuePriorities = _priorities, valueDate = _date;
+    if (valueUser == null || valuePriorities == null || valueDate == null) {
+      return null;
+    }
+    return HomeData(
+      user: valueUser,
+      priorities: valuePriorities,
+      date: valueDate,
+      water: _water,
+      sleep: _sleep,
+    );
+  }
 
   void _readSession() {
     _userId = _authStore.isAuthenticated
@@ -40,112 +82,261 @@ class HomeStore extends ChangeNotifier {
   }
 
   void _onAuthChanged() {
-    final previousUser = _userId;
-    final previousToken = _sessionToken;
+    final previousUser = _userId, previousToken = _sessionToken;
     _readSession();
     if (previousUser == _userId && previousToken == _sessionToken) return;
     ++_generation;
-    _pending = null;
-    _data = null;
-    _errorMessage = null;
-    _status = HomeStatus.initial;
-    notifyListeners();
+    ++_sleepRevision;
+    _pending = _sleepPending = null;
+    _user = null;
+    _priorities = null;
+    _clearDailySnapshot();
+    _started = false;
+    _clearLoading();
+    userError = prioritiesError = waterError = sleepError = null;
+    _notify();
   }
 
   Future<void> refresh({bool force = false}) {
     if (_disposed || _userId == null || !_authStore.isAuthenticated) {
       return Future.value();
     }
+    _discardExpiredSnapshot();
     final pending = _pending;
-    // Depois de um PUT confirmado do Perfil, uma consulta iniciada antes da
-    // gravação não pode satisfazer a atualização nem publicar dados antigos.
     if (pending != null && !force) return pending;
     final generation = ++_generation;
-    _data = null;
-    _errorMessage = null;
-    _status = HomeStatus.loading;
-    notifyListeners();
+    ++_sleepRevision;
+    _sleepPending = null;
+    _waterGeneration = -1;
+    _started = true;
+    userError = prioritiesError = waterError = sleepError = null;
+    userLoading = prioritiesLoading = waterLoading = sleepLoading = true;
+    _notify();
     return _pending = _load(generation);
   }
 
-  bool _isCurrent(int generation) =>
-      !_disposed &&
-      generation == _generation &&
-      _authStore.isAuthenticated &&
-      _userId != null;
+  bool _isCurrent(int generation) {
+    if (_disposed ||
+        generation != _generation ||
+        !_authStore.isAuthenticated ||
+        _userId == null) {
+      return false;
+    }
+    // Uma resposta iniciada antes da virada civil não restaura o dia anterior,
+    // mesmo se a tela ainda não tiver disparado a próxima atualização.
+    if (_discardExpiredSnapshot()) {
+      waterError = 'O dia mudou. Atualize os resumos para continuar.';
+      sleepError = waterError;
+      _notify();
+      return false;
+    }
+    return true;
+  }
 
   Future<void> _load(int generation) async {
-    try {
-      final initial = await Future.wait<Object>([
-        _service.user(),
-        _service.priorities(),
-        _service.water(),
-      ]);
-      if (!_isCurrent(generation)) return;
-      final user = initial[0] as UserModel;
-      final priorities = initial[1] as HomePriorities;
-      final water = initial[2] as HomeWaterSummary;
-      if (user.id != _userId ||
-          water.date.isBefore(water.goalPeriod.start) ||
-          water.date.isAfter(water.goalPeriod.end)) {
-        throw _inconsistentData();
-      }
+    await Future.wait([
+      _loadUser(generation),
+      _loadPriorities(generation),
+      _loadWater(generation),
+    ]);
+    if (_isCurrent(generation)) {
+      _pending = null;
+      _notify();
+    }
+  }
 
-      // O resumo de água fornece a data mesmo quando só Sono foi priorizado.
-      // Isso evita duplicar no Flutter o calendário de negócio da API.
-      final habits = priorities.visibleHabits;
-      final sleep = habits.contains(HomeHabit.sleep)
-          ? await _service.sleep(water.date)
-          : null;
+  Future<void> _loadUser(int generation) async {
+    try {
+      final value = await _service.user();
       if (!_isCurrent(generation)) return;
-      if (sleep != null &&
-          (sleep.start != water.date ||
-              sleep.end != water.date ||
-              !sleep.goalPeriods.any(
-                (period) =>
-                    !water.date.isBefore(period.start) &&
-                    !water.date.isAfter(period.end),
-              ))) {
-        throw _inconsistentData();
-      }
-      _data = HomeData(
-        user: user,
-        priorities: priorities,
-        date: water.date,
-        water: habits.contains(HomeHabit.water) ? water : null,
-        sleep: sleep,
-      );
-      _status = HomeStatus.ready;
-    } on ApiException catch (error) {
-      if (!_isCurrent(generation)) return;
-      _status = HomeStatus.error;
-      _errorMessage = switch (error.type) {
-        ApiErrorType.connection ||
-        ApiErrorType.timeout => 'Confira sua conexão e tente novamente.',
-        _ => 'Não foi possível carregar seus resumos. Tente novamente.',
-      };
-    } catch (_) {
-      if (!_isCurrent(generation)) return;
-      _status = HomeStatus.error;
-      _errorMessage =
-          'Não foi possível carregar seus resumos. Tente novamente.';
+      if (value.id != _userId) throw _inconsistentData();
+      _user = value;
+    } catch (error) {
+      if (_isCurrent(generation)) userError = _message(error);
     } finally {
       if (_isCurrent(generation)) {
-        _pending = null;
-        notifyListeners();
+        userLoading = false;
+        _notify();
       }
     }
   }
+
+  Future<void> _loadPriorities(int generation) async {
+    try {
+      final value = await _service.priorities();
+      if (_isCurrent(generation)) _priorities = value;
+    } catch (error) {
+      if (_isCurrent(generation)) prioritiesError = _message(error);
+    } finally {
+      if (_isCurrent(generation)) {
+        prioritiesLoading = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> _loadWater(int generation) async {
+    DateTime? resolvedDate;
+    try {
+      final value = await _service.water();
+      if (!_isCurrent(generation)) return;
+      _adoptDate(value.date);
+      _water = value;
+      _waterGeneration = generation;
+      resolvedDate = value.date;
+    } catch (error) {
+      if (_isCurrent(generation)) {
+        waterError = _message(error);
+        sleepError = 'Não foi possível atualizar a data do resumo de sono.';
+      }
+    } finally {
+      if (_isCurrent(generation)) {
+        waterLoading = false;
+        if (resolvedDate == null) sleepLoading = false;
+        _notify();
+      }
+    }
+    if (_isCurrent(generation) && resolvedDate != null) {
+      await _requestSleep(resolvedDate, generation);
+    }
+  }
+
+  /// Recebe a data civil validada de outro resumo da API (Alimentação).
+  /// Uma Água válida no ciclo prevalece; um snapshot com erro não ancora uma
+  /// nova consulta. Não usa o intervalo padrão do endpoint de Sono.
+  Future<void> loadSleepForDate(DateTime fallbackDate, {bool force = false}) {
+    if (_disposed || _userId == null || !_authStore.isAuthenticated) {
+      return Future.value();
+    }
+    _discardExpiredSnapshot();
+    final generation = _generation;
+    if (waterLoading) {
+      return (_pending ?? Future<void>.value()).then<void>((_) async {
+        if (!_isCurrent(generation)) return;
+        await loadSleepForDate(fallbackDate, force: force);
+      });
+    }
+    final anchor = _waterGeneration == generation && waterError == null
+        ? _water?.date
+        : null;
+    final target = _civilDay(anchor ?? fallbackDate);
+    if (target.year < 1 || target.year > 9999) return Future.value();
+    _adoptDate(target);
+    if (!force &&
+        sleepError == null &&
+        _sleep?.start == target &&
+        _sleep?.end == target) {
+      return Future.value();
+    }
+    _started = true;
+    return _requestSleep(target, generation, force: force);
+  }
+
+  Future<void> _requestSleep(
+    DateTime target,
+    int generation, {
+    bool force = false,
+  }) {
+    if (!force && _sleepPending != null && _sleepRequestedDate == target) {
+      return _sleepPending!;
+    }
+    final revision = ++_sleepRevision;
+    _sleepRequestedDate = target;
+    sleepLoading = true;
+    sleepError = null;
+    _notify();
+    return _sleepPending = _loadSleep(target, generation, revision);
+  }
+
+  Future<void> _loadSleep(DateTime target, int generation, int revision) async {
+    bool current() =>
+        _isCurrent(generation) && revision == _sleepRevision && _date == target;
+    try {
+      final value = await _service.sleep(target);
+      if (!current()) return;
+      if (value.start != target || value.end != target) {
+        throw _inconsistentData();
+      }
+      _sleep = value;
+    } catch (error) {
+      if (current()) sleepError = _message(error);
+    } finally {
+      if (current()) {
+        sleepLoading = false;
+        _sleepPending = null;
+        _notify();
+      }
+    }
+  }
+
+  DateTime _businessDay() {
+    final value = _clock().toUtc().subtract(const Duration(hours: 3));
+    return _civilDay(value);
+  }
+
+  static DateTime _civilDay(DateTime value) =>
+      DateTime.utc(value.year, value.month, value.day);
+
+  bool _discardExpiredSnapshot() {
+    final today = _businessDay();
+    final changed = _observedDay != null && _observedDay != today;
+    if (changed) {
+      ++_generation;
+      ++_sleepRevision;
+      _pending = _sleepPending = null;
+      _clearDailySnapshot();
+      _clearLoading();
+    }
+    _observedDay = today;
+    return changed;
+  }
+
+  void _adoptDate(DateTime value) {
+    final target = _civilDay(value);
+    if (_date != target) {
+      ++_sleepRevision;
+      _water = null;
+      _sleep = null;
+      _sleepPending = null;
+      _sleepRequestedDate = null;
+    }
+    _date = target;
+    _observedDay = _businessDay();
+  }
+
+  void _clearDailySnapshot() {
+    _water = null;
+    _sleep = null;
+    _date = null;
+    _observedDay = null;
+    _sleepRequestedDate = null;
+    _waterGeneration = -1;
+  }
+
+  void _clearLoading() {
+    userLoading = prioritiesLoading = waterLoading = sleepLoading = false;
+  }
+
+  String _message(Object error) => FailureMessages.message(
+    error,
+    operation: FailureOperation.load,
+    subject: 'seus resumos',
+  );
 
   static ApiException _inconsistentData() => const ApiException(
     type: ApiErrorType.invalidResponse,
     message: 'A API retornou resumos inconsistentes.',
   );
 
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
   @override
   void dispose() {
     _disposed = true;
     ++_generation;
+    ++_sleepRevision;
     _authStore.removeListener(_onAuthChanged);
     super.dispose();
   }

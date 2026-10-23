@@ -11,6 +11,7 @@ import '../features/auth/data/google_auth_service.dart';
 import '../features/auth/providers/auth_store.dart';
 import '../features/home/data/home_service.dart';
 import '../features/home/providers/home_store.dart';
+import '../features/home/providers/home_dashboard_store.dart';
 import '../features/meals/data/meal_photo_picker.dart';
 import '../features/meals/data/simulated_meal_analysis_service.dart';
 import '../features/meals/models/meal_models.dart';
@@ -211,6 +212,13 @@ class AppProviders extends StatelessWidget {
               context.read<MealPhotoPicker>(),
             ),
           ),
+        ChangeNotifierProvider(
+          create: (context) => HomeDashboardStore(
+            home: homeStore,
+            meals: context.read<MealStore>(),
+            auth: authStore,
+          ),
+        ),
         if (profileStore != null)
           ChangeNotifierProvider.value(value: profileStore!)
         else

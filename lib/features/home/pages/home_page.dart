@@ -1,21 +1,20 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../../../app/app_images.dart';
 import '../../../app/app_provider.dart';
 import '../../../app/routes/app_routes.dart';
-import '../../meals/providers/meal_store.dart';
-import '../../meals/widgets/meal_home_summary.dart';
 import '../../../app/theme/app_tokens.dart';
-import '../models/home_models.dart';
-import '../providers/home_store.dart';
-import '../widgets/home_content.dart';
+import '../../auth/providers/auth_store.dart';
+import '../../meals/widgets/meal_home_summary.dart';
+import '../../records/models/record_editor_outcome.dart';
+import '../../records/models/record_models.dart';
+import '../../records/models/record_review_request.dart';
+import '../../records/widgets/record_feedback.dart';
+import '../providers/home_dashboard_store.dart';
 import '../widgets/home_format.dart';
+import '../widgets/home_habit_cards.dart';
 import '../widgets/home_navigation.dart';
-import '../widgets/home_states.dart';
-import '../widgets/home_summary.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -25,12 +24,8 @@ class HomePage extends StatefulWidget {
 
 class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _scrollController = ScrollController();
-  final _summaryKey = GlobalKey();
-  final _habitKeys = {for (final habit in HomeHabit.values) habit: GlobalKey()};
-  HomeStore? _store;
-  bool _loadQueued = false;
-  bool _errorDismissed = false;
-
+  HomeDashboardStore? _dashboard;
+  bool _loadQueued = false, _opening = false;
   @override
   void initState() {
     super.initState();
@@ -40,16 +35,14 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final store = context.read<HomeStore>();
-    _store = store;
-    if (store.status == HomeStatus.initial && !_loadQueued) {
+    final dashboard = context.read<HomeDashboardStore>();
+    _dashboard = dashboard;
+    if (dashboard.initial && !_loadQueued) {
       _loadQueued = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _loadQueued = false;
-        if (mounted &&
-            identical(_store, store) &&
-            store.status == HomeStatus.initial) {
-          unawaited(_refresh());
+        if (mounted && identical(_dashboard, dashboard) && dashboard.initial) {
+          unawaited(dashboard.refresh());
         }
       });
     }
@@ -57,31 +50,9 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) unawaited(_refresh());
-  }
-
-  Future<void> _refresh() {
-    if (!mounted) return Future.value();
-    if (_errorDismissed) setState(() => _errorDismissed = false);
-    return Future.wait([
-      _store!.refresh(),
-      if (context.read<MealStore?>() case final meals?) meals.loadSummary(),
-    ]).then((_) {});
-  }
-
-  void _scrollTo(GlobalKey key) {
-    final target = key.currentContext;
-    if (target == null) return;
-    unawaited(
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.05,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : AppMotion.standard,
-        curve: Curves.easeOut,
-      ),
-    );
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_dashboard!.refresh());
+    }
   }
 
   void scrollToTop() {
@@ -99,9 +70,34 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  void _unavailable(String feature) =>
-      unawaited(showHomeUnavailable(context, feature));
+  Future<void> _open(String route, {Object? arguments}) async {
+    if (_opening) return;
+    _opening = true;
+    final token = context.read<AuthStore>().token;
+    try {
+      final result = await Navigator.pushNamed(
+        context,
+        route,
+        arguments: arguments,
+      );
+      if (mounted &&
+          context.read<AuthStore>().token == token &&
+          result is RecordEditorOutcome) {
+        showRecordFeedback(context, result);
+      }
+    } finally {
+      _opening = false;
+    }
+  }
 
+  VoidCallback? _review(RecordHabit habit, DateTime? day) => day == null
+      ? null
+      : () => unawaited(
+          _open(
+            AppRoutes.recordsReview,
+            arguments: RecordReviewRequest(habit, day),
+          ),
+        );
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -111,16 +107,15 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<HomeStore>();
-    final horizontalPadding = MediaQuery.sizeOf(context).width < 380
+    final dashboard = context.watch<HomeDashboardStore>();
+    final home = dashboard.home;
+    final padding = MediaQuery.sizeOf(context).width < 380
         ? AppSpacing.lg
         : AppSpacing.xl;
-    final data = store.data;
-    final loading = store.status == HomeStatus.initial || store.isLoading;
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: dashboard.refresh,
         child: SingleChildScrollView(
           key: const Key('home.scroll'),
           controller: _scrollController,
@@ -131,72 +126,48 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
               constraints: const BoxConstraints(maxWidth: 600),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
-                  horizontalPadding,
-                  AppSpacing.md,
-                  horizontalPadding,
+                  padding,
+                  AppSpacing.sm,
+                  padding,
                   AppSpacing.xl,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _HomeHeader(
-                      data: data,
-                      loading: loading,
-                      onUnavailable: _unavailable,
+                    _HomeHeader(dashboard: dashboard),
+                    const SizedBox(height: AppSpacing.xl),
+                    HomeWaterCard(
+                      summary: dashboard.water,
+                      date: dashboard.date,
+                      loading: dashboard.waterLoading,
+                      updating: dashboard.updating,
+                      error: home.waterError,
+                      onRetry: () => unawaited(dashboard.refresh(force: true)),
+                      onRegister: () => unawaited(_open(AppRoutes.waterEditor)),
+                      onReview: _review(RecordHabit.water, dashboard.date),
                     ),
-                    const SizedBox(height: AppSpacing.xl),
-                    if (loading)
-                      const HomeLoading(key: Key('home.loading'))
-                    else if (store.status == HomeStatus.error) ...[
-                      if (!_errorDismissed) ...[
-                        HomeErrorBanner(
-                          message: store.errorMessage!,
-                          onRetry: () => unawaited(_refresh()),
-                          onDismiss: () =>
-                              setState(() => _errorDismissed = true),
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-                      HomeUnavailableSummary(
-                        onRetry: () => unawaited(_refresh()),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      HomeInsightCard(
-                        onUnavailable: () => _unavailable('Insights'),
-                      ),
-                    ] else if (data != null) ...[
-                      HomeHero(
-                        empty: !data.hasRecords,
-                        onSummary: () => _scrollTo(_summaryKey),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      HomeQuickCards(
-                        data: data,
-                        onMeal: () =>
-                            Navigator.pushNamed(context, AppRoutes.mealEntry),
-                        onHabit: (habit) => _scrollTo(_habitKeys[habit]!),
-                        onUnavailable: _unavailable,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      HomeContextCard(
-                        habit: data.priorities.visibleHabits.first,
-                        onSummary: () => _scrollTo(
-                          _habitKeys[data.priorities.visibleHabits.first]!,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      HomeSummary(
-                        key: _summaryKey,
-                        data: data,
-                        habitKeys: _habitKeys,
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      HomeInsightCard(
-                        onUnavailable: () => _unavailable('Insights'),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.xl),
-                    const MealHomeSummary(),
+                    const SizedBox(height: AppSpacing.lg),
+                    HomeSleepCard(
+                      summary: dashboard.sleep,
+                      date: dashboard.date,
+                      loading: dashboard.sleepLoading,
+                      updating: dashboard.updating,
+                      error: home.sleepError,
+                      onRetry: () => unawaited(dashboard.retrySleep()),
+                      onRegister: () => unawaited(_open(AppRoutes.sleepEditor)),
+                      onReview: _review(RecordHabit.sleep, dashboard.date),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    MealHomeSummary(
+                      data: dashboard.nutrition,
+                      loading: dashboard.mealLoading,
+                      updating:
+                          dashboard.updating || dashboard.meals.summaryUpdating,
+                      error: dashboard.meals.summaryError,
+                      onRetry: () => unawaited(dashboard.retryMeals()),
+                      onRegister: () => unawaited(_open(AppRoutes.mealEntry)),
+                      onReview: _review(RecordHabit.meal, dashboard.date),
+                    ),
                   ],
                 ),
               ),
@@ -209,23 +180,17 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.data,
-    required this.loading,
-    required this.onUnavailable,
-  });
-  final HomeData? data;
-  final bool loading;
-  final ValueChanged<String> onUnavailable;
-
+  const _HomeHeader({required this.dashboard});
+  final HomeDashboardStore dashboard;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
     final app = context.watch<AppProvider>();
-    final name = data?.user.displayName.trim();
+    final name = dashboard.home.user?.displayName.trim();
+    final day = dashboard.date;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
@@ -234,8 +199,8 @@ class _HomeHeader extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Image.asset(
                   AppImages.logoHorizontal(theme.brightness),
-                  width: 176,
-                  height: 48,
+                  width: 148,
+                  height: 40,
                   fit: BoxFit.contain,
                   semanticLabel: app.brandName,
                 ),
@@ -243,25 +208,29 @@ class _HomeHeader extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Notificações',
-              onPressed: () => onUnavailable('Notificações'),
+              onPressed: () =>
+                  unawaited(showHomeUnavailable(context, 'Notificações')),
               icon: const Icon(Icons.notifications_none_rounded),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
-        if (loading)
-          const HomeHeaderSkeleton()
-        else if (data != null) ...[
-          Text(
-            name == null || name.isEmpty
-                ? 'Seu dia, no seu ritmo'
-                : 'Olá, ${name.split(RegExp(r'\s+')).first}',
-            style: textTheme.titleMedium,
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          name == null || name.isEmpty
+              ? 'Seu dia, no seu ritmo'
+              : 'Olá, ${name.split(RegExp(r'\s+')).first}',
+          style: textTheme.titleMedium,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          day == null ? 'Seus registros de hoje' : HomeFormat.today(day),
+          style: textTheme.bodyMedium,
+        ),
+        if (dashboard.home.userError != null)
+          TextButton(
+            onPressed: () => unawaited(dashboard.refresh(force: true)),
+            child: const Text('Atualizar identificação'),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(HomeFormat.today(data!.date), style: textTheme.bodyMedium),
-        ] else
-          Text('Seu dia, no seu ritmo', style: textTheme.titleMedium),
       ],
     );
   }

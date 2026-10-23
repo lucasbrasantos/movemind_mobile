@@ -22,4 +22,14 @@ class AppMotion {
   static const standard = Duration(milliseconds: 250);
 }
 
+/// Material discreto da Home e da navegação, sem alterar as paletas do app.
+class AppGlass {
+  const AppGlass._();
+  static const double blur = 6;
+  static const double lightOpacity = 0.92;
+  static const double darkOpacity = 0.88;
+  static const double tintOpacity = 0.045;
+  static const double borderOpacity = 0.58;
+}
+
 const double minimumTouchTarget = 48;

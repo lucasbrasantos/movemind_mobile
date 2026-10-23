@@ -1,8 +1,12 @@
 # MoveMind Mobile
 
+Erros, retomada da sessão durante indisponibilidade e confirmações temporárias:
+[guia de feedback](docs/FEEDBACK.md).
+
 Cliente Flutter do MoveMind, organizado por features. A base atual integra
-login, sessão, onboarding, Home diária, Perfil e registros de Água/Sono à API. Configurações controla
-aparência e conta. As telas usam a direção Vitalidade Imersiva em Dark e Light.
+login, sessão, onboarding, Home diária, Perfil e registros à API. Configurações controla
+aparência e conta. A Home reúne Água, Sono e Alimentação em três cards compactos,
+com material discreto em Dark/Light e a identidade visual do MoveMind preservada.
 
 Android inclui cadastro, confirmação/recuperação por código e Google com vínculo
 seguro à conta existente. Configuração, arquitetura e validação:
@@ -181,8 +185,8 @@ ser ativada antes de ser salva. Valor e ajustes rapidos ficam visiveis, enquanto
 unidade, periodicidade e vigencia ficam em **Mais opcoes**. Metas ja cadastradas
 continuam editaveis sem um falso controle de exclusao. Metas avancadas usam
 periodicidade 1=diaria, 2=semanal e datas de vigencia em Brasilia. Resumos
-semanais cobrem domingo a sabado. O efeito Liquid Glass fica reservado para o
-futuro acabamento da navegacao e AppBar, nao para estes cards.
+semanais cobrem domingo a sabado. Os cards do onboarding mantêm sua composição;
+o material translúcido da Home e navegação está documentado em [HOME.md](docs/HOME.md).
 
 Nos cards do onboarding, hidratacao usa verde e sono usa azul, conforme as
 referencias visuais aprovadas nesta iteracao. Essa escolha prevalece sobre o
@@ -200,46 +204,33 @@ importar a feature de autenticação.
 
 ## Home diária
 
-A composição segue `home-2.png`, com apoio de `home-1.png`, conforme o
-[guia da Home](design/HOME-IMPLEMENTATION-PLAN.md). O `HomeService` consulta
-`/api/v1/me`, prioridades e resumos de água/sono com o `ApiClient` existente.
-O `HomeStore` acompanha a sessão, reúne os dados antes de publicá-los e descarta
-respostas de sessões anteriores ao trocar de conta, sair ou receber 401.
-O cliente HTTP só expira a sessão se o 401 corresponder ao token ainda atual;
-uma resposta atrasada da conta anterior não encerra a sessão nova.
+Implementada conforme o [plano de simplificação](design/HOME-REDESIGN-PLAN.md),
+com arquitetura, contratos e validação em [HOME.md](docs/HOME.md). Os testes e o
+ensaio em emulador foram concluídos; TalkBack e revisão no aparelho continuam
+pendentes. O plano anterior da Home permanece como
+registro histórico e não define a composição atual.
 
-As prioridades retornadas pela conta determinam os cards destacados e os hábitos
-presentes no resumo. Sem prioridades, Água e Sono aparecem como **sugestões**, sem
-gravação automática. As preferências de uso não alteram a Home.
+Água, Sono e Alimentação aparecem em três cards de largura inteira, sem hero
+fotográfico, atalhos repetidos ou painel de Insights na página. Água usa anel;
+Sono usa duração/progresso linear; Alimentação reúne kcal e macros consumidos,
+com indicação de resumo parcial/estimativas. As ações abrem os editores e
+registros existentes. Prioridades salvas não ocultam os cards nem são alteradas.
 
-O resumo de água sem parâmetro de data fornece o dia de negócio definido pela
-API, inclusive quando apenas Sono é visível. O resumo de sono usa esse mesmo
-dia como início/fim; sua apresentação informa que os registros são associados
-pela data de início do sono. Metas, vigências, periodicidade, realizado e
-percentual vêm dos períodos retornados pela API. O Flutter converte somente
-unidades e formata valores/datas para exibição. Metas semanais e mistas usam
-seus próprios totais e rótulos, sem criar uma meta diária de sono quando nula.
+`HomeDashboardStore`, injetado em `AppProviders`, coordena `HomeStore` e
+`MealStore`. Água fornece o dia da API; se falhar, a data validada de Alimentação
+pode ancorar Sono. Os três resumos exibidos pertencem ao mesmo dia. Sono mantém
+a associação pela data de início; metas diárias/semanais/mistas preservam
+período, realizado e percentual do servidor, sem criar metas nutricionais.
 
-Na Home, o hero e os cards Água/Sono levam ao resumo
-na própria página. Refeição, Mais, notificações e os destinos pendentes da barra
-inferior abrem o popup **Ainda não implementado** ao toque, sem rótulos de
-disponibilidade na tela. A barra compacta está no `AppShell`, com Hoje, Registros e Perfil
-selecionáveis e estado/rolagem preservados. Tocar Hoje quando já selecionado
-leva ao topo; voltar de Registros/Perfil leva à Home. A navegação mantém alvos de 48 dp,
-safe area e nomes acessíveis em texto ampliado. O topo tem logo e notificações;
-logout e prévia debug ficam em Configurações → Conta.
+Loading, vazio, erro e retry são tratados por domínio. Atualizar pode preservar
+o snapshot da mesma sessão/dia com aviso; troca de conta/dia e respostas antigas
+não restauram métricas incompatíveis. A Home atualiza por gesto, retry e retorno
+ao app, sem cache persistente nem gravação offline.
 
-O carregamento usa skeletons e respeita redução de movimento. A ausência de
-registros usa as contagens dos resumos, independentemente do onboarding. Na
-atualização, os valores anteriores são removidos; falhas exibem indisponibilidade
-e nova tentativa. É possível dispensar o aviso mantendo um botão para tentar
-novamente. Há atualização por gesto, nova tentativa e ao retornar ao app, sem cache
-persistente ou registro offline.
-
-Os cards rápidos escolhem uma ou duas colunas considerando a largura dos textos
-reais e a escala de fonte. Os valores do resumo usam a largura inteira do card;
-o card editorial move a foto para cima quando sua posição lateral comprime o texto.
-Não há redução global de fonte nem bloqueio da escala de acessibilidade.
+`HomeSurface` e `AppGlass` dão o acabamento translúcido aos cards e à navegação;
+alto contraste usa superfície opaca sem blur. Marca, paletas, fontes, escala
+de texto e barra única do `AppShell` continuam preservadas. Notificações e
+Insights da barra mantêm o popup de indisponibilidade.
 
 ## Perfil e Configurações
 
@@ -276,7 +267,8 @@ O [guia](design/RECORDS-IMPLEMENTATION-PLAN.md) e o
 [relatório de validação](design/RECORDS-VALIDATION-REPORT.md) documentam a entrega.
 Registrar abre um bottom sheet sobre a aba atual, priorizando Água/Sono;
 formulários são rotas protegidas sem barra inferior. Registros carrega no primeiro
-acesso e conserva filtros/rolagem. Refeição/Mais permanecem com popup explicativo.
+acesso e conserva filtros/rolagem. Refeição usa o fluxo real descrito em
+[MEALS.md](docs/MEALS.md).
 
 Água oferece seis volumes (200/250/350/500/750/1.000 mL), quantidade personalizada,
 data/hora retroativa e observações opcionais. Agora omite a data no POST para usar
@@ -359,13 +351,13 @@ variável global estática nem obtê-lo apenas em initState.
 
 As estruturas compartilhadas seguem a reutilização de cada fluxo:
 
-- `AuthShell` em `features/auth/widgets`: planejado quando houver reutilização
-  da estrutura de autenticação; ainda não implementado.
-- `AppShell` em `app/shell`: navegação implementada de Hoje/Perfil.
+- `AuthShell` em `features/auth/widgets`: estrutura compartilhada dos fluxos de
+  autenticação implementados.
+- `AppShell` em `app/shell`: navegação implementada de Hoje/Registros/Perfil.
 - Fluxos focados podem usar Scaffold/AppScaffold sem a navegação principal.
 
-O `AppScaffold` existente fornece apenas AppBar e SafeArea. Placeholders sem uso de recuperação de senha e rota de teste
-foram removidos; esses fluxos não fazem parte da autenticação implementada.
+O `AppScaffold` existente fornece apenas AppBar e SafeArea. As rotas públicas
+de autenticação usam o fluxo real documentado em [AUTH.md](docs/AUTH.md).
 
 ## Desenvolvimento das telas
 
@@ -396,10 +388,10 @@ e no [Postman](https://github.com/lucasbrasantos/movemind_backend/tree/lucas/pos
 O backend V2.1 acrescenta busca indexada em lote, principal pré-selecionado e
 estimativa opcional, com decisões por item. O
 [plano mobile de alimentação](design/MEALS-IMPLEMENTATION-PLAN.md), de 20/10,
-compara as quatro referências Dark com esse contrato e propõe a tela final de
-detalhe. Telas/integração ainda não foram implementadas; Refeição no registro
-rápido continua indisponível. Open Food Facts, composição ancorada no catálogo e
-normalização das fotos permanecem evoluções. Chaves Gemini/Supabase pertencem
+registra as referências Dark e o contrato. A integração real e a normalização
+de fotos estão implementadas, conforme [MEALS.md](docs/MEALS.md); a Home
+atual apresenta seu resumo alimentar junto de Água/Sono. Open Food Facts
+permanece fora do contrato implementado. Chaves Gemini/Supabase pertencem
 exclusivamente ao servidor e não devem entrar no `.env` mobile.
 
 O Login usa a fotografia local `assets/images/drinking-water-1.png` e a variante
@@ -407,8 +399,8 @@ da marca apropriada ao tema. Os caminhos ficam centralizados em `lib/app/app_ima
 o `pubspec.yaml` registra a pasta `assets/images/`. A fotografia atual tem 390×552px
 e pode perder nitidez em telas de alta densidade; será revisada com a referência
 visual. O layout do Login é único para Dark e Light; o seletor fica em Configurações.
-Cadastro, recuperação de senha e login social exibidos na referência não
-foram adicionados, pois não integram o fluxo real aprovado.
+Cadastro, confirmação/recuperação por código e Google Android já fazem parte
+do fluxo real, conforme [AUTH.md](docs/AUTH.md).
 
 A Startup usa o logomark e `assets/images/water-molecule.png` como arte
 decorativa com pulso suave, além de um indicador indeterminado. Com redução de
@@ -447,9 +439,13 @@ HOME_RENDER_DIR="$PWD/builds/home-previews" flutter test --no-pub test/home_page
 ```
 
 A exportação gera somente `home-dark-full.png` e `home-light-full.png`, em
-390 dp, com a página completa. Os testes também verificam 320/360/390 dp, texto
+390 dp, com a página completa. Os testes também verificam 320/360/390/430 dp, texto
 ampliado, estados e acessibilidade. Os arquivos ficam fora do Git. Essas imagens
 usam dados de teste e não representam execução no aparelho nem dados de produção.
+
+O ensaio Android em profile tem roteiro e resultados separados em
+[HOME.md](docs/HOME.md). Seu driver salva capturas Dark/Light com fonte 100%/200%
+e o resumo de performance em `build/home-qa`, usando fixtures sem API real.
 
 Para exportar Perfil (com AppShell), Configurações e os três editores:
 
