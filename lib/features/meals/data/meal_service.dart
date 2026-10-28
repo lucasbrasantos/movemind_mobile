@@ -109,12 +109,13 @@ class MealService {
   Future<RecordPage<MealNutrition>> list(
     RecordRange range, {
     int page = 1,
+    int pageSize = 20,
   }) async {
     final query = Uri(
       queryParameters: {
         ...range.query,
         'pagina': '$page',
-        'tamanhoPagina': '20',
+        'tamanhoPagina': '$pageSize',
         'ordenarPor': 'dataHoraRegistro',
         'direcao': 'desc',
       },

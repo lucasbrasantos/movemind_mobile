@@ -33,7 +33,7 @@ Future<void> _pumpApp(WidgetTester tester, AppProvider app) async {
     AppProviders(
       appProvider: app,
       authStore: auth,
-        realMealStore: buildRealMealStore(auth),
+      realMealStore: buildRealMealStore(auth),
       homeStore: buildHomeStore(auth),
       child: const MyApp(),
     ),
@@ -94,6 +94,24 @@ void main() {
         );
         final features = theme.extension<AppFeatureColors>()!;
         expect(features.water, isNot(features.sleep));
+        // Pequenos rótulos/progresso precisam do contraste de texto, inclusive
+        // sobre as superfícies tonalizadas onde são realmente apresentados.
+        for (final pair in [
+          (features.water, features.water),
+          (features.sleep, features.sleep),
+          (features.meal, features.meal),
+          (features.protein, features.meal),
+          (features.carbohydrate, features.meal),
+          (features.fat, features.meal),
+        ]) {
+          expect(
+            _contrast(
+              pair.$1,
+              Color.alphaBlend(pair.$2.withValues(alpha: .14), scheme.surface),
+            ),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
         for (final accent in [features.water, features.sleep]) {
           expect(_contrast(accent, scheme.surface), greaterThanOrEqualTo(3));
           expect(

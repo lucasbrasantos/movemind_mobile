@@ -6,7 +6,7 @@ class GoalDraft {
     : value = TextEditingController(
         text: initial.toStringAsFixed(1).replaceAll('.', ','),
       ),
-      start = DateUtils.dateOnly(DateTime.now());
+      start = profileToday();
 
   final String type;
   final String title;
@@ -21,7 +21,7 @@ class GoalDraft {
   DateTime start;
   DateTime? end;
 
-  void read(Object? data, {bool movePastStartToToday = true}) {
+  void read(Object? data, {bool movePastStartToToday = false}) {
     if (data is! Map<String, dynamic>) return;
     existing = true;
     value.text = '${data['valorAlvo'] ?? value.text}';
@@ -29,9 +29,9 @@ class GoalDraft {
     periodicity = (data['periodicidade'] as num?)?.toInt() ?? 1;
     start = DateTime.tryParse('${data['inicio'] ?? ''}') ?? start;
     end = DateTime.tryParse('${data['fim'] ?? ''}');
-    if (movePastStartToToday &&
-        start.isBefore(DateUtils.dateOnly(DateTime.now()))) {
-      start = DateUtils.dateOnly(DateTime.now());
+    notes = data['observacoes'] as String?;
+    if (movePastStartToToday && start.isBefore(profileToday())) {
+      start = profileToday();
     }
   }
 
@@ -97,6 +97,12 @@ class GoalDraft {
     dirty = true;
   }
 
+  void useDailyPreset(double amount) {
+    if (periodicity != 1) return;
+    value.text = _display(amount * _unitMultiplier).replaceAll('.', ',');
+    dirty = true;
+  }
+
   void changeUnit(String next) {
     final amount = double.tryParse(value.text.replaceAll(',', '.'));
     if (amount != null) {
@@ -141,6 +147,7 @@ class GoalDraft {
       'periodicidade': periodicity,
       'dataInicio': _iso(start),
       'dataFim': end == null ? null : _iso(end!),
+      'observacoes': notes,
     };
   }
 

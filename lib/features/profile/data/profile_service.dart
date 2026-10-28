@@ -1,6 +1,8 @@
 import '../../../core/http/api_client.dart';
 import '../../auth/models/user_model.dart';
 import '../models/profile_models.dart';
+import '../models/nutrition_goal_models.dart';
+import '../models/nutrition_suggestion.dart';
 
 class ProfileService {
   const ProfileService(this._client);
@@ -22,6 +24,27 @@ class ProfileService {
   });
   Future<ProfileGoals> goals() =>
       _get('/api/v1/me/metas', ProfileGoals.fromJson);
+
+  Future<NutritionGoals> nutritionGoals({DateTime? date}) => _get(
+    '/api/v1/me/metas/alimentacao${date == null ? '' : '?data=${profileDateString(date)}'}',
+    NutritionGoals.fromJson,
+  );
+
+  Future<NutritionGoals> saveNutritionGoals(NutritionGoalInput input) => _put(
+    '/api/v1/me/metas/alimentacao',
+    input.toJson(),
+    NutritionGoals.fromJson,
+  );
+
+  Future<NutritionSuggestion> suggestNutritionGoals(
+    NutritionSuggestionInput input,
+  ) async {
+    final response = await _client.post(
+      '/api/v1/me/metas/alimentacao/sugestao',
+      body: input.toJson(),
+    );
+    return response.decodeObject(NutritionSuggestion.fromJson);
+  }
 
   Future<HealthProfile> saveHealth(HealthProfile profile) =>
       _put('/api/v1/me/perfil-saude', profile.toJson(), HealthProfile.fromJson);

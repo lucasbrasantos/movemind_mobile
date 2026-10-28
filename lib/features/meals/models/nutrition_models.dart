@@ -24,6 +24,94 @@ const mealNutrients = <String, (String, String)>{
   'ACUCARES_G': ('Açúcares totais', 'g'),
 };
 
+/// Additive server-calculated progress. Missing blocks on an older backend are
+/// deliberately represented by absent targets, never calculated in the app.
+class MealNutrientProgress {
+  const MealNutrientProgress({
+    this.consumed,
+    this.target,
+    this.percent,
+    this.partial = false,
+    this.estimated = false,
+  });
+  final double? consumed, target, percent;
+  final bool partial, estimated;
+  factory MealNutrientProgress.fromJson(Json json) {
+    double? number(String key, {bool positive = false}) {
+      final value = json[key];
+      if (value == null) return null;
+      if (value is! num ||
+          !value.isFinite ||
+          value < 0 ||
+          positive && value == 0) {
+        throw invalidRecordData();
+      }
+      return value.toDouble();
+    }
+
+    final target = number('alvo', positive: true);
+    final consumed = number('consumo');
+    final percent = number('percentual');
+    if (json['parcial'] is! bool ||
+        json['possuiEstimativas'] is! bool ||
+        percent != null && (target == null || consumed == null)) {
+      throw invalidRecordData();
+    }
+    return MealNutrientProgress(
+      consumed: consumed,
+      target: target,
+      percent: percent,
+      partial: json['parcial'] as bool,
+      estimated: json['possuiEstimativas'] as bool,
+    );
+  }
+}
+
+class MealNutritionProgress {
+  const MealNutritionProgress({
+    required this.calories,
+    required this.protein,
+    required this.carbohydrates,
+    required this.fat,
+  });
+  final MealNutrientProgress calories, protein, carbohydrates, fat;
+  bool get hasMissingTargets => [
+    calories,
+    protein,
+    carbohydrates,
+    fat,
+  ].any((item) => item.target == null);
+
+  factory MealNutritionProgress.fromSummary(Json summary) {
+    final block = summary['progressoAlimentar'];
+    MealNutrientProgress read(String key, String nutrientCode) {
+      if (block == null) {
+        final values = mealObjects(summary['totais']).map(MealNutrient.new);
+        final nutrient = values
+            .where((value) => value.code == nutrientCode)
+            .firstOrNull;
+        return MealNutrientProgress(
+          consumed: nutrient?.amount,
+          partial: nutrient?.complete == false,
+          estimated: summary['possuiEstimativas'] == true,
+        );
+      }
+      if (block is! Json || block[key] is! Json) throw invalidRecordData();
+      return MealNutrientProgress.fromJson(block[key] as Json);
+    }
+
+    return MealNutritionProgress(
+      calories: read('calorias', 'ENERGIA_KCAL'),
+      protein: read('proteinas', 'PROTEINAS_G'),
+      carbohydrates: read(
+        'carboidratosDisponiveis',
+        'CARBOIDRATO_DISPONIVEL_G',
+      ),
+      fat: read('gorduras', 'GORDURAS_G'),
+    );
+  }
+}
+
 class MealNutrient {
   MealNutrient(this.json);
   final Json json;
@@ -373,4 +461,43 @@ class MealDraft {
   }
   MealDraft copy() =>
       MealDraft.fromJson(mealObject(jsonDecode(jsonEncode(toJson()))), owner);
+}
+
+DateTime validateMealSummary(Json value) {
+  final date = value['data'];
+  if (date is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) {
+    throw invalidRecordData();
+  }
+  final day = DateTime.tryParse('${date}T00:00:00Z');
+  if (day == null || day.year < 1 || recordDate(day) != date) {
+    throw invalidRecordData();
+  }
+  recordInt(value, 'quantidadeRegistros');
+  if (value['totais'] is! List ||
+      value['totaisCompletos'] is! bool ||
+      value['possuiEstimativas'] is! bool) {
+    throw invalidRecordData();
+  }
+  final codes = <String>{};
+  for (final total in mealObjects(value['totais'])) {
+    final nutrient = MealNutrient(total);
+    final code = total['codigo'];
+    final unit = total['unidade'];
+    final amount = total['quantidade'];
+    if (code is! String ||
+        code.trim().isEmpty ||
+        !codes.add(nutrient.code) ||
+        unit is! String ||
+        unit.trim().isEmpty ||
+        total['nome'] is! String ||
+        total['completo'] is! bool ||
+        total['possuiTrace'] is! bool ||
+        amount != null && (amount is! num || !amount.isFinite || amount < 0) ||
+        mealNutrients.containsKey(nutrient.code) &&
+            mealNutrients[nutrient.code]!.$2 != unit) {
+      throw invalidRecordData();
+    }
+  }
+  MealNutritionProgress.fromSummary(value);
+  return day;
 }

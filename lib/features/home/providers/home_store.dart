@@ -10,6 +10,7 @@ import '../models/home_models.dart';
 enum HomeStatus { initial, loading, ready, error }
 
 class HomeStore extends ChangeNotifier {
+  int get refreshRevision => _generation;
   HomeStore({
     required HomeService service,
     required AuthStore authStore,

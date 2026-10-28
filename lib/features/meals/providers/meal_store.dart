@@ -16,6 +16,8 @@ import '../models/nutrition_models.dart';
 
 /// Real flow. A draft is local intent; only a server receipt is a meal.
 class MealStore extends ChangeNotifier {
+  int _mutationRevision = 0;
+  int get mutationRevision => _mutationRevision;
   MealStore({
     required this.service,
     required AuthStore auth,
@@ -1051,6 +1053,18 @@ class MealStore extends ChangeNotifier {
     return _summaryPending = _loadSummary(revision, day, owner, token);
   }
 
+  /// A goal edit does not change the meal, draft, photo or latest-meal query.
+  Future<bool> refreshNutritionGoals() async {
+    final owner = _owner, token = _token;
+    await loadSummary(force: true, date: _summaryDate);
+    return !_disposed &&
+        owner == _owner &&
+        token == _token &&
+        _auth.isAuthenticated &&
+        _auth.token == token &&
+        summaryError == null;
+  }
+
   void clearPendingManual() {
     if (busy || locked || draft == null) return;
     draft!.pendingManual = null;
@@ -1085,7 +1099,7 @@ class MealStore extends ChangeNotifier {
     try {
       final value = await service.summary(requestedDay);
       if (!current()) return;
-      final day = _validateSummary(value);
+      final day = validateMealSummary(value);
       if (requestedDay != null && day != requestedDay) {
         throw invalidRecordData();
       }
@@ -1119,46 +1133,9 @@ class MealStore extends ChangeNotifier {
     return true;
   }
 
-  DateTime _validateSummary(Json value) {
-    final date = value['data'];
-    if (date is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) {
-      throw invalidRecordData();
-    }
-    final day = DateTime.tryParse('${date}T00:00:00Z');
-    if (day == null || day.year < 1 || recordDate(day) != date) {
-      throw invalidRecordData();
-    }
-    recordInt(value, 'quantidadeRegistros');
-    if (value['totais'] is! List ||
-        value['totaisCompletos'] is! bool ||
-        value['possuiEstimativas'] is! bool) {
-      throw invalidRecordData();
-    }
-    final codes = <String>{};
-    for (final total in mealObjects(value['totais'])) {
-      final nutrient = MealNutrient(total);
-      final code = total['codigo'];
-      final unit = total['unidade'];
-      final amount = total['quantidade'];
-      if (code is! String ||
-          code.trim().isEmpty ||
-          !codes.add(nutrient.code) ||
-          unit is! String ||
-          unit.trim().isEmpty ||
-          total['nome'] is! String ||
-          total['completo'] is! bool ||
-          total['possuiTrace'] is! bool ||
-          amount != null &&
-              (amount is! num || !amount.isFinite || amount < 0) ||
-          mealNutrients.containsKey(nutrient.code) &&
-              mealNutrients[nutrient.code]!.$2 != unit) {
-        throw invalidRecordData();
-      }
-    }
-    return day;
-  }
-
   Future<void> _refreshAfterMutation() async {
+    ++_mutationRevision;
+    _notify();
     // Both domains invalidate their pending GETs before accepting refreshed data.
     final g = _generation;
     try {

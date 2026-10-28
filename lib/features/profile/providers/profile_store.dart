@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/failure_messages.dart';
+import '../../../core/errors/api_exception.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_store.dart';
 import '../data/profile_service.dart';
@@ -36,6 +37,7 @@ class ProfileStore extends ChangeNotifier {
   bool _isSaving = false;
   String? _saveError;
   String? _refreshWarning;
+  bool uncertainGoalWrite = false;
 
   ProfileStatus get status => _status;
   ProfileData? get data => _data;
@@ -66,6 +68,7 @@ class ProfileStore extends ChangeNotifier {
     _saveError = null;
     _refreshWarning = null;
     _isSaving = false;
+    uncertainGoalWrite = false;
     _status = ProfileStatus.initial;
     if (!_disposed) notifyListeners();
   }
@@ -79,12 +82,25 @@ class ProfileStore extends ChangeNotifier {
 
   Future<void> ensureLoaded() => _data != null ? Future.value() : refresh();
 
-  Future<void> refresh() {
-    if (_disposed ||
-        _userId == null ||
-        !_authStore.isAuthenticated ||
-        _isSaving) {
+  Future<void> refresh({bool force = false}) {
+    if (_disposed || _userId == null || !_authStore.isAuthenticated) {
       return Future.value();
+    }
+    if (_isSaving) {
+      // Uma leitura externa não pode invalidar a geração da gravação em curso.
+      // Sua necessidade de atualização permanece visível para retry por GET.
+      if (force) {
+        _refreshWarning =
+            'Há uma atualização pendente. Atualize o perfil após concluir a gravação.';
+        notifyListeners();
+      }
+      return Future.value();
+    }
+    if (force) {
+      // Um PUT confirmado em outro fluxo exige leitura posterior a ele, nunca
+      // a reutilização de um GET que começou com a configuração anterior.
+      ++_generation;
+      _pendingLoad = null;
     }
     final pending = _pendingLoad;
     if (pending != null) return pending;
@@ -122,6 +138,7 @@ class ProfileStore extends ChangeNotifier {
       if (!_isCurrent(generation)) return;
       _data = loaded;
       _status = ProfileStatus.ready;
+      uncertainGoalWrite = false;
     } catch (error) {
       if (!_isCurrent(generation)) return;
       _status = ProfileStatus.error;
@@ -145,6 +162,12 @@ class ProfileStore extends ChangeNotifier {
   });
 
   Future<bool> saveGoal(String habit, GoalInput input) => _save(() async {
+    if (uncertainGoalWrite) {
+      throw const ApiException(
+        type: ApiErrorType.validation,
+        message: 'Consulte as metas antes de salvar novamente.',
+      );
+    }
     await _service.saveGoal(habit, input);
     // Only GET /metas determines the current/scheduled classification and the
     // adjusted end of the previous version. Never infer them in Flutter.
@@ -172,6 +195,9 @@ class ProfileStore extends ChangeNotifier {
       if (apply != null) _data = apply(_data!);
     } catch (error) {
       if (!_isCurrent(generation)) return false;
+      if (error is ApiException && error.uncertainWrite) {
+        uncertainGoalWrite = true;
+      }
       _saveError = FailureMessages.message(
         error,
         operation: FailureOperation.save,

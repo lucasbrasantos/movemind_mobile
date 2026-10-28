@@ -13,6 +13,107 @@ import 'test_helpers.dart';
 
 void main() {
   test(
+    'forced refresh supersedes an older same-session nutrition snapshot',
+    () async {
+      final auth = await buildProfileAuth();
+      final oldStarted = Completer<void>();
+      final oldGate = Completer<void>();
+      var goalReads = 0;
+      final methods = <String>[];
+      final store = buildProfileStore(
+        auth,
+        handler: (request) async {
+          methods.add(request.method);
+          if (request.url.path.endsWith('/metas')) {
+            final version = ++goalReads;
+            final current = <String, dynamic>{
+              'inicio': '2026-10-23',
+              'fim': null,
+              'caloriasKcal': version == 1 ? 1800 : 2100,
+              'proteinasG': null,
+              'carboidratosDisponiveisG': null,
+              'gordurasG': null,
+            };
+            final snapshot = {
+              ...profileGoalsPayload(),
+              'alimentacao': {
+                'dataReferencia': '2026-10-23',
+                'versao': version,
+                'aplicavel': current,
+                'vigente': current,
+                'agendada': null,
+              },
+            };
+            if (version == 1) {
+              oldStarted.complete();
+              await oldGate.future;
+            }
+            return jsonResponse(envelope(snapshot));
+          }
+          return jsonResponse(envelope(profilePayload(request)));
+        },
+      );
+      final oldRead = store.refresh();
+      await oldStarted.future;
+      await store.refresh(force: true);
+      expect(store.data!.goals.nutrition!.version, 2);
+      expect(store.data!.goals.nutrition!.current!.calories, 2100);
+      oldGate.complete();
+      await oldRead;
+      expect(store.status, ProfileStatus.ready);
+      expect(store.data!.goals.nutrition!.version, 2);
+      expect(store.data!.goals.nutrition!.current!.calories, 2100);
+      expect(goalReads, 2);
+      expect(methods, everyElement('GET'));
+    },
+  );
+
+  test(
+    'forced refresh during save preserves the write and exposes pending read',
+    () async {
+      final auth = await buildProfileAuth();
+      final gate = Completer<void>();
+      var reads = 0;
+      var writes = 0;
+      var priorities = <String>['agua', 'sono'];
+      final store = buildProfileStore(
+        auth,
+        handler: (request) async {
+          if (request.method == 'PUT') {
+            writes++;
+            await gate.future;
+            priorities = ['sono'];
+            return jsonResponse(envelope({'tipos': priorities}));
+          }
+          reads++;
+          return jsonResponse(
+            envelope(
+              request.url.path.endsWith('/prioridades')
+                  ? {'tipos': priorities}
+                  : profilePayload(request),
+            ),
+          );
+        },
+      );
+      await store.refresh();
+      final save = store.savePriorities({'sono'});
+      await store.refresh(force: true);
+      expect(store.isSaving, isTrue);
+      expect(reads, 4);
+      expect(store.refreshWarning, contains('pendente'));
+      gate.complete();
+      expect(await save, isTrue);
+      expect(store.isSaving, isFalse);
+      expect(store.data!.priorities, {'sono'});
+      expect(store.refreshWarning, contains('pendente'));
+      await store.refresh(force: true);
+      expect(reads, 12);
+      expect(writes, 1);
+      expect(store.refreshWarning, isNull);
+    },
+  );
+
+  test(
     'lazy load reads four real endpoints and repeated ensureLoaded is deduplicated',
     () async {
       final auth = await buildProfileAuth();

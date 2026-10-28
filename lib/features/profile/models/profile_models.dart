@@ -1,5 +1,6 @@
 import '../../../core/errors/api_exception.dart';
 import '../../auth/models/user_model.dart';
+import 'nutrition_goal_models.dart';
 
 /// Snapshot returned by the profile APIs, independent from onboarding drafts.
 class ProfileData {
@@ -195,11 +196,15 @@ class ProfileGoals {
   ProfileGoals({
     this.water,
     this.sleep,
+    this.nutrition,
     Iterable<ProfileGoal> scheduled = const [],
   }) : scheduled = List.unmodifiable(scheduled);
 
   final ProfileGoal? water;
   final ProfileGoal? sleep;
+
+  /// Absent on an older server; consumption can still be shown without goals.
+  final NutritionGoals? nutrition;
   final List<ProfileGoal> scheduled;
 
   ProfileGoal? activeFor(String habit) => switch (habit) {
@@ -229,6 +234,9 @@ class ProfileGoals {
     return ProfileGoals(
       water: water,
       sleep: sleep,
+      nutrition: json['alimentacao'] == null
+          ? null
+          : NutritionGoals.fromJson(_object(json['alimentacao'])),
       scheduled: scheduled.map((value) => ProfileGoal.fromJson(_object(value))),
     );
   }
@@ -262,7 +270,9 @@ class GoalInput {
 
 Set<String> profilePriorities(Map<String, dynamic> json) {
   final values = _strings(json['tipos']);
-  if (values.any((value) => !const ['agua', 'sono'].contains(value))) {
+  if (values.any(
+    (value) => !const ['agua', 'sono', 'alimentacao'].contains(value),
+  )) {
     throw invalidProfileData();
   }
   return Set.unmodifiable(values);
@@ -281,6 +291,11 @@ DateTime profileDate(Object? value) {
 
 String profileDateString(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+DateTime profileToday() {
+  final now = DateTime.now().toUtc().subtract(const Duration(hours: 3));
+  return DateTime(now.year, now.month, now.day);
+}
 
 Map<String, dynamic> _object(Object? value) {
   if (value is Map<String, dynamic>) return value;

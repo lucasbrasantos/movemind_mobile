@@ -3,7 +3,8 @@ import '../../auth/models/user_model.dart';
 
 enum HomeHabit {
   water('agua'),
-  sleep('sono');
+  sleep('sono'),
+  meal('alimentacao');
 
   const HomeHabit(this.apiType);
   final String apiType;
@@ -27,6 +28,7 @@ class HomePriorities {
       final habit = switch (type) {
         'agua' => HomeHabit.water,
         'sono' => HomeHabit.sleep,
+        'alimentacao' => HomeHabit.meal,
         _ => throw _invalidData(),
       };
       if (!habits.contains(habit)) habits.add(habit);

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import '../../../core/errors/failure_messages.dart';
+import '../../records/models/record_models.dart';
 
 import '../../auth/providers/auth_store.dart';
 import '../../meals/models/nutrition_models.dart';
@@ -25,7 +27,21 @@ class HomeDashboardStore extends ChangeNotifier {
   final MealStore meals;
   final AuthStore _auth;
   String? _token;
-  DateTime? _day;
+  DateTime? _day, _latestDay;
+  MealNutrition? _latestMeal;
+  String? latestMealError;
+  bool latestMealLoading = false,
+      _latestLoaded = false,
+      _latestDirty = true,
+      _latestQueued = false;
+  int _latestGeneration = 0, _homeRevision = -1, _mealRevision = -1;
+  Future<void>? _latestPending;
+  MealNutrition? get latestMeal => _same(_latestDay, date) ? _latestMeal : null;
+  bool get latestMealEmpty =>
+      _latestLoaded &&
+      !latestMealLoading &&
+      latestMealError == null &&
+      latestMeal == null;
   int _generation = 0;
   bool _busy = false, _disposed = false, _alignmentQueued = false;
   Future<void>? _pending;
@@ -80,12 +96,26 @@ class HomeDashboardStore extends ChangeNotifier {
       _day = null;
       _busy = false;
       _pending = null;
+      _clearLatest();
     } else {
+      if (_homeRevision != home.refreshRevision ||
+          _mealRevision != meals.mutationRevision) {
+        _homeRevision = home.refreshRevision;
+        _mealRevision = meals.mutationRevision;
+        _latestDirty = true;
+        ++_latestGeneration;
+        _latestPending = null;
+        latestMealLoading = false;
+      }
       final reference = _referenceDay();
-      if (home.date == null && meals.summaryDate == null) _day = null;
+      if (home.date == null && meals.summaryDate == null) {
+        _day = null;
+        if (_latestDay != null) _clearLatest();
+      }
       if (reference != null && !_same(_day, reference)) {
         final changedDay = _day != null;
         _day = reference;
+        _clearLatest();
         if (changedDay && !_busy) _queueAlignment();
       }
       // Leituras após uma gravação também podem retornar o dia padrão do
@@ -99,7 +129,106 @@ class HomeDashboardStore extends ChangeNotifier {
         _queueAlignment();
       }
     }
+    if (!_busy &&
+        _auth.isAuthenticated &&
+        date != null &&
+        !home.waterLoading &&
+        !meals.summaryLoading &&
+        (_latestDirty || !_same(_latestDay, date))) {
+      _queueLatest();
+    }
     notifyListeners();
+  }
+
+  void _clearLatest() {
+    ++_latestGeneration;
+    _latestPending = null;
+    _latestDay = null;
+    _latestMeal = null;
+    latestMealError = null;
+    latestMealLoading = false;
+    _latestLoaded = false;
+    _latestDirty = true;
+  }
+
+  void _queueLatest() {
+    if (_latestQueued) return;
+    _latestQueued = true;
+    scheduleMicrotask(() {
+      _latestQueued = false;
+      if (!_disposed &&
+          _auth.isAuthenticated &&
+          !_busy &&
+          !home.waterLoading &&
+          !meals.summaryLoading) {
+        unawaited(loadLatestMeal());
+      }
+    });
+  }
+
+  Future<void> loadLatestMeal({bool force = false}) {
+    final day = date;
+    if (_disposed || !_auth.isAuthenticated || day == null) {
+      return Future.value();
+    }
+    if (_latestPending != null && !force) return _latestPending!;
+    if (!_same(_latestDay, day)) _clearLatest();
+    if (!force && _latestLoaded && !_latestDirty) return Future.value();
+    _latestDay = day;
+    _latestDirty = false;
+    latestMealError = null;
+    if (nutrition?['quantidadeRegistros'] == 0 &&
+        meals.summaryError == null &&
+        !meals.summaryLoading) {
+      _latestMeal = null;
+      _latestLoaded = true;
+      latestMealLoading = false;
+      notifyListeners();
+      return Future.value();
+    }
+    final generation = ++_latestGeneration;
+    latestMealLoading = true;
+    notifyListeners();
+    return _latestPending = _loadLatest(day, generation, _token);
+  }
+
+  Future<void> _loadLatest(DateTime day, int generation, String? token) async {
+    bool valid() =>
+        !_disposed &&
+        _auth.isAuthenticated &&
+        _auth.token == token &&
+        _token == token &&
+        generation == _latestGeneration &&
+        _same(date, day);
+    try {
+      final result = await meals.service.list(
+        RecordRange(day, day),
+        pageSize: 1,
+      );
+      if (!valid()) return;
+      if (result.page != 1 ||
+          result.pageSize != 1 ||
+          result.items.length > 1 ||
+          result.items.any((item) => !_same(item.dateTime, day))) {
+        throw invalidRecordData();
+      }
+      _latestMeal = result.items.firstOrNull;
+    } catch (error) {
+      if (valid()) {
+        latestMealError = FailureMessages.message(
+          error,
+          operation: FailureOperation.load,
+          subject: 'a última refeição',
+        );
+      }
+    } finally {
+      if (valid()) {
+        _latestLoaded = true;
+        latestMealLoading = false;
+        _latestPending = null;
+        notifyListeners();
+      }
+    }
   }
 
   void _queueAlignment() {
@@ -146,6 +275,7 @@ class HomeDashboardStore extends ChangeNotifier {
       if (!_same(meals.summaryDate, day) && meals.summaryError == null) {
         await meals.loadSummary(force: true, date: day);
       }
+      if (_current(generation)) await loadLatestMeal(force: true);
     } finally {
       if (_current(generation)) {
         _busy = false;
@@ -164,6 +294,7 @@ class HomeDashboardStore extends ChangeNotifier {
       _day = _civil(meals.summaryDate!);
       await home.loadSleepForDate(_day!, force: true);
     }
+    if (_current(generation)) await loadLatestMeal(force: true);
   }
 
   Future<void> retrySleep() => date == null
@@ -174,6 +305,7 @@ class HomeDashboardStore extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_generation;
+    ++_latestGeneration;
     home.removeListener(_changed);
     meals.removeListener(_changed);
     _auth.removeListener(_changed);

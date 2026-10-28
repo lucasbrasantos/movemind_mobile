@@ -298,6 +298,37 @@ class FakeNutritionService extends MealService {
         : pendingPreview!.future;
   }
 
+  int historyReads = 0;
+  Object? historyError;
+  Completer<RecordPage<MealNutrition>>? historyGate;
+  RecordRange? lastRange;
+  int? lastPageSize;
+  @override
+  Future<RecordPage<MealNutrition>> list(
+    RecordRange range, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    historyReads++;
+    lastRange = range;
+    lastPageSize = pageSize;
+    if (historyError != null) throw historyError!;
+    if (historyGate != null) return historyGate!.future;
+    final items =
+        saved != null &&
+            !saved!.dateTime.isBefore(range.start) &&
+            saved!.dateTime.isBefore(range.end.add(const Duration(days: 1)))
+        ? [saved!]
+        : <MealNutrition>[];
+    return RecordPage(
+      items: items.take(pageSize).toList(),
+      page: page,
+      pageSize: pageSize,
+      totalItems: items.length,
+      totalPages: items.isEmpty ? 0 : 1,
+    );
+  }
+
   @override
   Future<Json> summary([DateTime? date]) async {
     summaries++;
@@ -336,9 +367,12 @@ class FakeNutritionService extends MealService {
   Future<List<CatalogFood>> alternatives(int id, String itemId) async => [
     await food(5),
   ];
+  int photos = 0;
   @override
-  Future<Json> photo(int id, {bool analysis = false}) async =>
-      throw mealMissing;
+  Future<Json> photo(int id, {bool analysis = false}) async {
+    photos++;
+    throw mealMissing;
+  }
 }
 
 class RealMealRig {

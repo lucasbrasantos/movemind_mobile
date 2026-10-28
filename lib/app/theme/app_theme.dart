@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_feature_colors.dart';
+import 'app_navigation_theme.dart';
 import 'app_tokens.dart';
 
 class AppTheme {
@@ -15,7 +16,8 @@ class AppTheme {
     muted: Color(0xFF52637A),
     primary: Color(0xFF1769AA),
     vitalAccent: Color(0xFF187A47),
-    sleepAccent: Color(0xFF1769AA),
+    waterAccent: Color(0xFF006B92),
+    sleepAccent: Color(0xFF7543C0),
     editorialAccent: Color(0xFF9A5600),
     onPrimary: Color(0xFFFFFFFF),
     outline: Color(0xFF788CA3),
@@ -29,7 +31,8 @@ class AppTheme {
     muted: Color(0xFF98ACD1),
     primary: Color(0xFF81B6FF),
     vitalAccent: Color(0xFF66E48C),
-    sleepAccent: Color(0xFF8DBAFF),
+    waterAccent: Color(0xFF25C9F5),
+    sleepAccent: Color(0xFFBB91FF),
     editorialAccent: Color(0xFFFFB45B),
     onPrimary: Color(0xFF003362),
     outline: Color(0xFF627DA5),
@@ -111,10 +114,19 @@ class AppTheme {
     );
     return base.copyWith(
       extensions: <ThemeExtension<dynamic>>[
+        brightness == Brightness.dark
+            ? AppNavigationTheme.dark
+            : AppNavigationTheme.light,
         AppFeatureColors(
-          water: palette.vitalAccent,
+          water: palette.waterAccent,
           sleep: palette.sleepAccent,
           editorial: palette.editorialAccent,
+          meal: palette.editorialAccent,
+          protein: brightness == Brightness.light
+              ? const Color(0xFF14733E)
+              : palette.vitalAccent,
+          carbohydrate: palette.waterAccent,
+          fat: palette.sleepAccent,
         ),
       ],
       scaffoldBackgroundColor: palette.background,
@@ -211,6 +223,7 @@ class _Palette {
     required this.muted,
     required this.primary,
     required this.vitalAccent,
+    required this.waterAccent,
     required this.sleepAccent,
     required this.editorialAccent,
     required this.onPrimary,
@@ -224,6 +237,7 @@ class _Palette {
   final Color muted;
   final Color primary;
   final Color vitalAccent;
+  final Color waterAccent;
   final Color sleepAccent;
   final Color editorialAccent;
   final Color onPrimary;
