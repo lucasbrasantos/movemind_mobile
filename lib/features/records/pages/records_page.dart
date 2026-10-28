@@ -8,16 +8,20 @@ import '../../../shared/widgets/tonal_card.dart';
 import '../../../shared/widgets/app_feedback.dart';
 import '../../auth/providers/auth_store.dart';
 import '../../sleep/models/sleep_record.dart';
+import '../../sleep/widgets/sleep_history_entry.dart';
 import '../../water/models/water_record.dart';
+import '../../water/widgets/water_history_entry.dart';
 import '../../meals/models/nutrition_models.dart';
 import '../../meals/providers/meal_store.dart';
 import '../../meals/widgets/nutrition_widgets.dart';
+import '../../meals/widgets/meal_history_entry.dart';
 import '../models/record_editor_outcome.dart';
 import '../models/record_models.dart';
 import '../models/record_review_request.dart';
 import '../providers/records_store.dart';
 import '../widgets/record_date_time_field.dart';
 import '../widgets/record_feedback.dart';
+import '../widgets/module_day_summary.dart';
 
 enum _RecordFilter { today, week, month, custom }
 
@@ -33,34 +37,57 @@ class RecordsPage extends StatefulWidget {
   State<RecordsPage> createState() => _RecordsPageState();
 }
 
-class _RecordsPageState extends State<RecordsPage> {
+class _RecordsPageState extends State<RecordsPage> with WidgetsBindingObserver {
   late RecordHabit _habit;
-  final _scrolls = {
-    for (final habit in RecordHabit.values) habit: ScrollController(),
-  };
+  late RecordsStore _store;
+  late RecordsFeed _view;
+  late ScrollController _scroll;
+  bool _initialized = false;
   bool _selectingRange = false;
   @override
   void initState() {
     super.initState();
     _habit = widget.initialHabit;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    _store = context.read<RecordsStore>();
+    _view = widget.reviewDate == null
+        ? _store.feed(_habit)
+        : _store.openReview(_habit, widget.reviewDate!);
+    _scroll = ScrollController(initialScrollOffset: _view.scrollOffset)
+      ..addListener(_rememberScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final store = context.read<RecordsStore>();
-      if (widget.reviewDate != null) {
-        store.setRange(
-          _habit,
-          RecordRange(widget.reviewDate!, widget.reviewDate!),
-        );
-      } else {
-        store.ensureLoaded(_habit);
-      }
+      _load();
     });
   }
 
+  void _rememberScroll() => _view.scrollOffset = _scroll.offset;
+
+  Future<void> _load({bool force = false}) async {
+    // ensureLoaded rolls a remembered relative period before starting the reads.
+    final list = _store.ensureLoaded(_habit, view: _view, force: force);
+    await Future.wait([
+      list,
+      _store.loadDaySummary(_habit, view: _view, force: force),
+    ]);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) _load(force: true);
+  }
+
   _RecordFilter _filter(RecordsStore store) {
-    final range = store.feed(_habit).range;
-    if (range.end == store.today) {
-      final days = range.end.difference(range.start).inDays + 1;
+    final range = _view.range;
+    if (range.end == store.today && _view.rollingDays != null) {
+      final days = _view.rollingDays;
       if (days == 1) return _RecordFilter.today;
       if (days == 7) return _RecordFilter.week;
       if (days == 30) return _RecordFilter.month;
@@ -79,8 +106,8 @@ class _RecordsPageState extends State<RecordsPage> {
         firstDate: DateTime(1),
         lastDate: recordDay(brasiliaNow()),
         initialDateRange: DateTimeRange(
-          start: store.feed(_habit).range.start,
-          end: store.feed(_habit).range.end,
+          start: _view.range.start,
+          end: _view.range.end,
         ),
         helpText: 'Consultar registros',
         saveText: 'Aplicar',
@@ -95,14 +122,19 @@ class _RecordsPageState extends State<RecordsPage> {
         _ => 30,
       });
     }
-    if (_scrolls[_habit]!.hasClients) _scrolls[_habit]!.jumpTo(0);
-    await store.setRange(_habit, range);
-  }
-
-  void _selectHabit(RecordHabit habit) {
-    if (_habit == habit) return;
-    setState(() => _habit = habit);
-    context.read<RecordsStore>().ensureLoaded(habit);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    final list = store.setRange(
+      _habit,
+      range,
+      view: _view,
+      rollingDays: switch (value) {
+        _RecordFilter.today => 1,
+        _RecordFilter.week => 7,
+        _RecordFilter.month => 30,
+        _RecordFilter.custom => null,
+      },
+    );
+    await Future.wait([list, store.loadDaySummary(_habit, view: _view)]);
   }
 
   Future<void> _edit(HabitRecord record) async {
@@ -208,10 +240,10 @@ class _RecordsPageState extends State<RecordsPage> {
     final accent = switch (_habit) {
       RecordHabit.water => colors.water,
       RecordHabit.sleep => colors.sleep,
-      RecordHabit.meal => colors.editorial,
+      RecordHabit.meal => colors.meal,
     };
     final store = context.watch<RecordsStore>();
-    final feed = store.feed(_habit);
+    final feed = _view;
     final entries = <Widget>[];
     DateTime? previousDay;
     for (final record in feed.items) {
@@ -231,280 +263,208 @@ class _RecordsPageState extends State<RecordsPage> {
         );
         previousDay = day;
       }
+      final actions = PopupMenuButton<String>(
+        key: ValueKey('records.menu.${record.habit.name}.${record.id}'),
+        tooltip: 'Ações do registro',
+        enabled: !store.isBusy(record.habit, record.id),
+        constraints: const BoxConstraints(minWidth: minimumTouchTarget),
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (value) =>
+            value == 'edit' ? _edit(record) : _delete(record),
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'edit', child: Text('Editar')),
+          PopupMenuItem(value: 'delete', child: Text('Excluir')),
+        ],
+      );
       entries.add(
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: TonalCard(
-            accent: accent,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TonalIcon(
-                  icon: switch (record.habit) {
-                    RecordHabit.water => Icons.water_drop_rounded,
-                    RecordHabit.sleep => Icons.bedtime_rounded,
-                    RecordHabit.meal => Icons.restaurant_outlined,
-                  },
-                  color: accent,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        record is MealNutrition
-                            ? record.description
-                            : record is WaterRecord
-                            ? '${record.volumeMl} mL'
-                            : recordDurationLabel(
-                                (record as SleepRecord).durationMinutes,
-                              ),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      if (record is MealNutrition) ...[
-                        Text(
-                          '${record.total('ENERGIA_KCAL')?.display ?? '— kcal'}${record.complete ? '' : ' · Parcial'}',
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.mealDetail,
-                            arguments: record.id,
-                          ),
-                          child: const Text('Ver refeição'),
-                        ),
-                      ],
-                      if (record is SleepRecord) ...[
-                        Text(
-                          'Dormiu: ${recordDateLabel(record.start)} · ${recordHourLabel(record.start)}',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        Text(
-                          'Acordou: ${recordDateLabel(record.end)} · ${recordHourLabel(record.end)}',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        if (record.quality != null)
-                          Text(
-                            sleepQualityLabels[record.quality! - 1],
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                      ] else
-                        Text(
-                          recordHourLabel(record.dateTime),
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  key: ValueKey(
-                    'records.menu.${record.habit.name}.${record.id}',
-                  ),
-                  tooltip: 'Ações do registro',
-                  enabled: !store.isBusy(record.habit, record.id),
-                  constraints: const BoxConstraints(
-                    minWidth: minimumTouchTarget,
-                  ),
-                  icon: const Icon(Icons.more_vert_rounded),
-                  onSelected: (value) {
-                    if (value == 'edit') {
-                      _edit(record);
-                    } else {
-                      _delete(record);
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Editar')),
-                    PopupMenuItem(value: 'delete', child: Text('Excluir')),
-                  ],
-                ),
-              ],
+          child: switch (record) {
+            WaterRecord() => WaterHistoryEntry(
+              record: record,
+              actions: actions,
+              onEdit: () => _edit(record),
             ),
-          ),
+            SleepRecord() => SleepHistoryEntry(
+              record: record,
+              actions: actions,
+              onEdit: () => _edit(record),
+            ),
+            MealNutrition() => MealHistoryEntry(
+              meal: record,
+              actions: actions,
+              scrollController: _scroll,
+              onOpen: () => Navigator.pushNamed(
+                context,
+                AppRoutes.mealDetail,
+                arguments: record.id,
+              ),
+            ),
+            _ => const SizedBox.shrink(),
+          },
         ),
       );
     }
-    return SafeArea(
-      top: widget.reviewDate == null,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: RefreshIndicator(
-            onRefresh: () async {
-              await store.refresh(_habit, force: true);
-            },
-            child: CustomScrollView(
-              key: ValueKey('records.scroll.${_habit.name}'),
-              controller: _scrolls[_habit],
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  sliver: SliverList.list(
-                    children: [
-                      if (widget.reviewDate == null)
+    return BackdropGroup(
+      child: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: RefreshIndicator(
+              onRefresh: () => _load(force: true),
+              child: CustomScrollView(
+                key: ValueKey('records.scroll.${_habit.name}'),
+                controller: _scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    sliver: SliverList.list(
+                      children: [
                         Text(
-                          'Registros',
-                          style: theme.textTheme.headlineMedium,
+                          'Consulte e ajuste seus registros.',
+                          style: theme.textTheme.bodyLarge,
                         ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Consulte e ajuste seus registros.',
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        children: [
-                          for (final habit in RecordHabit.values)
-                            ChoiceChip(
-                              key: ValueKey('records.habit.${habit.name}'),
-                              selected: _habit == habit,
-                              showCheckmark: false,
-                              avatar: Icon(
-                                switch (habit) {
-                                  RecordHabit.water => Icons.water_drop_rounded,
-                                  RecordHabit.sleep => Icons.bedtime_rounded,
-                                  RecordHabit.meal => Icons.restaurant_outlined,
-                                },
-                                color: switch (habit) {
-                                  RecordHabit.water => colors.water,
-                                  RecordHabit.sleep => colors.sleep,
-                                  RecordHabit.meal => colors.editorial,
-                                },
+                        const SizedBox(height: AppSpacing.xl),
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
+                          children: [
+                            for (final filter in _RecordFilter.values)
+                              ChoiceChip(
+                                key: ValueKey('records.filter.${filter.name}'),
+                                selected: _filter(store) == filter,
+                                label: Text(switch (filter) {
+                                  _RecordFilter.today => 'Hoje',
+                                  _RecordFilter.week => '7 dias',
+                                  _RecordFilter.month => '30 dias',
+                                  _RecordFilter.custom => 'Personalizado',
+                                }),
+                                onSelected: (_) => _selectFilter(filter),
                               ),
-                              label: Text(switch (habit) {
-                                RecordHabit.water => 'Água',
-                                RecordHabit.sleep => 'Sono',
-                                RecordHabit.meal => 'Refeições',
-                              }),
-                              onSelected: (_) => _selectHabit(habit),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        children: [
-                          for (final filter in _RecordFilter.values)
-                            ChoiceChip(
-                              key: ValueKey('records.filter.${filter.name}'),
-                              selected: _filter(store) == filter,
-                              label: Text(switch (filter) {
-                                _RecordFilter.today => 'Hoje',
-                                _RecordFilter.week => '7 dias',
-                                _RecordFilter.month => '30 dias',
-                                _RecordFilter.custom => 'Personalizado',
-                              }),
-                              onSelected: (_) => _selectFilter(filter),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        '${recordDateLabel(feed.range.start)} – ${recordDateLabel(feed.range.end)}',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                      if (feed.status == RecordsStatus.ready && !feed.dirty)
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
                         Text(
-                          '${feed.totalItems} ${feed.totalItems == 1 ? 'registro' : 'registros'}',
-                          style: theme.textTheme.bodySmall,
+                          '${recordDateLabel(feed.range.start)} – ${recordDateLabel(feed.range.end)}',
+                          style: theme.textTheme.bodyMedium,
                         ),
-                      if (store.refreshWarning != null) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            store.refreshWarning!,
-                            style: theme.textTheme.bodyMedium,
+                        if (feed.range.start == feed.range.end) ...[
+                          const SizedBox(height: AppSpacing.xl),
+                          ModuleDaySummary(
+                            habit: _habit,
+                            feed: feed,
+                            onRetry: () => store.loadDaySummary(
+                              _habit,
+                              view: feed,
+                              force: true,
+                            ),
                           ),
-                        ),
-                        OutlinedButton(
-                          onPressed: () => store.retryUpdates(),
-                          child: const Text('Atualizar dados'),
-                        ),
-                      ],
-                      if (feed.status == RecordsStatus.loading ||
-                          feed.loadingMore)
-                        Padding(
-                          padding: const EdgeInsets.all(AppSpacing.xl),
-                          child: Semantics(
+                        ],
+                        const SizedBox(height: AppSpacing.xl),
+                        Text('Histórico', style: theme.textTheme.titleLarge),
+                        const SizedBox(height: AppSpacing.sm),
+                        if (feed.status == RecordsStatus.ready && !feed.dirty)
+                          Text(
+                            '${feed.totalItems} ${feed.totalItems == 1 ? 'registro' : 'registros'}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        if (store.refreshWarning != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Semantics(
                             liveRegion: true,
-                            label: 'Carregando registros',
-                            child: Center(
-                              child: MediaQuery.disableAnimationsOf(context)
-                                  ? const Icon(Icons.hourglass_top_rounded)
-                                  : const CircularProgressIndicator(),
+                            child: Text(
+                              store.refreshWarning!,
+                              style: theme.textTheme.bodyMedium,
                             ),
                           ),
-                        ),
-                      if (feed.error != null) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          feed.error!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.error,
+                          OutlinedButton(
+                            onPressed: () => store.retryUpdates(),
+                            child: const Text('Atualizar dados'),
                           ),
-                        ),
-                        OutlinedButton(
-                          onPressed: () =>
-                              feed.hasMore &&
-                                  feed.items.isNotEmpty &&
-                                  !feed.dirty
-                              ? store.loadMore(_habit)
-                              : store.refresh(_habit, force: true),
-                          child: const Text('Tentar novamente'),
-                        ),
+                        ],
+                        if (feed.status == RecordsStatus.loading ||
+                            feed.loadingMore)
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xl),
+                            child: Semantics(
+                              liveRegion: true,
+                              label: 'Carregando registros',
+                              child: Center(
+                                child: MediaQuery.disableAnimationsOf(context)
+                                    ? const Icon(Icons.hourglass_top_rounded)
+                                    : const CircularProgressIndicator(),
+                              ),
+                            ),
+                          ),
+                        if (feed.error != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            feed.error!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.error,
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: () =>
+                                feed.hasMore &&
+                                    feed.items.isNotEmpty &&
+                                    !feed.dirty
+                                ? store.loadMore(_habit, view: feed)
+                                : store.refresh(
+                                    _habit,
+                                    force: true,
+                                    view: feed,
+                                  ),
+                            child: const Text('Tentar novamente'),
+                          ),
+                        ],
+                        if (feed.status == RecordsStatus.ready &&
+                            feed.items.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.xxl,
+                            ),
+                            child: TonalCard(
+                              accent: accent,
+                              child: Column(
+                                children: [
+                                  TonalIcon(
+                                    icon: Icons.history_rounded,
+                                    color: accent,
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  Text(
+                                    'Nenhum registro neste período.',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    'Escolha outro período ou use Registrar para começar.',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ...entries,
+                        if (feed.hasMore &&
+                            !feed.loadingMore &&
+                            feed.status != RecordsStatus.loading)
+                          OutlinedButton(
+                            onPressed: () => store.loadMore(_habit, view: feed),
+                            child: const Text('Carregar mais'),
+                          ),
+                        const SizedBox(height: 96),
                       ],
-                      if (feed.status == RecordsStatus.ready &&
-                          feed.items.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.xxl,
-                          ),
-                          child: TonalCard(
-                            accent: accent,
-                            child: Column(
-                              children: [
-                                TonalIcon(
-                                  icon: Icons.history_rounded,
-                                  color: accent,
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                Text(
-                                  'Nenhum registro neste período.',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  'Escolha outro período ou use Registrar para começar.',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ...entries,
-                      if (feed.hasMore &&
-                          !feed.loadingMore &&
-                          feed.status != RecordsStatus.loading)
-                        OutlinedButton(
-                          onPressed: () => store.loadMore(_habit),
-                          child: const Text('Carregar mais'),
-                        ),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -514,28 +474,74 @@ class _RecordsPageState extends State<RecordsPage> {
 
   @override
   void dispose() {
-    for (final controller in _scrolls.values) {
-      controller.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    if (_initialized) {
+      _scroll.removeListener(_rememberScroll);
+      _scroll.dispose();
+      if (widget.reviewDate != null) _store.closeReview(_habit, _view);
     }
     super.dispose();
   }
 }
 
-class RecordsReviewPage extends StatelessWidget {
-  const RecordsReviewPage({required this.request, super.key});
-  final RecordReviewRequest request;
+/// A focused module route has no main navigation bar. Its history state remains
+/// owned by RecordsStore; a Home entry receives a separate day-scoped feed.
+class RecordsModulePage extends StatefulWidget {
+  const RecordsModulePage({required this.habit, this.reviewDate, super.key});
+  final RecordHabit habit;
+  final DateTime? reviewDate;
+
+  @override
+  State<RecordsModulePage> createState() => _RecordsModulePageState();
+}
+
+class _RecordsModulePageState extends State<RecordsModulePage> {
+  bool _opening = false;
+  RecordHabit get habit => widget.habit;
+
+  Future<void> _register(BuildContext context) async {
+    if (_opening) return;
+    final token = context.read<AuthStore>().token;
+    setState(() => _opening = true);
+    try {
+      final result = await Navigator.pushNamed(context, switch (habit) {
+        RecordHabit.water => AppRoutes.waterEditor,
+        RecordHabit.sleep => AppRoutes.sleepEditor,
+        RecordHabit.meal => AppRoutes.mealEntry,
+      });
+      if (context.mounted &&
+          context.read<AuthStore>().token == token &&
+          result is RecordEditorOutcome) {
+        showRecordFeedback(context, result);
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.extension<AppFeatureColors>()!;
+    final accent = switch (habit) {
+      RecordHabit.water => colors.water,
+      RecordHabit.sleep => colors.sleep,
+      RecordHabit.meal => colors.meal,
+    };
+    final name = switch (habit) {
+      RecordHabit.water => 'Água',
+      RecordHabit.sleep => 'Sono',
+      RecordHabit.meal => 'Alimentação',
+    };
     return Scaffold(
       appBar: AppBar(
+        title: Text(name),
         toolbarHeight:
             MediaQuery.textScalerOf(
                   context,
                 ).scale(theme.textTheme.titleLarge!.fontSize!) *
                 2 +
             AppSpacing.md,
-        title: const Text('Consultar registros'),
         leading: IconButton(
           tooltip: 'Voltar',
           style: IconButton.styleFrom(
@@ -545,7 +551,24 @@ class RecordsReviewPage extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
       ),
-      body: RecordsPage(initialHabit: request.habit, reviewDate: request.date),
+      body: RecordsPage(initialHabit: habit, reviewDate: widget.reviewDate),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('module.register'),
+        backgroundColor: accent,
+        foregroundColor: theme.colorScheme.surface,
+        tooltip: 'Registrar ${name.toLowerCase()}',
+        onPressed: _opening ? null : () => _register(context),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Registrar'),
+      ),
     );
   }
+}
+
+class RecordsReviewPage extends StatelessWidget {
+  const RecordsReviewPage({required this.request, super.key});
+  final RecordReviewRequest request;
+  @override
+  Widget build(BuildContext context) =>
+      RecordsModulePage(habit: request.habit, reviewDate: request.date);
 }

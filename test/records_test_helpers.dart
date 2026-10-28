@@ -3,6 +3,7 @@ import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:movemind/core/http/api_client.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
+import 'package:movemind/features/meals/data/meal_service.dart';
 import 'package:movemind/features/records/providers/records_store.dart';
 import 'package:movemind/features/sleep/data/sleep_service.dart';
 import 'package:movemind/features/water/data/water_service.dart';
@@ -50,6 +51,8 @@ RecordsStore buildRecordsStore(
   required Future<http.Response> Function(http.Request) handler,
   Future<bool> Function()? refreshHome,
   Duration timeout = const Duration(seconds: 1),
+  MealService? meals,
+  DateTime Function()? clock,
 }) {
   final client = ApiClient(
     baseUrl: 'http://localhost:5013',
@@ -61,9 +64,10 @@ RecordsStore buildRecordsStore(
   final store = RecordsStore(
     water: WaterService(client),
     sleep: SleepService(client),
+    meals: meals,
     authStore: auth,
     refreshHome: refreshHome ?? () async => true,
-    clock: () => DateTime(2026, 10, 2, 12),
+    clock: clock ?? () => DateTime(2026, 10, 2, 12),
   );
   addTearDown(store.dispose);
   return store;

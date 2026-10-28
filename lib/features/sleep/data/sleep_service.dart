@@ -1,4 +1,5 @@
 import '../../../core/http/api_client.dart';
+import '../../home/models/home_models.dart';
 import '../../records/data/record_api.dart';
 import '../../records/models/record_models.dart';
 import '../models/sleep_record.dart';
@@ -6,6 +7,12 @@ import '../models/sleep_record.dart';
 class SleepService {
   const SleepService(this._client);
   final ApiClient _client;
+  Future<HomeSleepSummary> summary(DateTime date) async => parseRecordResponse(
+    await _client.get(
+      '$_path/resumo?inicio=${recordDate(date)}&fim=${recordDate(date)}',
+    ),
+    HomeSleepSummary.fromJson,
+  );
   static const _path = '/api/v1/me/registros/sono';
   Future<RecordPage<SleepRecord>> list(
     RecordRange range, {

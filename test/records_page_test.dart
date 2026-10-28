@@ -13,6 +13,32 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadRecordFonts);
   testWidgets(
+    'a custom range equal to Today remains fixed and selected as Custom',
+    (tester) async {
+      final store = await pumpRecordWidget(
+        tester,
+        const RecordsPage(),
+        editor: false,
+      );
+      await tapRecord(tester, find.byKey(const Key('records.filter.custom')));
+      expect(find.byType(DateRangePickerDialog), findsOneWidget);
+      await tapRecord(tester, find.text('Aplicar'));
+      expect(store.feed(RecordHabit.water).rollingDays, isNull);
+      expect(
+        tester
+            .widget<ChoiceChip>(find.byKey(const Key('records.filter.custom')))
+            .selected,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<ChoiceChip>(find.byKey(const Key('records.filter.today')))
+            .selected,
+        isFalse,
+      );
+    },
+  );
+  testWidgets(
     'filters use both inclusive dates and sleep groups by start date',
     (tester) async {
       final api = RecordTestApi();
@@ -26,7 +52,13 @@ void main() {
       await tapRecord(tester, find.byKey(const Key('records.filter.week')));
       expect(api.reads.last.url.queryParameters['inicio'], '2026-09-26');
       expect(api.reads.last.url.queryParameters['fim'], '2026-10-02');
-      await tapRecord(tester, find.byKey(const Key('records.habit.sleep')));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpRecordWidget(
+        tester,
+        const RecordsPage(initialHabit: RecordHabit.sleep),
+        editor: false,
+        api: api,
+      );
       await tapRecord(tester, find.byKey(const Key('records.filter.week')));
       expect(find.text('01/10/2026'), findsOneWidget);
       expect(find.text('Dormiu: 01/10/2026 · 23:00'), findsOneWidget);
@@ -46,9 +78,12 @@ void main() {
       editor: false,
       api: api,
     );
-    expect(find.text('Tentar novamente'), findsOneWidget);
+    expect(find.text('Tentar novamente'), findsNWidgets(2));
     api.failRead = false;
-    await tapRecord(tester, find.text('Tentar novamente'));
+    await tapRecord(
+      tester,
+      find.widgetWithText(OutlinedButton, 'Tentar novamente'),
+    );
     expect(find.text('Nenhum registro neste período.'), findsOneWidget);
     expect(api.writes, isEmpty);
   });
@@ -134,10 +169,10 @@ void main() {
     expect(api.reads.last.url.queryParameters['inicio'], '2026-10-02');
   });
   for (final brightness in Brightness.values) {
-    for (final width in [320.0, 360.0, 390.0]) {
-      for (final scale in [1.0, 1.2, 1.8]) {
+    for (final width in [320.0, 360.0, 390.0, 430.0]) {
+      for (final scale in [1.0, 1.25, 2.0]) {
         testWidgets(
-          'history $brightness ${width}dp text $scale, habits and menu remain usable',
+          'history $brightness ${width}dp text $scale, domain history and menu remain usable',
           (tester) async {
             await pumpRecordWidget(
               tester,
@@ -161,9 +196,14 @@ void main() {
                 'records-water-${brightness.name}-full.png',
               );
             }
-            await tapRecord(
+            await tester.pumpWidget(const SizedBox.shrink());
+            await pumpRecordWidget(
               tester,
-              find.byKey(const Key('records.habit.sleep')),
+              const RecordsPage(initialHabit: RecordHabit.sleep),
+              editor: false,
+              width: width,
+              scale: scale,
+              brightness: brightness,
             );
             await tapRecord(
               tester,

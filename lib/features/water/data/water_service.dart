@@ -36,8 +36,12 @@ class WaterService {
       );
   Future<void> delete(int id) async =>
       checkRecordDeletion(await _client.delete('$_path/$id'));
-  Future<HomeWaterSummary> summary() async => parseRecordResponse(
-    await _client.get('$_path/resumo-diario'),
+  Future<HomeWaterSummary> summary({
+    DateTime? date,
+  }) async => parseRecordResponse(
+    await _client.get(
+      '$_path/resumo-diario${date == null ? '' : '?data=${recordDate(date)}'}',
+    ),
     HomeWaterSummary.fromJson,
   );
 }

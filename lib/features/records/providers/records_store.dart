@@ -9,12 +9,22 @@ import '../../sleep/models/sleep_record.dart';
 import '../../water/data/water_service.dart';
 import '../../water/models/water_record.dart';
 import '../../meals/data/meal_service.dart';
+import '../../meals/models/nutrition_models.dart';
 import '../models/record_models.dart';
 
 enum RecordsStatus { initial, loading, ready, error }
 
 class RecordsFeed {
-  RecordsFeed(this.range);
+  RecordsFeed(this.range, {this.rollingDays = 1});
+  int? rollingDays;
+  double scrollOffset = 0;
+  HomeWaterSummary? water;
+  HomeSleepSummary? sleep;
+  Json? nutrition;
+  bool dayLoading = false, dayVisited = false;
+  String? dayError;
+  int _dayGeneration = 0;
+  Future<bool>? _dayPending;
   RecordRange range;
   List<HabitRecord> _items = [];
   List<HabitRecord> get items => List.unmodifiable(_items);
@@ -67,6 +77,7 @@ class RecordsStore extends ChangeNotifier {
   final Future<bool> Function() _refreshHome;
   final DateTime Function() _clock;
   final Map<RecordHabit, RecordsFeed> _feeds = {};
+  final Map<RecordHabit, Set<RecordsFeed>> _reviewFeeds = {};
   final Set<String> _busy = {};
   int? _owner;
   String? _token;
@@ -78,7 +89,7 @@ class RecordsStore extends ChangeNotifier {
   Future<bool>? _summaryPending;
 
   RecordsFeed feed(RecordHabit habit) => _feeds[habit]!;
-  DateTime get today => recordDay(waterSummary?.date ?? _clock());
+  DateTime get today => recordDay(_clock());
   bool isBusy(RecordHabit habit, int? id) => _busy.contains(_key(habit, id));
   String _key(RecordHabit habit, int? id) => '${habit.name}:${id ?? 'new'}';
   void _readSession() {
@@ -88,7 +99,25 @@ class RecordsStore extends ChangeNotifier {
     _token = _auth.isAuthenticated ? _auth.token : null;
   }
 
+  Iterable<RecordsFeed> _allFeeds(RecordHabit habit) sync* {
+    yield feed(habit);
+    yield* _reviewFeeds[habit] ?? <RecordsFeed>{};
+  }
+
+  RecordsFeed openReview(RecordHabit habit, DateTime date) {
+    final view = RecordsFeed(RecordRange(date, date), rollingDays: null);
+    (_reviewFeeds[habit] ??= {}).add(view);
+    return view;
+  }
+
+  void closeReview(RecordHabit habit, RecordsFeed view) {
+    if (_reviewFeeds[habit]?.remove(view) != true) return;
+    ++view._generation;
+    ++view._dayGeneration;
+  }
+
   void _resetFeeds() {
+    _reviewFeeds.clear();
     for (final habit in RecordHabit.values) {
       _feeds[habit] = RecordsFeed(RecordRange.days(_clock(), 1));
     }
@@ -119,25 +148,58 @@ class RecordsStore extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  Future<bool> ensureLoaded(RecordHabit habit) {
-    final current = feed(habit);
+  Future<bool> ensureLoaded(
+    RecordHabit habit, {
+    RecordsFeed? view,
+    bool force = false,
+  }) {
+    final current = view ?? feed(habit);
+    final days = current.rollingDays;
+    final now = recordDay(_clock());
+    if (days != null && current.range.end != now) {
+      return setRange(
+        habit,
+        RecordRange.days(now, days),
+        view: current,
+        rollingDays: days,
+      );
+    }
+    if (force) return refresh(habit, view: current, force: true);
     if (current.status == RecordsStatus.ready && !current.dirty) {
       return Future.value(true);
     }
-    return refresh(habit);
+    return refresh(habit, view: current);
   }
 
-  Future<bool> setRange(RecordHabit habit, RecordRange range) {
-    final current = feed(habit);
+  Future<bool> setRange(
+    RecordHabit habit,
+    RecordRange range, {
+    RecordsFeed? view,
+    int? rollingDays,
+  }) {
+    final current = view ?? feed(habit);
+    current.rollingDays = rollingDays;
+    current.scrollOffset = 0;
+    ++current._dayGeneration;
+    current._dayPending = null;
+    current.water = null;
+    current.sleep = null;
+    current.nutrition = null;
+    current.dayLoading = false;
+    current.dayError = null;
     current.range = range;
     current._items = [];
     current.page = current.totalItems = current.totalPages = 0;
-    return refresh(habit, force: true);
+    return refresh(habit, force: true, view: current);
   }
 
-  Future<bool> refresh(RecordHabit habit, {bool force = false}) {
+  Future<bool> refresh(
+    RecordHabit habit, {
+    bool force = false,
+    RecordsFeed? view,
+  }) {
     if (!_current(_session)) return Future.value(false);
-    final current = feed(habit);
+    final current = view ?? feed(habit);
     if (current._pending != null && !force) return current._pending!;
     final generation = ++current._generation;
     current.loadingMore = false;
@@ -147,8 +209,8 @@ class RecordsStore extends ChangeNotifier {
     return current._pending = _load(habit, current, generation, _session, 1);
   }
 
-  Future<bool> loadMore(RecordHabit habit) {
-    final current = feed(habit);
+  Future<bool> loadMore(RecordHabit habit, {RecordsFeed? view}) {
+    final current = view ?? feed(habit);
     if (!_current(_session) ||
         current._pending != null ||
         !current.hasMore ||
@@ -216,6 +278,83 @@ class RecordsStore extends ChangeNotifier {
       if (valid()) {
         current._pending = null;
         current.loadingMore = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<bool> loadDaySummary(
+    RecordHabit habit, {
+    RecordsFeed? view,
+    bool force = false,
+  }) {
+    if (!_current(_session)) return Future.value(false);
+    final current = view ?? feed(habit);
+    if (current.range.start != current.range.end) {
+      ++current._dayGeneration;
+      current._dayPending = null;
+      current.water = null;
+      current.sleep = null;
+      current.nutrition = null;
+      current.dayError = null;
+      current.dayLoading = false;
+      return Future.value(true);
+    }
+    if (!force && current._dayPending != null) return current._dayPending!;
+    current.dayVisited = true;
+    current.dayLoading = true;
+    current.dayError = null;
+    final generation = ++current._dayGeneration;
+    _notify();
+    return current._dayPending = _loadDay(habit, current, generation, _session);
+  }
+
+  Future<bool> _loadDay(
+    RecordHabit habit,
+    RecordsFeed view,
+    int generation,
+    int session,
+  ) async {
+    final day = view.range.start;
+    bool valid() =>
+        _current(session) &&
+        view._dayGeneration == generation &&
+        view.range.start == day &&
+        view.range.end == day;
+    try {
+      switch (habit) {
+        case RecordHabit.water:
+          final value = await _water.summary(date: day);
+          if (!valid()) return false;
+          if (recordDay(value.date) != day) throw invalidRecordData();
+          view.water = value;
+        case RecordHabit.sleep:
+          final value = await _sleep.summary(day);
+          if (!valid()) return false;
+          if (recordDay(value.start) != day || recordDay(value.end) != day) {
+            throw invalidRecordData();
+          }
+          view.sleep = value;
+        case RecordHabit.meal:
+          final value = await _meals!.summary(day);
+          if (!valid()) return false;
+          if (validateMealSummary(value) != day) throw invalidRecordData();
+          view.nutrition = value;
+      }
+      return true;
+    } catch (error) {
+      if (valid()) {
+        view.dayError = FailureMessages.message(
+          error,
+          operation: FailureOperation.load,
+          subject: 'o resumo',
+        );
+      }
+      return false;
+    } finally {
+      if (valid()) {
+        view.dayLoading = false;
+        view._dayPending = null;
         _notify();
       }
     }
@@ -307,32 +446,9 @@ class RecordsStore extends ChangeNotifier {
       if (record.habit != habit || id != null && record.id != id) {
         throw invalidRecordData();
       }
-      final current = feed(habit);
       final updateRevision = ++_updateRevision;
-      final visited = current.status != RecordsStatus.initial;
-      // Apply only facts confirmed by the mutation response. Totals stay hidden
-      // while dirty; pagination and aggregates are still read from the API.
-      current._items = [
-        for (final item in current._items)
-          if (item.id != record.id)
-            item
-          else if (!deleting &&
-              !record.dateTime.isBefore(current.range.start) &&
-              record.dateTime.isBefore(
-                current.range.end.add(const Duration(days: 1)),
-              ))
-            record,
-      ];
-      current._items.sort((a, b) {
-        final date = b.dateTime.compareTo(a.dateTime);
-        return date == 0 ? b.id.compareTo(a.id) : date;
-      });
-      ++current._generation;
-      current._pending = null;
-      current.loadingMore = false;
-      current.dirty = true;
       final updates = <Future<bool>>[
-        if (visited) refresh(habit, force: true),
+        ..._invalidateHabit(habit, record: record, deleting: deleting),
         if (habit == RecordHabit.water && waterSummary != null)
           loadWaterSummary(force: true),
         _refreshHomeSafely(session),
@@ -364,8 +480,10 @@ class RecordsStore extends ChangeNotifier {
       if (deleting) {
         // The notice may disappear; the unresolved operation stays discoverable
         // in the history. Its retry action only reads the server.
-        feed(habit).error = message;
-        feed(habit).dirty = true;
+        for (final current in _allFeeds(habit)) {
+          current.error = message;
+          current.dirty = true;
+        }
       }
       return RecordMutation(uncertain: uncertain, error: message);
     } finally {
@@ -374,6 +492,43 @@ class RecordsStore extends ChangeNotifier {
         _notify();
       }
     }
+  }
+
+  List<Future<bool>> _invalidateHabit(
+    RecordHabit habit, {
+    HabitRecord? record,
+    bool deleting = false,
+  }) {
+    final updates = <Future<bool>>[];
+    for (final current in _allFeeds(habit)) {
+      final visited = current.status != RecordsStatus.initial;
+      if (record != null) {
+        current._items = [
+          for (final item in current._items)
+            if (item.id != record.id)
+              item
+            else if (!deleting &&
+                !record.dateTime.isBefore(current.range.start) &&
+                record.dateTime.isBefore(
+                  current.range.end.add(const Duration(days: 1)),
+                ))
+              record,
+        ];
+        current._items.sort((a, b) {
+          final date = b.dateTime.compareTo(a.dateTime);
+          return date == 0 ? b.id.compareTo(a.id) : date;
+        });
+      }
+      ++current._generation;
+      current._pending = null;
+      current.loadingMore = false;
+      current.dirty = true;
+      if (visited) updates.add(refresh(habit, force: true, view: current));
+      if (current.dayVisited) {
+        updates.add(loadDaySummary(habit, force: true, view: current));
+      }
+    }
+    return updates;
   }
 
   Future<bool> _refreshHomeSafely(int session) async {
@@ -388,17 +543,13 @@ class RecordsStore extends ChangeNotifier {
   Future<void> mealMutationConfirmed() async {
     final session = _session;
     if (!_current(session)) return;
-    final current = feed(RecordHabit.meal);
-    ++current._generation;
-    current._pending = null;
-    current.loadingMore = false;
-    current.dirty = true;
-    final visited = current.status != RecordsStatus.initial;
+    final revision = ++_updateRevision;
     final results = await Future.wait([
-      if (visited) refresh(RecordHabit.meal, force: true),
+      ..._invalidateHabit(RecordHabit.meal),
       _refreshHomeSafely(session),
     ]);
     if (!_current(session)) return;
+    if (revision != _updateRevision) return;
     if (results.any((v) => !v)) {
       refreshWarning = 'Refeição confirmada. Atualização dos dados pendente.';
       _notify();
@@ -408,14 +559,35 @@ class RecordsStore extends ChangeNotifier {
     _notify();
   }
 
+  /// Targets only change daily summaries. Preserve historical pages, filters,
+  /// scroll positions and pending editor drafts; no meal mutation is emitted.
+  Future<bool> nutritionGoalsChanged() async {
+    final session = _session;
+    if (!_current(session)) return false;
+    final reads = <Future<bool>>[];
+    for (final current in _allFeeds(RecordHabit.meal)) {
+      ++current._dayGeneration;
+      current._dayPending = null;
+      if (current.dayVisited) {
+        reads.add(loadDaySummary(RecordHabit.meal, view: current, force: true));
+      }
+    }
+    final results = await Future.wait(reads);
+    return _current(session) && results.every((value) => value);
+  }
+
   Future<bool> retryUpdates() async {
     final session = _session;
     final updateRevision = ++_updateRevision;
     if (!_current(session)) return false;
     final successful = (await Future.wait([
       for (final habit in RecordHabit.values)
-        if (feed(habit).status != RecordsStatus.initial)
-          refresh(habit, force: true),
+        for (final current in _allFeeds(habit)) ...[
+          if (current.status != RecordsStatus.initial)
+            refresh(habit, force: true, view: current),
+          if (current.dayVisited)
+            loadDaySummary(habit, force: true, view: current),
+        ],
       if (waterSummary != null || summaryError != null)
         loadWaterSummary(force: true),
       _refreshHomeSafely(session),

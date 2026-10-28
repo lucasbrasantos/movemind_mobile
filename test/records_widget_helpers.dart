@@ -60,7 +60,20 @@ class RecordTestApi {
     reads.add(request);
     if (failRead) return jsonResponse({}, status: 503);
     if (request.url.path.endsWith('/resumo-diario')) {
-      return jsonResponse(envelope(homeWaterPayload()));
+      return jsonResponse(
+        envelope(
+          homeWaterPayload(
+            date: request.url.queryParameters['data'] ?? '2026-10-02',
+          ),
+        ),
+      );
+    }
+    if (request.url.path.endsWith('/sono/resumo')) {
+      return jsonResponse(
+        envelope(
+          homeSleepPayload(date: request.url.queryParameters['inicio']!),
+        ),
+      );
     }
     final params = request.url.queryParameters;
     final items = target.where((item) {
