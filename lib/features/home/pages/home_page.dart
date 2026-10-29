@@ -5,19 +5,27 @@ import '../../../app/app_images.dart';
 import '../../../app/app_provider.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../../shared/widgets/metric_text.dart';
 import '../../auth/providers/auth_store.dart';
 import '../../meals/widgets/meal_home_summary.dart';
 import '../../records/models/record_editor_outcome.dart';
+import '../../records/models/quick_record_action.dart';
 import '../../records/models/record_models.dart';
 import '../../records/models/record_review_request.dart';
 import '../../records/widgets/record_feedback.dart';
 import '../providers/home_dashboard_store.dart';
+import '../models/home_greeting.dart';
+import '../widgets/home_latest_meal.dart';
 import '../widgets/home_format.dart';
 import '../widgets/home_habit_cards.dart';
 import '../widgets/home_navigation.dart';
+import '../widgets/home_quick_register.dart';
+import '../widgets/home_inspiration.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({this.clock, this.onRegister, super.key});
+  final ValueChanged<QuickRecordAction>? onRegister;
+  final DateTime Function()? clock;
   @override
   State<HomePage> createState() => HomePageState();
 }
@@ -26,9 +34,24 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _scrollController = ScrollController();
   HomeDashboardStore? _dashboard;
   bool _loadQueued = false, _opening = false;
+  Timer? _greetingTimer;
+  late DateTime _greetingTime;
+  void _scheduleGreeting() {
+    _greetingTimer?.cancel();
+    _greetingTime = widget.clock?.call() ?? brasiliaNow();
+    _greetingTimer = Timer(
+      HomeGreeting.nextBoundary(_greetingTime).difference(_greetingTime),
+      () {
+        if (!mounted) return;
+        setState(_scheduleGreeting);
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _scheduleGreeting();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -51,6 +74,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      setState(_scheduleGreeting);
       unawaited(_dashboard!.refresh());
     }
   }
@@ -90,18 +114,34 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  void _register(QuickRecordAction action) {
+    if (widget.onRegister case final callback?) {
+      callback(action);
+      return;
+    }
+    unawaited(
+      _open(switch (action) {
+        QuickRecordAction.water => AppRoutes.waterEditor,
+        QuickRecordAction.sleep => AppRoutes.sleepEditor,
+        QuickRecordAction.meal => AppRoutes.mealEntry,
+      }),
+    );
+  }
+
   VoidCallback? _review(RecordHabit habit, DateTime? day) => day == null
       ? null
       : () => unawaited(
-          _open(
-            AppRoutes.recordsReview,
-            arguments: RecordReviewRequest(habit, day),
-          ),
+          _open(switch (habit) {
+            RecordHabit.water => AppRoutes.waterRecords,
+            RecordHabit.sleep => AppRoutes.sleepRecords,
+            RecordHabit.meal => AppRoutes.mealRecords,
+          }, arguments: RecordReviewRequest(habit, day)),
         );
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
+    _greetingTimer?.cancel();
     super.dispose();
   }
 
@@ -112,63 +152,128 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final padding = MediaQuery.sizeOf(context).width < 380
         ? AppSpacing.lg
         : AppSpacing.xl;
-    return SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
-        onRefresh: dashboard.refresh,
-        child: SingleChildScrollView(
-          key: const Key('home.scroll'),
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  padding,
-                  AppSpacing.sm,
-                  padding,
-                  AppSpacing.xl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _HomeHeader(dashboard: dashboard),
-                    const SizedBox(height: AppSpacing.xl),
-                    HomeWaterCard(
-                      summary: dashboard.water,
-                      date: dashboard.date,
-                      loading: dashboard.waterLoading,
-                      updating: dashboard.updating,
-                      error: home.waterError,
-                      onRetry: () => unawaited(dashboard.refresh(force: true)),
-                      onRegister: () => unawaited(_open(AppRoutes.waterEditor)),
-                      onReview: _review(RecordHabit.water, dashboard.date),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    HomeSleepCard(
-                      summary: dashboard.sleep,
-                      date: dashboard.date,
-                      loading: dashboard.sleepLoading,
-                      updating: dashboard.updating,
-                      error: home.sleepError,
-                      onRetry: () => unawaited(dashboard.retrySleep()),
-                      onRegister: () => unawaited(_open(AppRoutes.sleepEditor)),
-                      onReview: _review(RecordHabit.sleep, dashboard.date),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    MealHomeSummary(
-                      data: dashboard.nutrition,
-                      loading: dashboard.mealLoading,
-                      updating:
-                          dashboard.updating || dashboard.meals.summaryUpdating,
-                      error: dashboard.meals.summaryError,
-                      onRetry: () => unawaited(dashboard.retryMeals()),
-                      onRegister: () => unawaited(_open(AppRoutes.mealEntry)),
-                      onReview: _review(RecordHabit.meal, dashboard.date),
-                    ),
-                  ],
+    return BackdropGroup(
+      child: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: dashboard.refresh,
+          child: SingleChildScrollView(
+            key: const Key('home.scroll'),
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    padding,
+                    AppSpacing.sm,
+                    padding,
+                    AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _HomeHeader(dashboard: dashboard, time: _greetingTime),
+                      const SizedBox(height: AppSpacing.xxl),
+                      MealHomeSummary(
+                        showRegister: false,
+                        data: dashboard.nutrition,
+                        loading: dashboard.mealLoading,
+                        updating:
+                            dashboard.updating ||
+                            dashboard.meals.summaryUpdating,
+                        error: dashboard.meals.summaryError,
+                        onRetry: () => unawaited(dashboard.retryMeals()),
+                        onRegister: () => _register(QuickRecordAction.meal),
+                        onReview: _review(RecordHabit.meal, dashboard.date),
+                        onDefineGoals: () => unawaited(
+                          _open(
+                            AppRoutes.goalsEditor,
+                            arguments: 'alimentacao',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final compact = homeHabitsFit(
+                            context,
+                            constraints.maxWidth,
+                            dashboard.water,
+                            dashboard.sleep,
+                          );
+                          final water = HomeWaterCard(
+                            showRegister: false,
+                            summary: dashboard.water,
+                            date: dashboard.date,
+                            loading: dashboard.waterLoading,
+                            updating: dashboard.updating,
+                            error: home.waterError,
+                            compact: compact,
+                            onRetry: () =>
+                                unawaited(dashboard.refresh(force: true)),
+                            onRegister: () =>
+                                _register(QuickRecordAction.water),
+                            onReview: _review(
+                              RecordHabit.water,
+                              dashboard.date,
+                            ),
+                          );
+                          final sleep = HomeSleepCard(
+                            showRegister: false,
+                            summary: dashboard.sleep,
+                            date: dashboard.date,
+                            loading: dashboard.sleepLoading,
+                            updating: dashboard.updating,
+                            error: home.sleepError,
+                            compact: compact,
+                            onRetry: () => unawaited(dashboard.retrySleep()),
+                            onRegister: () =>
+                                _register(QuickRecordAction.sleep),
+                            onReview: _review(
+                              RecordHabit.sleep,
+                              dashboard.date,
+                            ),
+                          );
+                          return compact
+                              ? Row(
+                                  key: const Key('home.habits.row'),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: water),
+                                    const SizedBox(
+                                      width: AppGoalMetrics.compactCardGap,
+                                    ),
+                                    Expanded(child: sleep),
+                                  ],
+                                )
+                              : Column(
+                                  key: const Key('home.habits.column'),
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    water,
+                                    const SizedBox(height: AppSpacing.xl),
+                                    sleep,
+                                  ],
+                                );
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      HomeQuickRegister(onRegister: _register),
+                      const SizedBox(height: AppSpacing.xxl),
+                      const HomeInspiration(),
+                      HomeLatestMeal(
+                        dashboard: dashboard,
+                        scrollController: _scrollController,
+                        onOpen: (id) => unawaited(
+                          _open(AppRoutes.mealDetail, arguments: id),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -180,14 +285,18 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.dashboard});
+  const _HomeHeader({required this.dashboard, required this.time});
+  final DateTime time;
   final HomeDashboardStore dashboard;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
     final app = context.watch<AppProvider>();
-    final name = dashboard.home.user?.displayName.trim();
+    final scheme = theme.colorScheme;
+    final name =
+        dashboard.home.user?.displayName ??
+        context.watch<AuthStore>().user?.displayName;
     final day = dashboard.date;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,17 +323,71 @@ class _HomeHeader extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          name == null || name.isEmpty
-              ? 'Seu dia, no seu ritmo'
-              : 'Olá, ${name.split(RegExp(r'\s+')).first}',
-          style: textTheme.titleMedium,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          day == null ? 'Seus registros de hoje' : HomeFormat.today(day),
-          style: textTheme.bodyMedium,
+        const SizedBox(height: AppSpacing.xl),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final welcome = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  HomeGreeting.text(time, name),
+                  style: textTheme.headlineSmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Que tal cuidar de você hoje?',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            );
+            final dateStyle = textTheme.bodySmall!.copyWith(
+              color: scheme.onSurfaceVariant,
+            );
+            final dateWidth = day == null
+                ? 0.0
+                : [
+                    MetricText.width(
+                      context,
+                      HomeFormat.weekday(day),
+                      dateStyle,
+                    ),
+                    MetricText.width(context, HomeFormat.date(day), dateStyle),
+                  ].reduce((a, b) => a > b ? a : b);
+            final date = Column(
+              key: const Key('home.date'),
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: day == null
+                  ? [Text('Seus registros de hoje', style: dateStyle)]
+                  : [
+                      Text(HomeFormat.weekday(day), style: dateStyle),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(HomeFormat.date(day), style: dateStyle),
+                    ],
+            );
+            if (constraints.maxWidth - dateWidth - AppSpacing.lg >= 190 &&
+                MediaQuery.textScalerOf(context).scale(16) <= 20 &&
+                day != null) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(child: welcome),
+                  const SizedBox(width: AppSpacing.lg),
+                  date,
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                welcome,
+                const SizedBox(height: AppSpacing.lg),
+                date,
+              ],
+            );
+          },
         ),
         if (dashboard.home.userError != null)
           TextButton(

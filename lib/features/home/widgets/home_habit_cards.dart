@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../../shared/widgets/metric_text.dart';
+import '../../../shared/widgets/domain_empty_message.dart';
 import '../models/home_models.dart';
 import 'home_format.dart';
-import 'home_surface.dart';
+import '../../../shared/widgets/domain_surface.dart';
 
 class HomeWaterCard extends StatelessWidget {
   const HomeWaterCard({
@@ -16,9 +18,14 @@ class HomeWaterCard extends StatelessWidget {
     required this.onRetry,
     required this.onRegister,
     this.onReview,
+    this.compact = false,
+    this.showRegister = true,
+    this.scope = 'home',
     super.key,
   });
 
+  final bool compact, showRegister;
+  final String scope;
   final HomeWaterSummary? summary;
   final DateTime? date;
   final bool loading;
@@ -40,11 +47,15 @@ class HomeWaterCard extends StatelessWidget {
         : _periodForDay([value.goalPeriod], day);
     return _HabitCardFrame(
       id: 'water',
+      compact: compact,
+      showRegister: showRegister,
+      scope: scope,
       title: 'Água',
       icon: Icons.water_drop_outlined,
       accent: color,
       loading: loading,
       hasSummary: value != null,
+      empty: scope == 'home' && value?.recordCount == 0,
       error: error,
       updating: updating,
       onRetry: onRetry,
@@ -54,53 +65,33 @@ class HomeWaterCard extends StatelessWidget {
       reviewLabel: 'Ver registros de água',
       child: value == null
           ? const SizedBox.shrink()
+          : scope == 'home' && value.recordCount == 0
+          ? DomainEmptyMessage(
+              title: 'Que tal um gole?',
+              message: 'Registre a água deste dia.',
+              accent: color,
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final metric = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          HomeFormat.water(value.consumedMl),
-                          style: textTheme.headlineLarge,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          value.recordCount == 0
-                              ? 'Ainda sem registros'
-                              : '${value.recordCount} ${value.recordCount == 1 ? 'registro' : 'registros'} no dia',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    );
-                    final ring = _WaterRing(period: period, color: color);
-                    final stacked =
-                        MediaQuery.textScalerOf(context).scale(16) > 24 ||
-                        constraints.maxWidth < 240;
-                    if (stacked) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          metric,
-                          const SizedBox(height: AppSpacing.lg),
-                          ring,
-                        ],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(child: metric),
-                        const SizedBox(width: AppSpacing.lg),
-                        ring,
-                      ],
-                    );
-                  },
+                MetricText(
+                  HomeFormat.water(value.consumedMl),
+                  style: habitMetricStyle(context, compact),
+                  semanticLabel:
+                      'Volume registrado: ${HomeFormat.number(value.consumedMl / 1000)} litros',
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  value.recordCount == 0
+                      ? 'Ainda sem registros'
+                      : '${value.recordCount} ${value.recordCount == 1 ? 'registro' : 'registros'} no dia',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
+                _GoalBar(period: period, color: color),
+                const SizedBox(height: AppSpacing.md),
                 _GoalCopy(
                   period: period,
                   color: color,
@@ -122,9 +113,14 @@ class HomeSleepCard extends StatelessWidget {
     required this.onRetry,
     required this.onRegister,
     this.onReview,
+    this.compact = false,
+    this.showRegister = true,
+    this.scope = 'home',
     super.key,
   });
 
+  final bool compact, showRegister;
+  final String scope;
   final HomeSleepSummary? summary;
   final DateTime? date;
   final bool loading;
@@ -145,11 +141,15 @@ class HomeSleepCard extends StatelessWidget {
         : _periodForDay(value.goalPeriods, date);
     return _HabitCardFrame(
       id: 'sleep',
+      compact: compact,
+      showRegister: showRegister,
+      scope: scope,
       title: 'Sono',
       icon: Icons.nightlight_outlined,
       accent: color,
       loading: loading,
       hasSummary: value != null,
+      empty: scope == 'home' && value?.recordCount == 0,
       error: error,
       updating: updating,
       onRetry: onRetry,
@@ -159,35 +159,34 @@ class HomeSleepCard extends StatelessWidget {
       reviewLabel: 'Ver registros de sono',
       child: value == null
           ? const SizedBox.shrink()
+          : scope == 'home' && value.recordCount == 0
+          ? DomainEmptyMessage(
+              title: 'Como foi seu sono?',
+              message: 'Seu descanso também conta.',
+              accent: color,
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
+                MetricText(
                   HomeFormat.sleep(value.totalMinutes),
-                  style: textTheme.headlineLarge,
+                  style: habitMetricStyle(context, compact),
+                  semanticLabel:
+                      'Duração registrada: ${value.totalMinutes ~/ 60} horas e ${value.totalMinutes % 60} minutos',
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   value.recordCount == 0
                       ? 'Ainda sem registros'
+                      : compact
+                      ? '${value.recordCount} ${value.recordCount == 1 ? 'registro' : 'registros'}'
                       : '${value.recordCount} ${value.recordCount == 1 ? 'registro iniciado' : 'registros iniciados'} neste dia',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: (compact ? textTheme.bodySmall : textTheme.bodyMedium)
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                if (period != null) ...[
-                  ExcludeSemantics(
-                    child: LinearProgressIndicator(
-                      value: period.percentage.clamp(0, 100) / 100,
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(AppSpacing.xs),
-                      color: color,
-                      backgroundColor: color.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
+                _GoalBar(period: period, color: color),
+                const SizedBox(height: AppSpacing.md),
                 _GoalCopy(
                   period: period,
                   color: color,
@@ -205,7 +204,8 @@ HomeGoalPeriod? _periodForDay(
   DateTime? date,
 ) {
   if (date == null) return null;
-  DateTime day(DateTime value) => DateTime.utc(value.year, value.month, value.day);
+  DateTime day(DateTime value) =>
+      DateTime.utc(value.year, value.month, value.day);
   final selected = day(date);
   HomeGoalPeriod? result;
   for (final period in periods) {
@@ -218,33 +218,55 @@ HomeGoalPeriod? _periodForDay(
   return result;
 }
 
-class _WaterRing extends StatelessWidget {
-  const _WaterRing({required this.period, required this.color});
+class _GoalBar extends StatelessWidget {
+  const _GoalBar({required this.period, required this.color});
   final HomeGoalPeriod? period;
   final Color color;
-
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox.square(
-      dimension: 76,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (period != null)
-            SizedBox.expand(
-              child: CircularProgressIndicator(
-                value: period!.percentage.clamp(0, 100) / 100,
-                strokeWidth: 6,
-                strokeCap: StrokeCap.round,
-                color: color,
-                backgroundColor: color.withValues(alpha: 0.12),
-              ),
-            ),
-          Icon(Icons.water_drop_rounded, color: color, size: 30),
-        ],
-      ),
+    child: LinearProgressIndicator(
+      value: period == null ? 0 : period!.percentage.clamp(0, 100) / 100,
+      minHeight: 8,
+      borderRadius: BorderRadius.circular(AppRadii.control),
+      color: color,
+      backgroundColor: color.withValues(alpha: .14),
     ),
   );
+}
+
+/// Verifica os valores reais na tipografia compacta antes de dividir o espaço.
+/// Texto ampliado e valores longos promovem ambos os cards a largura inteira.
+TextStyle habitMetricStyle(BuildContext context, bool compact) =>
+    Theme.of(context).textTheme.headlineSmall!.copyWith(
+      fontSize: compact ? AppGoalMetrics.compactValueFontSize : null,
+    );
+
+bool homeHabitsFit(
+  BuildContext context,
+  double width,
+  HomeWaterSummary? water,
+  HomeSleepSummary? sleep,
+) {
+  final theme = Theme.of(context);
+  final metricStyle = habitMetricStyle(context, true);
+  final inner =
+      (width - AppGoalMetrics.compactCardGap) / 2 -
+      AppGoalMetrics.compactCardPadding * 2;
+  final headerWidth =
+      32 +
+      AppSpacing.sm +
+      18 +
+      ['Água', 'Sono']
+          .map(
+            (label) =>
+                MetricText.width(context, label, theme.textTheme.titleMedium!),
+          )
+          .reduce((a, b) => a > b ? a : b);
+  if (inner < headerWidth) return false;
+  return [
+    HomeFormat.water(water?.consumedMl ?? 0),
+    HomeFormat.sleep(sleep?.totalMinutes ?? 0),
+  ].every((text) => MetricText.width(context, text, metricStyle) <= inner);
 }
 
 class _GoalCopy extends StatelessWidget {
@@ -274,19 +296,24 @@ class _GoalCopy extends StatelessWidget {
       children: [
         Text(
           '${HomeFormat.goalLabel(value)} · ${HomeFormat.percentage(value.percentage)}',
-          style: textTheme.labelLarge?.copyWith(color: color),
+          style: textTheme.labelMedium?.copyWith(color: color),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Text(
-          '${format(value.achieved)} de ${format(value.target)}'
-          '${value.periodicity == GoalPeriodicity.daily ? '' : ' · ${HomeFormat.goalDates(value)}'}',
+        MetricText(
+          value.periodicity == GoalPeriodicity.daily
+              ? 'Meta: ${format(value.target)}'
+              : '${format(value.achieved)} / ${format(value.target)}',
           style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
+        if (value.periodicity != GoalPeriodicity.daily)
+          Text(HomeFormat.goalDates(value), style: textTheme.bodySmall),
         if (value.defaultGoalApplied) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
             HomeFormat.goalSource(value),
-            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],
@@ -297,11 +324,15 @@ class _GoalCopy extends StatelessWidget {
 class _HabitCardFrame extends StatelessWidget {
   const _HabitCardFrame({
     required this.id,
+    this.compact = false,
+    this.showRegister = true,
+    this.scope = 'home',
     required this.title,
     required this.icon,
     required this.accent,
     required this.loading,
     required this.hasSummary,
+    this.empty = false,
     required this.error,
     required this.updating,
     required this.onRetry,
@@ -312,9 +343,11 @@ class _HabitCardFrame extends StatelessWidget {
     required this.child,
   });
   final String id, title, registerLabel, reviewLabel;
+  final bool compact, showRegister;
+  final String scope;
   final IconData icon;
   final Color accent;
-  final bool loading, hasSummary, updating;
+  final bool loading, hasSummary, updating, empty;
   final String? error;
   final VoidCallback onRetry, onRegister;
   final VoidCallback? onReview;
@@ -327,13 +360,25 @@ class _HabitCardFrame extends StatelessWidget {
     final textTheme = theme.textTheme;
     final pending = hasSummary && (updating || loading);
     final body = Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(
+        compact ? AppGoalMetrics.compactCardPadding : AppSpacing.lg,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              ExcludeSemantics(child: Icon(icon, color: accent, size: 22)),
+              ExcludeSemantics(
+                child: Container(
+                  width: compact ? 32 : 34,
+                  height: compact ? 32 : 34,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: accent, size: 22),
+                ),
+              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Semantics(
@@ -346,7 +391,7 @@ class _HabitCardFrame extends StatelessWidget {
                   child: Icon(
                     Icons.chevron_right_rounded,
                     color: scheme.onSurfaceVariant,
-                    size: 22,
+                    size: compact ? 18 : 22,
                   ),
                 ),
             ],
@@ -393,8 +438,8 @@ class _HabitCardFrame extends StatelessWidget {
         ],
       ),
     );
-    return HomeSurface(
-      key: Key('home.$id.card'),
+    return DomainSurface(
+      key: Key('$scope.$id.card'),
       accent: accent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -406,7 +451,7 @@ class _HabitCardFrame extends StatelessWidget {
               label: reviewLabel,
               button: true,
               child: InkWell(
-                key: Key('home.$id.review'),
+                key: Key('$scope.$id.review'),
                 onTap: onReview,
                 child: body,
               ),
@@ -429,7 +474,7 @@ class _HabitCardFrame extends StatelessWidget {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        key: Key('home.$id.retry'),
+                        key: Key('$scope.$id.retry'),
                         onPressed: onRetry,
                         icon: const Icon(Icons.refresh_rounded, size: 18),
                         label: const Text('Tentar novamente'),
@@ -438,32 +483,46 @@ class _HabitCardFrame extends StatelessWidget {
                 ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              0,
-              AppSpacing.lg,
-              AppSpacing.lg,
-            ),
-            child: TextButton.icon(
-              key: Key('home.$id.register'),
-              onPressed: onRegister,
-              style: TextButton.styleFrom(
-                foregroundColor: accent,
-                backgroundColor: accent.withValues(alpha: 0.1),
-                minimumSize: const Size.fromHeight(minimumTouchTarget),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
+          if (showRegister || (empty && !loading && !updating && error == null))
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                compact ? AppGoalMetrics.compactCardPadding : AppSpacing.lg,
+                0,
+                compact ? AppGoalMetrics.compactCardPadding : AppSpacing.lg,
+                compact ? AppGoalMetrics.compactCardPadding : AppSpacing.lg,
+              ),
+              child: TextButton.icon(
+                key: Key('$scope.$id.register'),
+                onPressed: onRegister,
+                style: TextButton.styleFrom(
+                  foregroundColor: accent,
+                  backgroundColor: accent.withValues(alpha: 0.1),
+                  minimumSize: const Size.fromHeight(minimumTouchTarget),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.control),
+                icon: empty && compact
+                    ? null
+                    : const Icon(Icons.add_rounded, size: 20),
+                label: Semantics(
+                  label: registerLabel,
+                  child: Text(
+                    empty
+                        ? 'Fazer primeiro registro'
+                        : compact
+                        ? 'Registrar'
+                        : registerLabel,
+                    textAlign: TextAlign.center,
+                    style: empty && compact ? textTheme.labelMedium : null,
+                  ),
                 ),
               ),
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: Text(registerLabel, textAlign: TextAlign.center),
             ),
-          ),
         ],
       ),
     );

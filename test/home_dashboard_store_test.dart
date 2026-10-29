@@ -11,8 +11,10 @@ import 'package:movemind/features/home/providers/home_store.dart';
 import 'package:movemind/features/meals/data/meal_service.dart';
 import 'package:movemind/features/meals/models/nutrition_models.dart';
 import 'package:movemind/features/meals/providers/meal_store.dart';
+import 'package:movemind/features/records/models/record_models.dart';
 
 import 'meal_real_test_helpers.dart';
+import 'records_test_helpers.dart';
 import 'meals_test_helpers.dart';
 import 'profile_test_helpers.dart';
 import 'test_helpers.dart';
@@ -20,6 +22,7 @@ import 'test_helpers.dart';
 const _waterPath = '/api/v1/me/registros/agua/resumo-diario';
 const _sleepPath = '/api/v1/me/registros/sono/resumo';
 const _mealPath = '/api/v1/me/registros/refeicoes/resumo-diario';
+const _latestPath = '/api/v1/me/registros/refeicoes';
 
 class _DashboardRig {
   _DashboardRig(this.auth) {
@@ -35,6 +38,9 @@ class _DashboardRig {
         }
         if (request.url.path == _mealPath && mealGate != null) {
           return mealGate!.future;
+        }
+        if (request.url.path == _latestPath && latestGate != null) {
+          return latestGate!.future;
         }
         return response(request);
       }),
@@ -61,9 +67,9 @@ class _DashboardRig {
   String waterDay = '2026-10-22', mealDay = '2026-10-22';
   int waterRecords = 1, sleepRecords = 1, mealRecords = 1;
   bool failWater = false, failSleep = false, failMeals = false;
-  bool failExplicitMeals = false;
+  bool failExplicitMeals = false, failLatest = false, wrongLatestDay = false;
   int failureStatus = 503;
-  Completer<http.Response>? waterGate, mealGate;
+  Completer<http.Response>? waterGate, mealGate, latestGate;
   late final HomeStore home;
   late final MealStore meals;
   late final HomeDashboardStore dashboard;
@@ -78,6 +84,21 @@ class _DashboardRig {
 
   http.Response response(http.Request request) {
     final path = request.url.path;
+    if (request.method == 'GET' && path == '$_latestPath/77') {
+      return jsonResponse(
+        envelope({
+          ...mealTestPayload(),
+          'dataHoraRegistro': '${waterDay}T12:00:00',
+        }),
+      );
+    }
+    if (request.method == 'DELETE') {
+      mealRecords = 0;
+      return http.Response('', 204);
+    }
+    if (path == _latestPath && failLatest) {
+      return http.Response('unavailable', 503);
+    }
     if (path == _waterPath && failWater ||
         path == _sleepPath && failSleep ||
         path == _mealPath &&
@@ -108,6 +129,19 @@ class _DashboardRig {
         records: sleepRecords,
       ),
       _mealPath => nutrition(request.url.queryParameters['data'] ?? mealDay),
+      '/api/v1/me/registros/refeicoes' => recordPagePayload(
+        mealRecords == 0
+            ? []
+            : [
+                {
+                  ...mealTestPayload(),
+                  'dataHoraRegistro':
+                      '${wrongLatestDay ? '2026-10-21' : request.url.queryParameters['inicio']}T12:00:00',
+                },
+              ],
+        size: int.parse(request.url.queryParameters['tamanhoPagina']!),
+        total: mealRecords,
+      ),
       _ => throw StateError('Unexpected dashboard request: ${request.url}'),
     };
     return jsonResponse(envelope(payload));
@@ -137,6 +171,84 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final today = DateTime.utc(2026, 10, 22);
   final tomorrow = DateTime.utc(2026, 10, 23);
+
+  test(
+    'latest meal queries one item ordered descending in the coordinated API day',
+    () async {
+      final rig = await _DashboardRig.create();
+      rig.mealRecords = 3;
+      await rig.dashboard.refresh();
+      expect(rig.dashboard.latestMeal?.id, 77);
+      expect(rig.reads(_latestPath).single.url.queryParameters, {
+        'inicio': '2026-10-22',
+        'fim': '2026-10-22',
+        'pagina': '1',
+        'tamanhoPagina': '1',
+        'ordenarPor': 'dataHoraRegistro',
+        'direcao': 'desc',
+      });
+      rig.failLatest = true;
+      await rig.dashboard.loadLatestMeal(force: true);
+      expect(rig.dashboard.latestMeal?.id, 77); // Same-day snapshot.
+      expect(rig.dashboard.latestMealError, isNotNull);
+      expect(rig.dashboard.water, isNotNull);
+      expect(rig.dashboard.nutrition, isNotNull);
+    },
+  );
+
+  test(
+    'empty nutrition omits recent query and a delete updates the last meal',
+    () async {
+      final rig = await _DashboardRig.create();
+      await rig.dashboard.refresh();
+      final last = rig.dashboard.latestMeal!;
+      expect(await rig.meals.deleteMeal(last), isTrue);
+      await _settleReads();
+      expect(rig.dashboard.latestMeal, isNull);
+      expect(rig.dashboard.latestMealEmpty, isTrue);
+      expect(rig.meals.mutationRevision, 1);
+      final count = rig.reads(_latestPath).length;
+      await rig.dashboard.loadLatestMeal(force: true);
+      expect(rig.reads(_latestPath).length, count);
+    },
+  );
+
+  test('a wrong-day recent response cannot enter the Home', () async {
+    final rig = await _DashboardRig.create();
+    rig.wrongLatestDay = true;
+    await rig.dashboard.refresh();
+    expect(rig.dashboard.latestMeal, isNull);
+    expect(rig.dashboard.latestMealError, isNotNull);
+    expect(rig.dashboard.nutrition, isNotNull);
+  });
+
+  test('logout and account change reject delayed last-meal response', () async {
+    final rig = await _DashboardRig.create();
+    await rig.dashboard.refresh();
+    final gate = rig.latestGate = Completer<http.Response>();
+    final pending = rig.dashboard.loadLatestMeal(force: true);
+    await _settleReads();
+    await rig.auth.logout();
+    await rig.auth.login(email: 'another@example.test', password: 'Test123!');
+    rig.latestGate = null;
+    rig.waterDay = rig.mealDay = '2026-10-23';
+    await rig.dashboard.refresh();
+    gate.complete(
+      jsonResponse(
+        envelope(
+          recordPagePayload([
+            {
+              ...mealTestPayload(id: 99),
+              'dataHoraRegistro': '2026-10-22T12:15:00',
+            },
+          ], size: 1),
+        ),
+      ),
+    );
+    await pending;
+    expect(rig.dashboard.latestMeal?.id, 77);
+    expect(recordDate(rig.dashboard.latestMeal!.dateTime), '2026-10-23');
+  });
 
   test(
     'water anchors all domains and realigns a different default meal day',

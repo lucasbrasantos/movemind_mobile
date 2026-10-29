@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../auth/providers/auth_store.dart';
 import 'package:provider/provider.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../app/routes/app_routes.dart';
@@ -340,11 +341,15 @@ class MealPrivatePhoto extends StatefulWidget {
     required this.id,
     this.analysis = false,
     this.height = 160,
+    this.thumbnail = false,
+    this.visibilityController,
     super.key,
   });
   final int id;
   final bool analysis;
   final double height;
+  final bool thumbnail;
+  final ScrollController? visibilityController;
   @override
   State<MealPrivatePhoto> createState() => _MealPrivatePhotoState();
 }
@@ -353,40 +358,99 @@ class _MealPrivatePhotoState extends State<MealPrivatePhoto>
     with WidgetsBindingObserver {
   Json? _photo;
   bool _loading = false, _failed = false;
+  int _loadGeneration = 0;
+  String? _ownerToken;
   Timer? _renew;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    widget.visibilityController?.addListener(_checkVisibility);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  bool _inView = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = context.watch<AuthStore>().token;
+    if (_ownerToken != token) {
+      _ownerToken = token;
+      _resetPhoto();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  void _resetPhoto() {
+    ++_loadGeneration;
+    _photo = null;
+    _failed = false;
+    _loading = false;
+    _renew?.cancel();
+    _inView = false;
+  }
+
+  void _checkVisibility() {
+    if (!mounted) return;
+    final render = context.findRenderObject();
+    final offset = render is RenderBox && render.hasSize
+        ? render.localToGlobal(Offset.zero)
+        : null;
+    final visible =
+        TickerMode.valuesOf(context).enabled &&
+        (widget.visibilityController == null ||
+            offset != null &&
+                offset.dy + widget.height > -100 &&
+                offset.dy <
+                    MediaQuery.sizeOf(context).height -
+                        MediaQuery.viewInsetsOf(context).bottom +
+                        100);
+    final becameVisible = visible && !_inView;
+    _inView = visible;
+    if (!visible) _renew?.cancel();
+    if (becameVisible) _load();
   }
 
   @override
   void didUpdateWidget(covariant MealPrivatePhoto old) {
     super.didUpdateWidget(old);
+    if (old.visibilityController != widget.visibilityController) {
+      old.visibilityController?.removeListener(_checkVisibility);
+      widget.visibilityController?.addListener(_checkVisibility);
+    }
     if (widget.id != old.id || widget.analysis != old.analysis) {
-      _photo = null;
-      _load();
+      _resetPhoto();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
     }
   }
 
   Future<void> _load() async {
-    if (!mounted || _loading) return;
+    if (!mounted || _loading || !_inView) return;
+    final auth = context.read<AuthStore>();
+    if (!auth.isAuthenticated || auth.token == null) return;
     _loading = true;
+    final token = auth.token;
+    final generation = ++_loadGeneration;
     final id = widget.id, analysis = widget.analysis;
+    bool valid() =>
+        mounted &&
+        generation == _loadGeneration &&
+        widget.id == id &&
+        widget.analysis == analysis &&
+        context.read<AuthStore>().token == token;
     try {
       final value = await context.read<MealStore>().service.photo(
         id,
         analysis: analysis,
       );
-      if (!mounted || widget.id != id || widget.analysis != analysis) return;
+      if (!valid()) return;
       setState(() {
         _photo = value;
         _failed = false;
       });
       _renew?.cancel();
       final expiry = DateTime.tryParse(value['expiraEmUtc'] as String? ?? '');
-      if (expiry != null) {
+      if (expiry != null && _inView) {
         final duration =
             expiry.toUtc().difference(DateTime.now().toUtc()) -
             const Duration(seconds: 15);
@@ -396,16 +460,17 @@ class _MealPrivatePhotoState extends State<MealPrivatePhoto>
         );
       }
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (valid()) setState(() => _failed = true);
     } finally {
-      _loading = false;
+      if (valid()) _loading = false;
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _load();
+      _checkVisibility();
+      if (_inView) _load();
     } else {
       _renew?.cancel();
     }
@@ -423,25 +488,47 @@ class _MealPrivatePhotoState extends State<MealPrivatePhoto>
             ? ColoredBox(
                 color: scheme.surfaceContainer,
                 child: Center(
-                  child: TextButton.icon(
-                    onPressed: _load,
-                    icon: const Icon(Icons.image_not_supported_outlined),
-                    label: const Text('Foto indisponível · tentar novamente'),
-                  ),
+                  child: widget.thumbnail
+                      ? IconButton(
+                          onPressed: _load,
+                          tooltip: 'Atualizar foto da refeição',
+                          icon: const Icon(Icons.image_not_supported_outlined),
+                        )
+                      : TextButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.image_not_supported_outlined),
+                          label: const Text(
+                            'Foto indisponível · tentar novamente',
+                          ),
+                        ),
                 ),
               )
             : _photo == null
-            ? const Center(child: CircularProgressIndicator())
+            ? ColoredBox(
+                color: scheme.surfaceContainer,
+                child: const Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    semanticLabel: 'Foto da refeição aguardando carregamento',
+                  ),
+                ),
+              )
             : Image.network(
                 _photo!['url'] as String,
-                fit: BoxFit.contain,
-                cacheWidth: 1024,
+                fit: widget.thumbnail ? BoxFit.cover : BoxFit.contain,
+                cacheWidth: widget.thumbnail ? 320 : 1024,
                 semanticLabel: 'Foto privada da refeição',
                 errorBuilder: (_, _, _) => Center(
-                  child: TextButton(
-                    onPressed: _load,
-                    child: const Text('Atualizar foto'),
-                  ),
+                  child: widget.thumbnail
+                      ? IconButton(
+                          onPressed: _load,
+                          tooltip: 'Atualizar foto da refeição',
+                          icon: const Icon(Icons.image_not_supported_outlined),
+                        )
+                      : TextButton(
+                          onPressed: _load,
+                          child: const Text('Atualizar foto'),
+                        ),
                 ),
               ),
       ),
@@ -452,6 +539,7 @@ class _MealPrivatePhotoState extends State<MealPrivatePhoto>
   void dispose() {
     _renew?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    widget.visibilityController?.removeListener(_checkVisibility);
     super.dispose();
   }
 }
