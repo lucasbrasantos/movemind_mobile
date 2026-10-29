@@ -32,7 +32,7 @@ class _MyAppState extends State<MyApp> {
   var _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
   var _messengerKey = GlobalKey<ScaffoldMessengerState>();
   String? _navigatorSessionToken;
-  final _onboardingNavigatorKey = GlobalKey<NavigatorState>();
+  var _onboardingNavigatorKey = GlobalKey<NavigatorState>();
   final _expiredNavigatorKey = GlobalKey<NavigatorState>();
   Timer? _startupTimer;
   bool _minimumStartupElapsed = false;
@@ -64,6 +64,7 @@ class _MyAppState extends State<MyApp> {
         if (_navigatorSessionToken != auth.token) {
           _navigatorSessionToken = auth.token;
           _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+          _onboardingNavigatorKey = GlobalKey<NavigatorState>();
           _messengerKey = GlobalKey<ScaffoldMessengerState>();
         }
         final gateReady =

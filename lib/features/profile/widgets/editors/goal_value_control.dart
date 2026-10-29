@@ -20,7 +20,9 @@ class GoalValueControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final valueStyle = theme.textTheme.headlineMedium!;
+    final valueStyle = theme.textTheme.headlineLarge!.copyWith(
+      fontSize: AppGoalMetrics.valueFontSize,
+    );
     final unitStyle = theme.textTheme.titleLarge!.copyWith(color: accent);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -66,9 +68,16 @@ class GoalValueControl extends StatelessWidget {
                     ],
                     textAlign: TextAlign.center,
                     style: valueStyle,
-                    decoration: const InputDecoration.collapsed(
+                    decoration: const InputDecoration(
+                      isCollapsed: true,
                       hintText: '0',
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
                       filled: false,
                     ),
                   ),

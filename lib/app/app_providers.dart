@@ -26,6 +26,7 @@ import '../features/onboarding/providers/onboarding_gate.dart';
 import '../features/onboarding/providers/onboarding_store.dart';
 import '../features/profile/data/profile_service.dart';
 import '../features/profile/providers/profile_store.dart';
+import '../features/profile/providers/nutrition_goals_store.dart';
 import '../features/records/providers/records_store.dart';
 import '../features/sleep/data/sleep_service.dart';
 import '../features/water/data/water_service.dart';
@@ -113,7 +114,10 @@ RecordsStore createRecordsStore(AuthStore authStore, HomeStore homeStore) {
   );
 }
 
-OnboardingStore createOnboardingStore(AuthStore authStore) => OnboardingStore(
+OnboardingStore createOnboardingStore(
+  AuthStore authStore, {
+  HomeStore? homeStore,
+}) => OnboardingStore(
   OnboardingService(
     ApiClient(
       baseUrl: AppConfig.apiBaseUrl,
@@ -122,6 +126,8 @@ OnboardingStore createOnboardingStore(AuthStore authStore) => OnboardingStore(
       onUnauthorized: authStore.handleUnauthorized,
     ),
   ),
+  auth: authStore,
+  onSaved: homeStore == null ? null : () => homeStore.refresh(force: true),
 );
 
 MealFlowStore createMealFlowStore(AuthStore authStore, MealPhotoPicker picker) {
@@ -160,6 +166,7 @@ class AppProviders extends StatelessWidget {
     required this.authStore,
     required this.homeStore,
     this.profileStore,
+    this.nutritionGoalsStore,
     this.recordsStore,
     this.mealFlowStore,
     this.realMealStore,
@@ -173,6 +180,7 @@ class AppProviders extends StatelessWidget {
   final AuthStore authStore;
   final HomeStore homeStore;
   final ProfileStore? profileStore;
+  final NutritionGoalsStore? nutritionGoalsStore;
   final RecordsStore? recordsStore;
   final MealFlowStore? mealFlowStore;
   final MealStore? realMealStore;
@@ -224,6 +232,44 @@ class AppProviders extends StatelessWidget {
         else
           ChangeNotifierProvider(
             create: (_) => createProfileStore(authStore, homeStore),
+          ),
+        if (nutritionGoalsStore != null)
+          ChangeNotifierProvider.value(value: nutritionGoalsStore!)
+        else
+          ChangeNotifierProvider(
+            create: (context) {
+              return NutritionGoalsStore(
+                serviceFactory: () => ProfileService(
+                  ApiClient(
+                    baseUrl: AppConfig.apiBaseUrl,
+                    timeout: AppConfig.apiTimeout,
+                    tokenProvider: () => authStore.token,
+                    onUnauthorized: authStore.handleUnauthorized,
+                  ),
+                ),
+                auth: authStore,
+                onSaved: () async {
+                  final profile = context.read<ProfileStore>();
+                  final meals = context.read<MealStore>();
+                  final records = context.read<RecordsStore>();
+                  final results = await Future.wait([
+                    meals.refreshNutritionGoals(),
+                    records.nutritionGoalsChanged(),
+                    profile
+                        .refresh(force: true)
+                        .then(
+                          (_) =>
+                              profile.status == ProfileStatus.ready &&
+                              !profile.isSaving &&
+                              profile.refreshWarning == null,
+                        ),
+                  ]);
+                  if (results.any((value) => !value)) {
+                    throw StateError('Atualização das metas pendente');
+                  }
+                },
+              );
+            },
           ),
         if (onboardingGate != null)
           ChangeNotifierProvider.value(value: onboardingGate!),

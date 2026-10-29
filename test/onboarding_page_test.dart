@@ -271,82 +271,32 @@ void main() {
   }
 
   testWidgets(
-    'meta simples permite ajuste e mantém título semanal ao recolher',
+    'meta opcional preserva valor e periodicidade ao alternar cards',
     (tester) async {
       final writes = await _openGoals(tester);
-      expect(find.text('Água por dia'), findsOneWidget);
-      expect(find.text('Meta por dia'), findsNothing);
-      expect(find.text('Meta por noite'), findsNothing);
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        '2,0',
+      final value = find.descendant(
+        of: find.byKey(const Key('goal.value.agua')),
+        matching: find.byType(TextField),
       );
-      expect(
-        tester
-            .widget<IconButton>(
-              find.ancestor(
-                of: find.byTooltip('Aumentar meta de Água'),
-                matching: find.byType(IconButton),
-              ),
-            )
-            .onPressed,
-        isNull,
-      );
-      await tester.ensureVisible(find.byType(Switch).first);
-      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(value).controller!.text, '2,0');
+      expect(tester.widget<TextField>(value).readOnly, isTrue);
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
-      expect(find.text('Água por dia'), findsOneWidget);
-      await tester.ensureVisible(find.byTooltip('Aumentar meta de Água'));
+      await tester.tap(find.byKey(const Key('goal.agua.increase')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Aumentar meta de Água'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        '2,25',
-      );
-      await tester.ensureVisible(find.text('Mais opções').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mais opções').first);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
-      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(value).controller!.text, '2,25');
+      await _tapGoal(tester, find.text('Período e vigência'));
+      await _tapGoal(tester, find.byType(DropdownButtonFormField<String>));
       await tester.tap(find.text('mL').last);
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        '2250',
-      );
-      await tester.scrollUntilVisible(
-        find.text('Semanal'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Semanal'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        '15750',
-      );
-      await tester.ensureVisible(find.text('Mais opções'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mais opções'));
-      await tester.pumpAndSettle();
-      expect(find.text('Água por semana'), findsOneWidget);
-      expect(find.text('Meta por semana'), findsNothing);
-      expect(find.text('Mais opções'), findsOneWidget);
-      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Concluir configuração'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Concluir configuração'));
-      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(value).controller!.text, '2250');
+      await _tapGoal(tester, find.text('Semanal'));
+      expect(tester.widget<TextField>(value).controller!.text, '15750');
+      await _tapGoal(tester, find.byKey(const Key('goals.expand.sono')));
+      expect(find.byKey(const Key('goal.value.agua')), findsNothing);
+      await _tapGoal(tester, find.byKey(const Key('goals.expand.agua')));
+      expect(tester.widget<TextField>(value).controller!.text, '15750');
+      await _tapGoal(tester, find.text('Concluir configuração'));
       expect(writes, hasLength(1));
       expect((writes.single['agua'] as Map)['valorAlvo'], 15750);
       expect((writes.single['agua'] as Map)['unidade'], 'mililitros');
@@ -354,7 +304,7 @@ void main() {
     },
   );
 
-  testWidgets('meta existente mantém configuração ao definir depois', (
+  testWidgets('meta existente permanece intacta ao definir depois', (
     tester,
   ) async {
     final writes = await _openGoals(
@@ -365,73 +315,54 @@ void main() {
           'valorAlvo': 56,
           'unidade': 'horas',
           'periodicidade': 2,
-          'inicio': DateTime.now().toIso8601String().substring(0, 10),
+          'inicio': '2025-01-02',
           'fim': null,
         },
         'agendadas': <Object>[],
       },
     );
-    await tester.scrollUntilVisible(
-      find.text('Sono por semana'),
-      140,
-      scrollable: find.byType(Scrollable).first,
+    await _tapGoal(tester, find.byKey(const Key('goals.expand.sono')));
+    final value = find.descendant(
+      of: find.byKey(const Key('goal.value.sono')),
+      matching: find.byType(TextField),
     );
-    expect(find.text('Meta existente'), findsNothing);
-    expect(find.text('Meta por semana'), findsNothing);
-    expect(find.byType(Switch), findsOneWidget);
-    final sleepOptions = find.byTooltip('Mais opções');
-    expect(
-      tester.getTopLeft(sleepOptions).dy,
-      lessThan(tester.getBottomRight(find.text('Descanso restaurador')).dy),
-    );
-    await tester.scrollUntilVisible(
-      find.text('Definir depois'),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Definir depois'));
-    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(value).controller!.text, '56');
+    await _tapGoal(tester, find.text('Período e vigência'));
+    expect(find.text('Início: 02/01/2025'), findsOneWidget);
+    await _tapGoal(tester, find.text('Definir depois'));
     expect(writes, isEmpty);
   });
 
-  testWidgets(
-    'falha ao salvar meta mantém a etapa e permite tentar novamente',
-    (tester) async {
-      final writes = await _openGoals(tester, failFirstGoalSave: true);
-      await tester.tap(find.byType(Switch).first);
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Concluir configuração'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Concluir configuração'));
-      await tester.pumpAndSettle();
-      expect(find.text('Etapa 4 de 4'), findsOneWidget);
-      expect(
-        find.text(
-          'Não foi possível salvar as alterações agora. Tente novamente.',
-        ),
-        findsOneWidget,
-      );
-      expect(writes, hasLength(1));
-      await tester.tap(find.text('Concluir configuração'));
-      await tester.pumpAndSettle();
-      expect(writes, hasLength(2));
-    },
-  );
+  testWidgets('gravação incerta exige consulta e não repete por reconstrução', (
+    tester,
+  ) async {
+    final writes = await _openGoals(tester, failFirstGoalSave: true);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    await _tapGoal(tester, find.text('Concluir configuração'));
+    expect(find.text('Etapa 4 de 4'), findsOneWidget);
+    expect(writes, hasLength(1));
+    expect(
+      find.textContaining('Consulte a configuração atual'),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+    expect(writes, hasLength(1));
+    await _tapGoal(tester, find.text('Consultar configuração atual'));
+    expect(writes, hasLength(1));
+    await _tapGoal(tester, find.text('Concluir configuração'));
+    expect(writes, hasLength(2));
+  });
 
   for (final setup in [
     (320.0, 1.2, Brightness.dark),
-    (360.0, 1.8, Brightness.light),
+    (360.0, 2.0, Brightness.light),
     (360.0, 1.4, Brightness.dark),
     (390.0, 1.4, Brightness.light),
-    (390.0, 1.0, Brightness.dark),
+    (430.0, 1.0, Brightness.dark),
   ]) {
     testWidgets(
-      'card de meta ${setup.$3} em ${setup.$1}dp com escala ${setup.$2}',
+      'metas acessíveis ${setup.$3} ${setup.$1}dp escala ${setup.$2}',
       (tester) async {
         await _openGoals(
           tester,
@@ -439,40 +370,21 @@ void main() {
           textScale: setup.$2,
           brightness: setup.$3,
         );
-        await tester.ensureVisible(find.byType(Switch).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byType(Switch).first);
-        await tester.pumpAndSettle();
-        final titleHeight = tester.getSize(find.text('Água por dia')).height;
-        expect(
-          tester
-              .renderObject<RenderParagraph>(find.text('Água por dia'))
-              .didExceedMaxLines,
-          isFalse,
-        );
-        final valueRow = find.byKey(const ValueKey('goal.value.agua'));
-        final valueField = find.descendant(
-          of: valueRow,
+        await _tapGoal(tester, find.byType(Switch).first);
+        final value = find.descendant(
+          of: find.byKey(const Key('goal.value.agua')),
           matching: find.byType(TextField),
         );
-        final unit = find.descendant(of: valueRow, matching: find.text('L'));
-        final valueGroupCenter =
-            (tester.getTopLeft(valueField).dx + tester.getTopRight(unit).dx) /
-            2;
-        expect(valueGroupCenter, closeTo(tester.getCenter(valueRow).dx, 1));
-        expect(tester.getSize(valueField).width, greaterThanOrEqualTo(48));
-        final options = find.byTooltip('Mais opções').first;
-        await tester.ensureVisible(options);
-        await tester.pumpAndSettle();
-        expect(
-          tester.getTopLeft(options).dy,
-          lessThan(tester.getBottomRight(find.text('Hidratação contínua')).dy),
-        );
-        await tester.tap(options);
-        await tester.pumpAndSettle();
-        expect(find.byTooltip('Ocultar opções'), findsOneWidget);
-        expect(tester.getSize(find.text('Água por dia')).height, titleHeight);
-        expect(find.text('Meta existente'), findsNothing);
+        await tester.ensureVisible(value);
+        final field = tester.widget<TextField>(value);
+        expect(field.decoration!.enabledBorder, InputBorder.none);
+        expect(field.decoration!.focusedBorder, InputBorder.none);
+        await _tapGoal(tester, find.byKey(const Key('goal.agua.preset.2.5')));
+        expect(tester.widget<TextField>(value).controller!.text, '2,50');
+        await _tapGoal(tester, find.byKey(const Key('goals.expand.sono')));
+        await _tapGoal(tester, find.byKey(const Key('goals.expand.agua')));
+        expect(tester.widget<TextField>(value).controller!.text, '2,50');
+        expect(find.text('Selecionada'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -482,20 +394,23 @@ void main() {
     (375.0, 667.0, 1.0, Brightness.dark),
     (690.0, 360.0, 1.4, Brightness.light),
   ]) {
-    testWidgets('cards de meta ${setup.$4} em ${setup.$1}×${setup.$2}dp', (
-      tester,
-    ) async {
-      await _openGoals(
-        tester,
-        width: setup.$1,
-        height: setup.$2,
-        textScale: setup.$3,
-        brightness: setup.$4,
-      );
-      expect(find.text('Água por dia'), findsOneWidget);
-      expect(find.text('Sono por noite'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'três metas em ${setup.$1}x${setup.$2} sem gravações implícitas',
+      (tester) async {
+        final writes = await _openGoals(
+          tester,
+          width: setup.$1,
+          height: setup.$2,
+          textScale: setup.$3,
+          brightness: setup.$4,
+        );
+        for (final type in ['agua', 'sono', 'alimentacao']) {
+          await _tapGoal(tester, find.byKey(Key('goals.expand.$type')));
+          expect(tester.takeException(), isNull);
+        }
+        expect(writes, isEmpty);
+      },
+    );
   }
 }
 
@@ -614,4 +529,21 @@ Future<List<Map<String, dynamic>>> _openGoals(
   await tester.pumpAndSettle();
   expect(find.text('Etapa 4 de 4'), findsOneWidget);
   return writes;
+}
+
+Future<void> _tapGoal(WidgetTester tester, Finder finder) async {
+  final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+  scroll.position.jumpTo(0);
+  await tester.pumpAndSettle();
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
 }

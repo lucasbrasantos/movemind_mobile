@@ -26,6 +26,7 @@ class FocusedEditorFrame extends StatefulWidget {
     this.saveEnabled = true,
     this.compactHeader = false,
     this.showIntroduction = true,
+    this.showSaveAction = true,
     this.footer,
     this.saveKey = const ValueKey('profile.editor.save'),
     this.scrollKey = const ValueKey('profile.editor.scroll'),
@@ -33,6 +34,7 @@ class FocusedEditorFrame extends StatefulWidget {
   final String title, introduction, saveLabel;
   final bool saveEnabled, compactHeader;
   final bool showIntroduction;
+  final bool showSaveAction;
   final Widget? footer;
   final Key saveKey, scrollKey;
   final IconData icon;
@@ -199,15 +201,16 @@ class _FocusedEditorFrameState extends State<FocusedEditorFrame> {
                         ),
                       ],
                       const SizedBox(height: AppSpacing.xl),
-                      FilledButton(
-                        key: widget.saveKey,
-                        onPressed: widget.saving || !widget.saveEnabled
-                            ? null
-                            : widget.onSave,
-                        child: Text(
-                          widget.saving ? 'Salvando…' : widget.saveLabel,
+                      if (widget.showSaveAction)
+                        FilledButton(
+                          key: widget.saveKey,
+                          onPressed: widget.saving || !widget.saveEnabled
+                              ? null
+                              : widget.onSave,
+                          child: Text(
+                            widget.saving ? 'Salvando…' : widget.saveLabel,
+                          ),
                         ),
-                      ),
                       if (widget.footer != null) ...[
                         const SizedBox(height: AppSpacing.sm),
                         widget.footer!,

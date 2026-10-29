@@ -1,17 +1,19 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/app_images.dart';
+import '../widgets/onboarding_welcome.dart';
+import '../widgets/goal_selection_toggle.dart';
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../profile/models/goal_draft.dart';
-import '../../profile/widgets/editors/editor_feature_surface.dart';
-import '../../profile/widgets/editors/goal_value_control.dart';
+import '../../profile/models/food_goal_draft.dart';
+import '../../profile/models/nutrition_goal_models.dart';
+import '../../profile/widgets/editors/food_goal_fields.dart';
+import '../../profile/widgets/editors/habit_goal_fields.dart';
+import '../../profile/widgets/editors/goal_accordion_card.dart';
 import '../../profile/widgets/editors/health_fields.dart';
 import '../../profile/widgets/editors/priority_selection.dart';
-import '../../profile/widgets/editors/goal_advanced_controls.dart';
 import '../providers/onboarding_gate.dart';
 import '../providers/onboarding_store.dart';
 
@@ -35,6 +37,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     'litros',
   );
   final _sleep = GoalDraft('sono', 'Sono', Icons.nightlight_round, 8, 'horas');
+  final _food = FoodGoalDraft();
   final _selected = <String>{};
   final _preferences = <String>{};
   int _step = 1;
@@ -42,6 +45,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _profileDirty = false;
   bool _waterEnabled = false;
   bool _sleepEnabled = false;
+  bool _foodEnabled = false, _submitting = false;
+  String? _expandedGoal = 'agua';
   String? _localError;
 
   @override
@@ -53,6 +58,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Future<void> _load() async {
     final store = context.read<OnboardingStore>();
     if (!await store.load() || !mounted) return;
+    if (_loaded) {
+      _reconcile(store);
+      setState(() {});
+      return;
+    }
     _selected
       ..clear()
       ..addAll(store.priorities);
@@ -71,12 +81,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
       final scheduled = (goals['agendadas'] as List? ?? const [])
           .whereType<Map<String, dynamic>>();
       _water.read(
-        scheduled.where((g) => g['tipoHabitoNome'] == 'Agua').firstOrNull ??
-            goals['agua'],
+        goals['agua'] ??
+            scheduled.where((g) => g['tipoHabitoNome'] == 'Agua').firstOrNull,
       );
       _sleep.read(
-        scheduled.where((g) => g['tipoHabitoNome'] == 'Sono').firstOrNull ??
-            goals['sono'],
+        goals['sono'] ??
+            scheduled.where((g) => g['tipoHabitoNome'] == 'Sono').firstOrNull,
       );
       _waterEnabled =
           goals['agua'] != null ||
@@ -84,6 +94,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
       _sleepEnabled =
           goals['sono'] != null ||
           scheduled.any((g) => g['tipoHabitoNome'] == 'Sono');
+      final food = goals['alimentacao'];
+      if (food is Map<String, dynamic>) {
+        final data = NutritionGoals.fromJson(food);
+        _food.read(data);
+        _foodEnabled =
+            data.current?.hasTargets == true ||
+            data.scheduled?.hasTargets == true;
+      }
     }
     setState(() => _loaded = true);
   }
@@ -97,6 +115,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
     _water.dispose();
     _sleep.dispose();
+    _food.dispose();
     super.dispose();
   }
 
@@ -106,6 +125,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
   });
 
   Future<void> _advance() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_submitting ||
+        context.read<OnboardingStore>().busy ||
+        context.read<OnboardingStore>().uncertain) {
+      return;
+    }
     if (_step == 1) return _next();
     final store = context.read<OnboardingStore>();
     if (_step == 2) {
@@ -141,22 +166,74 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (saved && mounted) _next();
       return;
     }
-    final saveWater = _waterEnabled && _water.dirty;
-    final saveSleep = _sleepEnabled && _sleep.dirty;
-    final water = saveWater ? _water.request() : null;
-    final sleep = saveSleep ? _sleep.request() : null;
-    if ((saveWater && water == null) || (saveSleep && sleep == null)) {
-      setState(() => _localError = 'Confira os valores e datas das metas.');
-      return;
+    await _saveGoals(store);
+  }
+
+  void _reconcile(OnboardingStore store) {
+    for (final goal in [_water, _sleep]) {
+      final input = goal.request();
+      if (input != null && store.confirmed(goal.type, {goal.type: input})) {
+        goal.dirty = false;
+      }
     }
-    if (water != null || sleep != null) {
-      if (!await store.saveGoals({'agua': water, 'sono': sleep}) || !mounted) {
+    final food = _food.input();
+    if (food != null && store.confirmed('food', food.toJson())) {
+      _food.dirty = false;
+    }
+  }
+
+  Future<void> _saveGoals(OnboardingStore store) async {
+    for (final goal in [_water, _sleep]) {
+      final selected = goal.type == 'agua' ? _waterEnabled : _sleepEnabled;
+      if (selected &&
+          goal.dirty &&
+          (goal.request() == null || goal.start.isBefore(goalsToday()))) {
+        setState(
+          () => _localError =
+              'Confira o valor e defina explicitamente o início da nova vigência: hoje ou uma data futura.',
+        );
         return;
       }
-      _water.dirty = false;
-      _sleep.dirty = false;
     }
-    await _complete();
+    final food = _foodEnabled && _food.dirty ? _food.input() : null;
+    if (_foodEnabled && _food.dirty && food == null) {
+      setState(
+        () => _localError =
+            'Confira os campos alimentares e a data de início. Consulte as metas se o serviço não estiver disponível.',
+      );
+      return;
+    }
+    final resource = store.goals?['alimentacao'];
+    if (food != null &&
+        resource is Map<String, dynamic> &&
+        resource['versao'] != _food.version) {
+      setState(
+        () => _localError =
+            'As metas alimentares mudaram. Revise a versão atual antes de aplicar seu rascunho.',
+      );
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _localError = null;
+    });
+    try {
+      for (final goal in [_water, _sleep]) {
+        final selected = goal.type == 'agua' ? _waterEnabled : _sleepEnabled;
+        if (!selected || !goal.dirty) continue;
+        if (!await store.saveGoals({goal.type: goal.request()}) || !mounted) {
+          return;
+        }
+        goal.dirty = false;
+      }
+      if (food != null) {
+        if (!await store.saveFoodGoals(food.toJson()) || !mounted) return;
+        _food.dirty = false;
+      }
+      if (mounted) await _complete();
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   Future<void> _complete() async {
@@ -200,6 +277,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         : AppMotion.standard,
                     child: !_loaded
                         ? _loading(store, scheme)
+                        : _step == 1
+                        ? OnboardingWelcome(
+                            onBegin:
+                                store.busy || _submitting || store.uncertain
+                                ? null
+                                : _advance,
+                          )
                         : ListView(
                             key: ValueKey(_step),
                             padding: EdgeInsets.fromLTRB(
@@ -209,7 +293,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               AppSpacing.xxl,
                             ),
                             children: [
-                              if (_step == 1) _welcome(theme, scheme),
                               if (_step == 2)
                                 _priorities(
                                   theme,
@@ -235,9 +318,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               ],
                               const SizedBox(height: AppSpacing.xl),
                               FilledButton(
-                                onPressed: store.busy ? null : _advance,
+                                onPressed:
+                                    store.busy || _submitting || store.uncertain
+                                    ? null
+                                    : _advance,
                                 child: Text(
-                                  store.busy
+                                  store.busy || _submitting
                                       ? 'Salvando…'
                                       : switch (_step) {
                                           1 => 'Começar',
@@ -249,7 +335,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               if (_step >= 3) ...[
                                 const SizedBox(height: AppSpacing.sm),
                                 TextButton(
-                                  onPressed: store.busy
+                                  onPressed: store.busy || _submitting
                                       ? null
                                       : () async {
                                           if (_step == 3) {
@@ -262,15 +348,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                     _step == 3
                                         ? 'Preencher depois'
                                         : 'Definir depois',
-                                  ),
-                                ),
-                              ],
-                              if (_step == 1) ...[
-                                const SizedBox(height: AppSpacing.sm),
-                                Center(
-                                  child: Text(
-                                    'Leva menos de 2 minutos.',
-                                    style: theme.textTheme.bodySmall,
                                   ),
                                 ),
                               ],
@@ -293,41 +370,75 @@ class _OnboardingPageState extends State<OnboardingPage> {
       AppSpacing.lg,
       AppSpacing.md,
     ),
-    child: Column(
-      children: [
-        Row(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final label = 'Etapa $_step de 4';
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: theme.textTheme.labelLarge),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final stacked =
+            painter.width +
+                112 +
+                (_step > 1 ? minimumTouchTarget : 0) +
+                AppSpacing.lg >
+            constraints.maxWidth;
+        painter.dispose();
+        final brand = Image.asset(
+          AppImages.mark(theme.brightness),
+          width: 112,
+          height: 40,
+          fit: BoxFit.contain,
+          alignment: Alignment.centerLeft,
+          semanticLabel: 'MoveMind',
+        );
+        final step = Text(
+          label,
+          textAlign: TextAlign.end,
+          style: theme.textTheme.labelLarge,
+        );
+        final back = IconButton(
+          tooltip: 'Voltar para etapa ${_step - 1}',
+          onPressed: context.watch<OnboardingStore>().busy || _submitting
+              ? null
+              : () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  setState(() {
+                    _step--;
+                    _localError = null;
+                  });
+                },
+          icon: const Icon(Icons.arrow_back_rounded),
+        );
+        return Column(
           children: [
-            if (_step > 1)
-              IconButton(
-                tooltip: 'Voltar para etapa ${_step - 1}',
-                onPressed: () => setState(() {
-                  _step--;
-                  _localError = null;
-                }),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-            Expanded(
-              child: Image.asset(
-                AppImages.mark(theme.brightness),
-                height: 40,
-                alignment: Alignment.centerLeft,
-                semanticLabel: 'MoveMind',
+            Row(
+              children: [
+                if (_step > 1) back,
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: brand),
+                ),
+                if (!stacked) step,
+              ],
+            ),
+            if (stacked) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Align(alignment: Alignment.centerRight, child: step),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Semantics(
+              label: label,
+              child: LinearProgressIndicator(
+                value: _step / 4,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: scheme.surfaceContainerHighest,
               ),
             ),
-            Text('Etapa $_step de 4', style: theme.textTheme.labelLarge),
           ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Semantics(
-          label: 'Etapa $_step de 4',
-          child: LinearProgressIndicator(
-            value: _step / 4,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(8),
-            backgroundColor: scheme.surfaceContainerHighest,
-          ),
-        ),
-      ],
+        );
+      },
     ),
   );
 
@@ -358,71 +469,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ],
             ),
           ),
-  );
-
-  Widget _welcome(ThemeData theme, ColorScheme scheme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        child: Image.asset(
-          AppImages.loginHero,
-          semanticLabel: 'Pessoa bebendo água',
-          height: 240,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          alignment: Alignment.center,
-        ),
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      Text('Seu cuidado, no seu ritmo.', style: theme.textTheme.headlineMedium),
-      const SizedBox(height: AppSpacing.sm),
-      Text(
-        'Organize hábitos, acompanhe seu dia e registre o que importa sem complicação.',
-        style: theme.textTheme.bodyLarge,
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      for (final item in const [
-        (
-          Icons.bolt_rounded,
-          'Registros rápidos',
-          'Check-ins sem atrapalhar a rotina.',
-        ),
-        (
-          Icons.wb_sunny_outlined,
-          'Visão do seu dia',
-          'Água e sono em um só lugar.',
-        ),
-        (
-          Icons.auto_graph_rounded,
-          'Evolução com contexto',
-          'Acompanhe seu próprio ritmo.',
-        ),
-      ]) ...[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(item.$1, color: scheme.primary),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(item.$2, style: theme.textTheme.titleMedium),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(item.$3, style: theme.textTheme.bodyMedium),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-      ],
-    ],
   );
 
   Widget _priorities(
@@ -491,295 +537,196 @@ class _OnboardingPageState extends State<OnboardingPage> {
     ColorScheme scheme,
     AppFeatureColors features,
     bool reducedMotion,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('Defina um ponto de partida', style: theme.textTheme.headlineMedium),
-      const SizedBox(height: AppSpacing.sm),
-      Text(
-        'Metas ajustáveis para acompanhar seu ritmo, sem cobrança.',
-        style: theme.textTheme.bodyLarge,
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      _goalCard(
-        _water,
-        theme,
-        scheme,
-        features.water,
-        reducedMotion,
-        _waterEnabled,
-        (value) => setState(() {
-          _waterEnabled = value;
-          _water.dirty = true;
-        }),
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      _goalCard(
-        _sleep,
-        theme,
-        scheme,
-        features.sleep,
-        reducedMotion,
-        _sleepEnabled,
-        (value) => setState(() {
-          _sleepEnabled = value;
-          _sleep.dirty = true;
-        }),
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      Text(
-        'Você poderá ajustar essas metas no Perfil futuramente.',
-        style: theme.textTheme.bodySmall,
-      ),
-    ],
-  );
-
-  Widget _goalCard(
-    GoalDraft goal,
-    ThemeData theme,
-    ColorScheme scheme,
-    Color accent,
-    bool reducedMotion,
-    bool enabled,
-    ValueChanged<bool> onEnabled,
   ) {
-    final title = goal.periodicity == 2
-        ? '${goal.title} por semana'
-        : goal.type == 'sono'
-        ? 'Sono por noite'
-        : 'Água por dia';
-    final subtitle = goal.type == 'sono'
-        ? 'Descanso restaurador'
-        : 'Hidratação contínua';
-    return EditorFeatureSurface(
-      accent: accent,
-      active: enabled,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
+    final store = context.watch<OnboardingStore>();
+    final enabled = !store.busy && !_submitting && !store.loading;
+    final foodResource = store.goals?['alimentacao'];
+    final foodData = foodResource is Map<String, dynamic>
+        ? NutritionGoals.fromJson(foodResource)
+        : null;
+    final foodVersion = foodResource is Map<String, dynamic>
+        ? foodResource['versao'] as int?
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Defina um ponto de partida',
+          style: theme.textTheme.headlineMedium,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final textWidth = math.max(
-                  _textWidth(title, theme.textTheme.titleMedium!),
-                  _textWidth(subtitle, theme.textTheme.bodySmall!),
-                );
-                final fullOptionsWidth =
-                    _textWidth('Mais opções', theme.textTheme.labelSmall!) +
-                    minimumTouchTarget;
-                final compactOptions =
-                    constraints.maxWidth <
-                    40 +
-                        AppSpacing.sm +
-                        textWidth +
-                        (enabled ? fullOptionsWidth : 0);
-                final separateIcon =
-                    constraints.maxWidth <
-                    40 +
-                        AppSpacing.sm +
-                        textWidth +
-                        (enabled ? minimumTouchTarget : 0);
-                final icon = Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(AppRadii.control),
-                  ),
-                  child: Icon(goal.icon, color: accent, size: 24),
-                );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (separateIcon) ...[
-                      icon,
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    Row(
-                      children: [
-                        if (!separateIcon) ...[
-                          icon,
-                          const SizedBox(width: AppSpacing.sm),
-                        ],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: theme.textTheme.titleMedium),
-                              Text(subtitle, style: theme.textTheme.bodySmall),
-                            ],
-                          ),
-                        ),
-                        if (enabled)
-                          _goalOptionsButton(
-                            goal,
-                            accent,
-                            theme,
-                            compactOptions,
-                          ),
-                      ],
-                    ),
-                  ],
-                );
-              },
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Escolha uma meta para configurar. Todas são opcionais e podem mudar com seu ritmo.',
+          style: theme.textTheme.bodyLarge,
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        for (final goal in [_water, _sleep]) ...[
+          GoalAccordionCard(
+            type: goal.type,
+            title: goal.title,
+            status:
+                (goal.type == 'agua' ? _waterEnabled : _sleepEnabled) &&
+                    goal.dirty
+                ? GoalCardStatus.selected
+                : goal.existing
+                ? (goal.start.isAfter(goalsToday())
+                      ? GoalCardStatus.scheduled
+                      : GoalCardStatus.active)
+                : (goal.type == 'agua' ? _waterEnabled : _sleepEnabled)
+                ? GoalCardStatus.selected
+                : GoalCardStatus.optional,
+            icon: goal.icon,
+            accent: features.forType(goal.type),
+            expanded: _expandedGoal == goal.type,
+            summary: goal.existing
+                ? 'Meta existente · ${goal.value.text} ${goal.shortUnit}'
+                : (goal.type == 'agua' ? _waterEnabled : _sleepEnabled)
+                ? 'Rascunho · ${goal.value.text} ${goal.shortUnit}'
+                : 'Modelo editável · opcional',
+            enabled: enabled,
+            onToggle: () => setState(
+              () =>
+                  _expandedGoal = _expandedGoal == goal.type ? null : goal.type,
             ),
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(AppRadii.control),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Diminuir meta de ${goal.title}',
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surfaceContainerHigh,
-                      foregroundColor: scheme.onSurface,
-                      minimumSize: const Size.square(minimumTouchTarget),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.control),
-                      ),
-                    ),
-                    onPressed: enabled && goal.canAdjust(-1)
-                        ? () => setState(() => goal.adjust(-1))
-                        : null,
-                    icon: const Icon(Icons.remove_rounded),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GoalSelectionToggle(
+                  title: Text(
+                    goal.existing
+                        ? 'Ajustar nesta configuração'
+                        : 'Usar esta meta',
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        GoalValueControl(
-                          goal: goal,
-                          accent: accent,
-                          enabled: enabled,
-                          onChanged: () => setState(() {}),
-                        ),
-                        Text(
-                          enabled ? 'Toque para digitar' : 'Ative para ajustar',
-                          style: theme.textTheme.labelSmall,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  IconButton(
-                    tooltip: 'Aumentar meta de ${goal.title}',
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surfaceContainerHigh,
-                      foregroundColor: scheme.onSurface,
-                      minimumSize: const Size.square(minimumTouchTarget),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.control),
-                      ),
-                    ),
-                    onPressed: enabled && goal.canAdjust(1)
-                        ? () => setState(() => goal.adjust(1))
-                        : null,
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                ],
-              ),
+                  value: goal.type == 'agua' ? _waterEnabled : _sleepEnabled,
+                  onChanged: enabled
+                      ? (value) => setState(() {
+                          if (goal.type == 'agua') {
+                            _waterEnabled = value;
+                          } else {
+                            _sleepEnabled = value;
+                          }
+                          if (value) goal.dirty = true;
+                        })
+                      : null,
+                ),
+                HabitGoalFields(
+                  goal: goal,
+                  accent: features.forType(goal.type),
+                  enabled:
+                      enabled &&
+                      (goal.type == 'agua' ? _waterEnabled : _sleepEnabled),
+                  onChanged: () => setState(() => _localError = null),
+                  onPickDate: (end) => _pickDate(goal, end: end),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.sm),
-            if (!goal.existing)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Usar esta meta',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                  Semantics(
-                    label: 'Criar meta de ${goal.title}',
-                    child: Switch(value: enabled, onChanged: onEnabled),
-                  ),
-                ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        GoalAccordionCard(
+          type: 'alimentacao',
+          title: 'Alimentação',
+          status: _foodEnabled && _food.dirty
+              ? GoalCardStatus.selected
+              : foodData?.current?.hasTargets == true
+              ? GoalCardStatus.active
+              : foodData?.scheduled?.hasTargets == true
+              ? GoalCardStatus.scheduled
+              : _foodEnabled
+              ? GoalCardStatus.selected
+              : GoalCardStatus.optional,
+          icon: Icons.restaurant_outlined,
+          accent: features.meal,
+          expanded: _expandedGoal == 'alimentacao',
+          summary: _food.summary,
+          enabled: enabled,
+          onToggle: () => setState(
+            () => _expandedGoal = _expandedGoal == 'alimentacao'
+                ? null
+                : 'alimentacao',
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GoalSelectionToggle(
+                title: const Text('Configurar metas alimentares'),
+                value: _foodEnabled,
+                onChanged: enabled
+                    ? (value) => setState(() {
+                        _foodEnabled = value;
+                      })
+                    : null,
               ),
-            if (goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ||
-                goal.end != null)
-              Text(
-                '${goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ? 'Início: ${_date(goal.start)}' : 'Início: hoje'}${goal.end != null ? ' · Fim: ${_date(goal.end!)}' : ''}',
-                style: theme.textTheme.bodySmall,
+              if (foodVersion == null)
+                const Text(
+                  'As metas alimentares ainda não estão disponíveis. Você pode concluir as outras configurações e tentar novamente depois.',
+                ),
+              FoodGoalFields(
+                draft: _food,
+                enabled: enabled && _foodEnabled && foodVersion != null,
+                weight: _number(_weight.text),
+                height: _number(_height.text),
+                createSuggestionStore: store.createSuggestionStore,
+                onChanged: () => setState(() => _localError = null),
+                onPickDate: _pickFoodDate,
               ),
-            if (enabled) ...[
-              if (reducedMotion)
-                goal.advanced
-                    ? _goalAdvancedOptions(goal)
-                    : const SizedBox.shrink()
-              else
-                AnimatedSize(
-                  duration: AppMotion.standard,
-                  alignment: Alignment.topCenter,
-                  child: goal.advanced
-                      ? _goalAdvancedOptions(goal)
-                      : const SizedBox.shrink(),
+              if (_food.dirty &&
+                  foodVersion != null &&
+                  foodVersion != _food.version)
+                TextButton(
+                  onPressed: enabled
+                      ? () => setState(() {
+                          _food.version = foodVersion;
+                          _localError = null;
+                        })
+                      : null,
+                  child: const Text('Revisei meu rascunho com a versão atual'),
                 ),
             ],
-          ],
+          ),
         ),
-      ),
+        if (store.uncertain) ...[
+          const SizedBox(height: AppSpacing.lg),
+          OutlinedButton.icon(
+            onPressed: enabled ? _load : null,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Consultar configuração atual'),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'Você poderá ajustar essas metas no Perfil futuramente.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
     );
   }
 
-  Widget _goalOptionsButton(
-    GoalDraft goal,
-    Color accent,
-    ThemeData theme,
-    bool compact,
-  ) => compact
-      ? IconButton(
-          tooltip: goal.advanced ? 'Ocultar opções' : 'Mais opções',
-          onPressed: () => setState(() => goal.advanced = !goal.advanced),
-          icon: Icon(
-            goal.advanced ? Icons.expand_less_rounded : Icons.tune_rounded,
-            color: accent,
-            size: 20,
-          ),
-        )
-      : Tooltip(
-          message: goal.advanced ? 'Ocultar opções' : 'Mais opções',
-          child: TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: accent,
-              minimumSize: const Size(0, minimumTouchTarget),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              textStyle: theme.textTheme.labelSmall,
-            ),
-            onPressed: () => setState(() => goal.advanced = !goal.advanced),
-            icon: Icon(
-              goal.advanced ? Icons.expand_less_rounded : Icons.tune_rounded,
-              size: 16,
-            ),
-            label: const Text('Mais opções'),
-          ),
-        );
-
-  double _textWidth(String text, TextStyle style) =>
-      editorTextWidth(context, text, style);
-
-  Widget _goalAdvancedOptions(GoalDraft goal) => GoalAdvancedControls(
-    goal: goal,
-    onChanged: () => setState(() {}),
-    onPickDate: (end) => _pickDate(goal, end: end),
-  );
+  Future<void> _pickFoodDate() async {
+    final today = goalsToday();
+    final initial = _food.start.isBefore(today) ? today : _food.start;
+    final value = await showDatePicker(
+      context: context,
+      firstDate: today,
+      initialDate: initial,
+      lastDate: DateTime(initial.year + 10, 12, 31),
+    );
+    if (value != null && mounted) {
+      setState(() {
+        _food.start = value;
+        _food.dirty = true;
+      });
+    }
+  }
 
   Future<void> _pickDate(GoalDraft goal, {required bool end}) async {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = goalsToday();
     final first = end && goal.start.isAfter(today) ? goal.start : today;
     final selected = await showDatePicker(
       context: context,
-      initialDate: end ? (goal.end ?? first) : goal.start,
+      initialDate: end
+          ? (goal.end == null || goal.end!.isBefore(first) ? first : goal.end!)
+          : (goal.start.isBefore(today) ? today : goal.start),
       firstDate: end ? first : today,
       lastDate: today.add(const Duration(days: 3650)),
     );
@@ -794,7 +741,4 @@ class _OnboardingPageState extends State<OnboardingPage> {
       }
     });
   }
-
-  static String _date(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 }

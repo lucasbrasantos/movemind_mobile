@@ -74,7 +74,7 @@ class _PrioritiesEditorPageState extends State<PrioritiesEditorPage> {
     return ProfileEditorFrame(
       title: 'Prioridades',
       introduction:
-          'Escolha os hábitos em destaque na Home. Você pode selecionar água, sono, ambos ou nenhum.',
+          'Escolha o que deseja acompanhar primeiro: água, sono e alimentação. Suas preferências não ocultam os demais resumos da Home.',
       icon: Icons.tune_rounded,
       accent: theme.colorScheme.primary,
       loading: !ready && store.status != ProfileStatus.error,

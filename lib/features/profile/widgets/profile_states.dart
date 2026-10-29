@@ -102,11 +102,15 @@ class ProfileUpdateWarning extends StatelessWidget {
   const ProfileUpdateWarning({
     required this.message,
     required this.onRetry,
+    this.retryKey = const Key('profile.refresh.saved'),
+    this.updating = false,
     super.key,
   });
 
   final String message;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
+  final Key retryKey;
+  final bool updating;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -118,9 +122,9 @@ class ProfileUpdateWarning extends StatelessWidget {
           Text(message),
           const SizedBox(height: AppSpacing.md),
           OutlinedButton(
-            key: const Key('profile.refresh.saved'),
+            key: retryKey,
             onPressed: onRetry,
-            child: const Text('Atualizar dados'),
+            child: Text(updating ? 'Atualizando…' : 'Atualizar dados'),
           ),
         ],
       ),

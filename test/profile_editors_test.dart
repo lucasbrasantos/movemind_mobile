@@ -153,7 +153,10 @@ Future<ProfileStore> _pumpEditor(
 }
 
 Finder _healthField(String label) => find.byWidgetPredicate(
-  (widget) => widget is TextField && widget.decoration?.labelText == label,
+  (widget) =>
+      widget is TextField &&
+      (widget.decoration?.labelText == label ||
+          widget.key == ValueKey('health.$label')),
 );
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
@@ -488,6 +491,7 @@ void main() {
         const GoalsEditorPage(initialHabit: 'agua'),
         api: api,
       );
+      await _tap(tester, find.text('Período e vigência'));
       expect(find.text('Início: 02/01/2025'), findsWidgets);
       final value = find.descendant(
         of: find.byKey(const Key('goal.value.agua')),
@@ -496,12 +500,12 @@ void main() {
       await tester.ensureVisible(value);
       await tester.enterText(value, '17500');
       await _tap(tester, find.byKey(const Key('profile.editor.save')));
-      expect(
-        find.textContaining('Escolha uma nova data de início'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('nova data de início'), findsOneWidget);
       expect(api.writes, isEmpty);
-      await _tap(tester, find.byKey(const Key('profile.goals.start.today')));
+      await _tap(
+        tester,
+        find.byKey(const Key('profile.goals.start.today.agua')),
+      );
       await _tap(tester, find.byKey(const Key('profile.editor.save')));
       expect(api.writes.single.url.path, '/api/v1/me/metas/agua');
       final input = jsonDecode(api.writes.single.body) as Map;
@@ -557,46 +561,49 @@ void main() {
     expect(jsonEncode(api.goals['sono']), originalSleep);
   });
 
-  testWidgets('changing habit prompts discard and cancel never saves a goal', (
-    tester,
-  ) async {
-    final api = _ProfileApi();
-    await _pumpEditor(tester, const GoalsEditorPage(), api: api);
-    final waterValue = find.descendant(
-      of: find.byKey(const Key('goal.value.agua')),
-      matching: find.byType(TextField),
-    );
-    await tester.ensureVisible(waterValue);
-    await tester.enterText(waterValue, '3');
-    await _tap(tester, find.byKey(const Key('profile.goals.habit.sono')));
-    await _tap(tester, find.text('Continuar editando'));
-    expect(find.byKey(const Key('goal.value.agua')), findsOneWidget);
-    expect(tester.widget<TextField>(waterValue).controller!.text, '3');
-    await _tap(tester, find.byKey(const Key('profile.goals.habit.sono')));
-    await _tap(tester, find.text('Descartar'));
-    expect(find.byKey(const Key('goal.value.sono')), findsOneWidget);
-    await _tap(tester, find.text('Cancelar'));
-    expect(api.writes, isEmpty);
-    expect(find.byType(GoalsEditorPage), findsNothing);
-  });
+  testWidgets(
+    'switching cards preserves drafts and leaving asks before discarding',
+    (tester) async {
+      final api = _ProfileApi();
+      await _pumpEditor(tester, const GoalsEditorPage(), api: api);
+      final waterValue = find.descendant(
+        of: find.byKey(const Key('goal.value.agua')),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(waterValue);
+      await tester.enterText(waterValue, '3');
+      await _tap(tester, find.byKey(const Key('goals.expand.sono')));
+      expect(find.byKey(const Key('goal.value.sono')), findsOneWidget);
+      expect(find.text('Descartar alterações?'), findsNothing);
+      await _tap(tester, find.byKey(const Key('goals.expand.agua')));
+      expect(tester.widget<TextField>(waterValue).controller!.text, '3');
+      await _tap(tester, find.text('Cancelar'));
+      await _tap(tester, find.text('Continuar editando'));
+      expect(tester.widget<TextField>(waterValue).controller!.text, '3');
+      await _tap(tester, find.text('Cancelar'));
+      await _tap(tester, find.text('Descartar'));
+      expect(api.writes, isEmpty);
+      expect(find.byType(GoalsEditorPage), findsNothing);
+    },
+  );
 
   testWidgets(
-    'absent goal has an unsaved zero draft and invalid value does not write',
+    'new goal starts with an editable preset and invalid value never writes',
     (tester) async {
       final api = _ProfileApi()
         ..goals = profileGoalsPayload(waterExists: false);
       await _pumpEditor(tester, const GoalsEditorPage(), api: api);
-      expect(find.text('Nenhuma meta vigente de água.'), findsOneWidget);
-      await _tap(tester, find.byKey(const Key('profile.editor.save')));
-      expect(
-        find.textContaining('Confira o valor da meta e as datas'),
-        findsOneWidget,
-      );
-      expect(api.writes, isEmpty);
       final value = find.descendant(
         of: find.byKey(const Key('goal.value.agua')),
         matching: find.byType(TextField),
       );
+      expect(tester.widget<TextField>(value).controller!.text, '2,0');
+      expect(api.writes, isEmpty);
+      await tester.ensureVisible(value);
+      await tester.enterText(value, '0');
+      await _tap(tester, find.byKey(const Key('profile.editor.save')));
+      expect(find.textContaining('Confira o valor'), findsOneWidget);
+      expect(api.writes, isEmpty);
       await tester.ensureVisible(value);
       await tester.enterText(value, '2,5');
       await _tap(tester, find.byKey(const Key('profile.editor.save')));
@@ -604,7 +611,6 @@ void main() {
       expect((jsonDecode(api.writes.single.body) as Map)['valorAlvo'], 2.5);
     },
   );
-
   for (final (name, editor) in const [
     ('health-editor', HealthEditorPage()),
     ('priorities-editor', PrioritiesEditorPage()),

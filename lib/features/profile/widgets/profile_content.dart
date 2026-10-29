@@ -57,8 +57,7 @@ class ProfileIdentity extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    final accent =
-        theme.extension<AppFeatureColors>()?.water ?? scheme.tertiary;
+    final accent = scheme.tertiary;
     final name = user.displayName.trim();
     return TonalCard(
       key: const Key('profile.identity'),
@@ -142,8 +141,7 @@ class ProfileHealthStatus extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    final accent =
-        theme.extension<AppFeatureColors>()?.water ?? scheme.tertiary;
+    final accent = scheme.tertiary;
     return TonalCard(
       key: const Key('profile.health.status'),
       onTap: onHealth,
@@ -246,6 +244,8 @@ class ProfileGoalsOverview extends StatelessWidget {
             );
           },
         ),
+        const SizedBox(height: AppSpacing.md),
+        _NutritionGoalsCard(goals: goals, onTap: () => onGoals('alimentacao')),
         if (goals.scheduled.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
           Semantics(
@@ -259,6 +259,65 @@ class ProfileGoalsOverview extends StatelessWidget {
           ],
         ],
       ],
+    );
+  }
+}
+
+class _NutritionGoalsCard extends StatelessWidget {
+  const _NutritionGoalsCard({required this.goals, required this.onTap});
+  final ProfileGoals goals;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.extension<AppFeatureColors>()!.meal;
+    final current = goals.nutrition?.current;
+    final scheduled = goals.nutrition?.scheduled;
+    return TonalCard(
+      key: const Key('profile.goal.alimentacao'),
+      accent: accent,
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TonalIcon(icon: Icons.restaurant_outlined, color: accent),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Metas de alimentação',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  current?.hasTargets == true
+                      ? '${current!.targetCount} ${current.targetCount == 1 ? 'alvo diário definido' : 'alvos diários definidos'}'
+                      : 'Calorias e nutrientes · opcionais',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (scheduled != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Agendamento para ${ProfileFormat.date(scheduled.start)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  current?.hasTargets == true
+                      ? 'Ajustar metas'
+                      : 'Definir metas',
+                  style: theme.textTheme.labelLarge?.copyWith(color: accent),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          const Icon(Icons.chevron_right_rounded, size: 20),
+        ],
+      ),
     );
   }
 }
@@ -457,7 +516,7 @@ class ProfileAdjustments extends StatelessWidget {
               _AdjustmentRow(
                 label: 'Prioridades',
                 icon: Icons.flag_outlined,
-                color: colors?.water ?? scheme.tertiary,
+                color: scheme.tertiary,
                 onTap: onPriorities,
                 action: 'priorities',
               ),

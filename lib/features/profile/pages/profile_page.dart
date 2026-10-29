@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/theme/app_tokens.dart';
+import '../providers/nutrition_goals_store.dart';
 import '../providers/profile_store.dart';
 import '../widgets/profile_content.dart';
 import '../widgets/profile_states.dart';
@@ -55,6 +56,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
     final store = context.watch<ProfileStore>();
+    final nutrition = context.watch<NutritionGoalsStore?>();
     final data = store.data;
     final horizontalPadding = MediaQuery.sizeOf(context).width < 380
         ? AppSpacing.lg
@@ -76,7 +78,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   horizontalPadding,
                   AppSpacing.md,
                   horizontalPadding,
-                  AppSpacing.xl,
+                  AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,6 +103,28 @@ class _ProfilePageState extends State<ProfilePage> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xl),
+                    if (nutrition != null &&
+                        nutrition.refreshWarning != null) ...[
+                      ProfileUpdateWarning(
+                        key: const Key('profile.nutrition.pending'),
+                        retryKey: const Key('profile.nutrition.refresh.saved'),
+                        message: [
+                          nutrition.refreshWarning!,
+                          if (nutrition.error != null) nutrition.error!,
+                        ].join(' '),
+                        updating:
+                            nutrition.loading ||
+                            nutrition.saving ||
+                            nutrition.updating,
+                        onRetry:
+                            nutrition.loading ||
+                                nutrition.saving ||
+                                nutrition.updating
+                            ? null
+                            : () => unawaited(nutrition.retryUpdates()),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
                     if (data == null)
                       store.errorMessage == null
                           ? const ProfileLoading()

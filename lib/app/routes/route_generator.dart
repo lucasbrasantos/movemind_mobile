@@ -25,8 +25,10 @@ import '../../features/startup/pages/session_recovery_page.dart';
 import '../../features/profile/pages/health_editor_page.dart';
 import '../../features/profile/pages/priorities_editor_page.dart';
 import '../../features/profile/pages/goals_editor_page.dart';
+import '../../features/profile/pages/food_goals_editor_page.dart';
 import '../../features/profile/pages/settings_page.dart';
 import '../../features/records/models/record_review_request.dart';
+import '../../features/records/models/record_models.dart';
 import '../../features/records/pages/records_page.dart';
 import '../../features/sleep/models/sleep_record.dart';
 import '../../features/sleep/pages/sleep_editor_page.dart';
@@ -76,61 +78,72 @@ class RouteGenerator {
     _ => const AuthFlowPage(),
   };
 
-  static Widget _authenticatedPage(RouteSettings settings) =>
-      switch (settings.name) {
-        AppRoutes.mealEntry => const MealRegisterPage(),
-        AppRoutes.mealCamera => ChangeNotifierProvider(
-          create: (context) => MealCameraStore(
-            service: context.read<MealCameraService>(),
-            auth: context.read<AuthStore>(),
-            picker: context.read<MealPhotoPicker>(),
-          ),
-          child: const MealCameraPage(),
-        ),
-        AppRoutes.mealAnalysis => const MealProcessingPage(),
-        AppRoutes.mealReview => const MealReviewPage(),
-        AppRoutes.mealCatalog => MealCatalogPage(
-          replacing: settings.arguments is String
-              ? settings.arguments as String
-              : null,
-        ),
-        AppRoutes.mealManual => MealManualPage(
-          replacing: settings.arguments is String
-              ? settings.arguments as String
-              : null,
-        ),
-        AppRoutes.mealDetail when settings.arguments is int => MealDetailPage(
-          id: settings.arguments as int,
-        ),
-        AppRoutes.mealPreviewEntry when AppConfig.mealsPreviewEnabled =>
-          const MealEntryPage(),
-        AppRoutes.mealPreviewAnalysis when AppConfig.mealsPreviewEnabled =>
-          const MealAnalysisPage(),
-        AppRoutes.profile => const AppShell(startOnProfile: true),
-        AppRoutes.settings => const SettingsPage(),
-        AppRoutes.accessMethods => const AccessMethodsPage(),
-        AppRoutes.waterEditor => WaterEditorPage(
-          record: settings.arguments is WaterRecord
-              ? settings.arguments as WaterRecord
-              : null,
-        ),
-        AppRoutes.sleepEditor => SleepEditorPage(
-          record: settings.arguments is SleepRecord
-              ? settings.arguments as SleepRecord
-              : null,
-        ),
-        AppRoutes.recordsReview
-            when settings.arguments is RecordReviewRequest =>
-          RecordsReviewPage(request: settings.arguments as RecordReviewRequest),
-        AppRoutes.healthEditor => const HealthEditorPage(),
-        AppRoutes.prioritiesEditor => const PrioritiesEditorPage(),
-        AppRoutes.goalsEditor => GoalsEditorPage(
-          initialHabit: settings.arguments is String
-              ? settings.arguments as String
-              : null,
-        ),
-        AppRoutes.debugPreview when AppConfig.debugScreensEnabled =>
-          const DebugScreenPreviewPage(),
-        _ => const AppShell(),
-      };
+  static Widget _authenticatedPage(
+    RouteSettings settings,
+  ) => switch (settings.name) {
+    AppRoutes.mealEntry => const MealRegisterPage(),
+    AppRoutes.mealCamera => ChangeNotifierProvider(
+      create: (context) => MealCameraStore(
+        service: context.read<MealCameraService>(),
+        auth: context.read<AuthStore>(),
+        picker: context.read<MealPhotoPicker>(),
+      ),
+      child: const MealCameraPage(),
+    ),
+    AppRoutes.mealAnalysis => const MealProcessingPage(),
+    AppRoutes.mealReview => const MealReviewPage(),
+    AppRoutes.mealCatalog => MealCatalogPage(
+      replacing: settings.arguments is String
+          ? settings.arguments as String
+          : null,
+    ),
+    AppRoutes.mealManual => MealManualPage(
+      replacing: settings.arguments is String
+          ? settings.arguments as String
+          : null,
+    ),
+    AppRoutes.mealDetail when settings.arguments is int => MealDetailPage(
+      id: settings.arguments as int,
+    ),
+    AppRoutes.mealPreviewEntry when AppConfig.mealsPreviewEnabled =>
+      const MealEntryPage(),
+    AppRoutes.mealPreviewAnalysis when AppConfig.mealsPreviewEnabled =>
+      const MealAnalysisPage(),
+    AppRoutes.profile => const AppShell(startOnProfile: true),
+    AppRoutes.settings => const SettingsPage(),
+    AppRoutes.accessMethods => const AccessMethodsPage(),
+    AppRoutes.waterEditor => WaterEditorPage(
+      record: settings.arguments is WaterRecord
+          ? settings.arguments as WaterRecord
+          : null,
+    ),
+    AppRoutes.sleepEditor => SleepEditorPage(
+      record: settings.arguments is SleepRecord
+          ? settings.arguments as SleepRecord
+          : null,
+    ),
+    AppRoutes.recordsReview when settings.arguments is RecordReviewRequest =>
+      RecordsReviewPage(request: settings.arguments as RecordReviewRequest),
+    AppRoutes.waterRecords => _records(RecordHabit.water, settings.arguments),
+    AppRoutes.sleepRecords => _records(RecordHabit.sleep, settings.arguments),
+    AppRoutes.mealRecords => _records(RecordHabit.meal, settings.arguments),
+    AppRoutes.healthEditor => const HealthEditorPage(),
+    AppRoutes.prioritiesEditor => const PrioritiesEditorPage(),
+    AppRoutes.goalsEditor when settings.arguments == 'alimentacao' =>
+      const FoodGoalsEditorPage(),
+    AppRoutes.goalsEditor => GoalsEditorPage(
+      initialHabit: settings.arguments is String
+          ? settings.arguments as String
+          : null,
+    ),
+    AppRoutes.debugPreview when AppConfig.debugScreensEnabled =>
+      const DebugScreenPreviewPage(),
+    _ => const AppShell(),
+  };
+  static Widget _records(RecordHabit habit, Object? args) => RecordsModulePage(
+    habit: habit,
+    reviewDate: args is RecordReviewRequest && args.habit == habit
+        ? args.date
+        : null,
+  );
 }

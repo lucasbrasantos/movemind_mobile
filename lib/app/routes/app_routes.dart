@@ -15,6 +15,9 @@ class AppRoutes {
   static const String waterEditor = '/records/water';
   static const String sleepEditor = '/records/sleep';
   static const String recordsReview = '/records/review';
+  static const String waterRecords = '/records/water/history';
+  static const String sleepRecords = '/records/sleep/history';
+  static const String mealRecords = '/records/meals/history';
   static const String mealEntry = '/records/meals';
   static const String mealAnalysis = '/records/meals/analysis';
   static const String mealCamera = '/records/meals/camera';

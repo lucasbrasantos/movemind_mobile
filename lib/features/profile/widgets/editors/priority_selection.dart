@@ -26,6 +26,12 @@ class PrioritySelection extends StatelessWidget {
             Icons.water_drop_outlined,
           ),
           ('sono', 'Sono', 'Descanso e recuperação', Icons.nightlight_outlined),
+          (
+            'alimentacao',
+            'Alimentação',
+            'Nutrição no seu ritmo',
+            Icons.restaurant_outlined,
+          ),
         ]) ...[
           _card(
             context,
