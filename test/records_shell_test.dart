@@ -13,6 +13,9 @@ import 'package:movemind/features/auth/pages/session_expired_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/providers/home_store.dart';
 import 'package:movemind/features/meals/pages/meal_register_page.dart';
+import 'package:movemind/features/meals/pages/meal_detail_page.dart';
+import 'package:movemind/features/meals/models/nutrition_models.dart';
+import 'package:movemind/features/meals/providers/meal_store.dart';
 import 'package:movemind/features/profile/pages/profile_page.dart';
 import 'package:movemind/features/records/models/record_models.dart';
 import 'package:movemind/features/records/pages/records_page.dart';
@@ -35,6 +38,7 @@ Future<
     RecordTestApi api,
     List<http.Request> homeReads,
     MealTestRig? meals,
+    MealStore realMeals,
   })
 >
 _pumpShell(
@@ -86,9 +90,11 @@ _pumpShell(
     },
   );
   final profile = buildProfileStore(auth);
+  final realMeals = buildRealMealStore(auth);
   final records = buildRecordsStore(
     auth,
     handler: handler ?? api.handle,
+    meals: realMeals.service,
     timeout: timeout,
     refreshHome: () async {
       await home.refresh(force: true);
@@ -117,7 +123,7 @@ _pumpShell(
         child: AppProviders(
           appProvider: app,
           authStore: auth,
-        realMealStore: buildRealMealStore(auth),
+          realMealStore: realMeals,
           homeStore: home,
           profileStore: profile,
           recordsStore: records,
@@ -136,12 +142,13 @@ _pumpShell(
     api: api,
     homeReads: homeReads,
     meals: meals,
+    realMeals: realMeals,
   );
 }
 
 Future<void> _registerWater(WidgetTester tester) async {
   await tapRecord(tester, find.byKey(const Key('home.nav.Registrar')));
-  await tapRecord(tester, find.byKey(const Key('register.quick.water')));
+  await tapRecord(tester, find.byKey(const Key('register.radial.water')));
 }
 
 void main() {
@@ -161,7 +168,7 @@ void main() {
           await tapRecord(tester, find.byKey(Key('home.nav.$origin')));
         }
         await tapRecord(tester, find.byKey(const Key('home.nav.Registrar')));
-        await tapRecord(tester, find.byKey(const Key('register.quick.meal')));
+        await tapRecord(tester, find.byKey(const Key('register.radial.meal')));
         expect(find.byType(QuickRecordSheet), findsNothing);
         expect(find.byType(MealRegisterPage), findsOneWidget);
         expect(find.byType(AppNavigation), findsNothing);
@@ -189,9 +196,12 @@ void main() {
   ) async {
     await _pumpShell(tester);
     await tapRecord(tester, find.byKey(const Key('home.nav.Registrar')));
-    await tapRecord(tester, find.byKey(const Key('register.quick.meal')));
+    await tapRecord(tester, find.byKey(const Key('register.radial.meal')));
     expect(find.byType(MealRegisterPage), findsOneWidget);
-    expect(find.text('Prévia · análise simulada, sem registrar refeições'), findsNothing);
+    expect(
+      find.text('Prévia · análise simulada, sem registrar refeições'),
+      findsNothing,
+    );
   });
   testWidgets(
     'records is lazy and preserves filter, scroll and originating tab through registration',
@@ -201,23 +211,45 @@ void main() {
       final state = await _pumpShell(tester, api: api);
       expect(api.reads, isEmpty);
       await tapRecord(tester, find.byKey(const Key('home.nav.Registros')));
+      expect(api.reads, isEmpty); // The hub does not fetch any domain history.
+      for (final domain in ['water', 'sleep', 'meal']) {
+        expect(find.byKey(Key('records.module.$domain')), findsOneWidget);
+      }
+      await tapRecord(tester, find.byKey(const Key('records.module.water')));
+      expect(find.byType(AppNavigation), findsNothing);
       await tapRecord(tester, find.byKey(const Key('records.filter.week')));
       await tester.drag(
         find.byKey(const Key('records.scroll.water')),
         const Offset(0, -400),
       );
       await tester.pumpAndSettle();
-      final scroll = tester
+      final offset = tester
           .widget<CustomScrollView>(
             find.byKey(const Key('records.scroll.water')),
           )
-          .controller!;
-      final offset = scroll.offset;
+          .controller!
+          .offset;
       final reads = api.reads.length;
-      await _registerWater(tester);
-      expect(find.byType(QuickRecordSheet), findsNothing);
+      await tapRecord(tester, find.byKey(const Key('module.register')));
       expect(find.byType(WaterEditorPage), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordsModulePage), findsOneWidget);
       expect(find.byType(AppNavigation), findsNothing);
+      expect(
+        tester
+            .widget<CustomScrollView>(
+              find.byKey(const Key('records.scroll.water')),
+            )
+            .controller!
+            .offset,
+        offset,
+      );
+      expect(
+        state.records.feed(RecordHabit.water).range.start,
+        DateTime.utc(2026, 9, 26),
+      );
+      expect(api.reads.length, reads + 1); // Independent editor summary.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(
@@ -226,16 +258,21 @@ void main() {
             .recordsSelected,
         isTrue,
       );
-      expect(scroll.offset, offset);
-      expect(
-        state.records.feed(RecordHabit.water).range.start,
-        DateTime.utc(2026, 9, 26),
-      );
-      expect(api.reads.length, reads + 1); // The independent Water summary GET.
       await tapRecord(tester, find.byKey(const Key('home.nav.Perfil')));
       await tapRecord(tester, find.byKey(const Key('home.nav.Registros')));
-      expect(scroll.offset, offset);
+      await tapRecord(tester, find.byKey(const Key('records.module.water')));
+      expect(
+        tester
+            .widget<CustomScrollView>(
+              find.byKey(const Key('records.scroll.water')),
+            )
+            .controller!
+            .offset,
+        offset,
+      );
       expect(api.reads.length, reads + 1);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(
@@ -246,6 +283,79 @@ void main() {
       );
     },
   );
+  testWidgets(
+    'Home day review leaves remembered module filter intact and returns to Home',
+    (tester) async {
+      final state = await _pumpShell(tester);
+      await tapRecord(tester, find.byKey(const Key('home.nav.Registros')));
+      await tapRecord(tester, find.byKey(const Key('records.module.water')));
+      await tapRecord(tester, find.byKey(const Key('records.filter.week')));
+      final range = state.records.feed(RecordHabit.water).range;
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tapRecord(tester, find.byKey(const Key('home.nav.Hoje')));
+      await tapRecord(tester, find.byKey(const Key('home.water.review')));
+      expect(
+        tester
+            .widget<RecordsModulePage>(find.byType(RecordsModulePage))
+            .reviewDate,
+        DateTime.utc(2026, 10, 2),
+      );
+      expect(
+        identical(state.records.feed(RecordHabit.water).range, range),
+        isTrue,
+      );
+      await tapRecord(tester, find.byKey(const Key('module.register')));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordsModulePage), findsOneWidget);
+      expect(find.byType(AppNavigation), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AppNavigation>(find.byType(AppNavigation))
+            .recordsSelected,
+        isFalse,
+      );
+      expect(
+        identical(state.records.feed(RecordHabit.water).range, range),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'food module uses production providers, opens detail and preserves its own filter',
+    (tester) async {
+      final state = await _pumpShell(tester);
+      final service = state.realMeals.service as FakeNutritionService;
+      service.saved = MealNutrition({
+        ...mealTestPayload(),
+        'dataHoraRegistro': '2026-10-02T12:15:00',
+      });
+      await tapRecord(tester, find.byKey(const Key('home.nav.Registros')));
+      await tapRecord(tester, find.byKey(const Key('records.module.meal')));
+      expect(find.byKey(const Key('module.meal.card')), findsOneWidget);
+      expect(state.records.feed(RecordHabit.meal).totalItems, 1);
+      expect(find.text('Resumo parcial'), findsWidgets);
+      await tapRecord(tester, find.byKey(const Key('records.filter.week')));
+      expect(find.byKey(const Key('module.meal.card')), findsNothing);
+      await tapRecord(tester, find.text('Ver refeição'));
+      expect(find.byType(MealDetailPage), findsOneWidget);
+      expect(find.byType(AppNavigation), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(state.records.feed(RecordHabit.meal).rollingDays, 7);
+      expect(state.records.feed(RecordHabit.water).rollingDays, 1);
+      await state.auth.logout();
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.byType(RecordsModulePage), findsNothing);
+      expect(state.records.feed(RecordHabit.meal).items, isEmpty);
+    },
+  );
+
   testWidgets(
     'registration from Profile returns to Profile without changing tab selection',
     (tester) async {
@@ -258,7 +368,7 @@ void main() {
             .profileSelected,
         isTrue,
       );
-      await tapRecord(tester, find.byKey(const Key('register.quick.sleep')));
+      await tapRecord(tester, find.byKey(const Key('register.radial.sleep')));
       expect(find.byType(SleepEditorPage), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -416,7 +526,7 @@ void main() {
         'quick-register-${brightness.name}-full.png',
         expandScroll: false,
       );
-      await tapRecord(tester, find.byTooltip('Fechar'));
+      await tapRecord(tester, find.byKey(const Key('register.radial.close')));
       await tapRecord(tester, find.byKey(const Key('home.nav.Registros')));
       await captureRecordFull(
         tester,

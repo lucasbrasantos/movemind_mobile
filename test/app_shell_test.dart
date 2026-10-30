@@ -1,3 +1,4 @@
+import 'package:movemind/app/shell/register_radial_menu.dart';
 import 'meal_real_test_helpers.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -21,6 +22,9 @@ import 'package:movemind/features/profile/pages/priorities_editor_page.dart';
 import 'package:movemind/features/profile/pages/profile_page.dart';
 import 'package:movemind/features/profile/pages/settings_page.dart';
 import 'package:movemind/features/profile/providers/profile_store.dart';
+import 'package:movemind/features/records/pages/records_page.dart';
+import 'package:movemind/features/records/widgets/quick_record_sheet.dart';
+import 'package:movemind/shared/widgets/app_feedback.dart';
 
 import 'profile_test_helpers.dart';
 import 'test_helpers.dart';
@@ -163,6 +167,72 @@ void main() {
     ),
   );
 
+  testWidgets('raised Registrar opens radial menu from above the glass panel', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    final target = tester.getRect(find.byKey(const Key('home.nav.Registrar')));
+    final glass = tester.getRect(find.byKey(const Key('app.navigation.glass')));
+    expect(target.top, lessThan(glass.top));
+    await tester.tapAt(target.topCenter + const Offset(0, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterRadialMenu), findsOneWidget);
+  });
+
+  testWidgets(
+    'radial closes by center, outside and Android back; Others opens grouped sheet',
+    (tester) async {
+      await _pumpShell(tester);
+      Future<void> open() async {
+        await _tap(tester, find.byKey(const Key('home.nav.Registrar')));
+        expect(find.byType(RegisterRadialMenu), findsOneWidget);
+      }
+
+      await open();
+      await _tap(tester, find.byKey(const Key('register.radial.close')));
+      expect(find.byType(RegisterRadialMenu), findsNothing);
+      await open();
+      await tester.tapAt(const Offset(12, 180));
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterRadialMenu), findsNothing);
+      await open();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterRadialMenu), findsNothing);
+      await open();
+      await _tap(tester, find.byKey(const Key('register.radial.more')));
+      expect(find.byType(RegisterRadialMenu), findsNothing);
+      expect(find.byType(QuickRecordSheet), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('register.quick.activity')));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(AppShell), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'last Profile action and feedback stay above the glass navigation',
+    (tester) async {
+      await _pumpShell(tester);
+      await _profile(tester);
+      final scroll = _scroll(tester, 'profile.scroll');
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final navigation = tester.getRect(
+        find.byKey(const Key('app.navigation.bounds')),
+      );
+      final lastAction = tester.getRect(
+        find.byKey(const Key('profile.adjust.settings')),
+      );
+      expect(lastAction.bottom, lessThan(navigation.top));
+      final context = tester.element(find.byType(ProfilePage));
+      AppFeedback.show(context, 'Alteração salva.');
+      await tester.pumpAndSettle();
+      final feedback = tester.getRect(find.byType(SnackBar));
+      expect(feedback.bottom, lessThanOrEqualTo(navigation.top));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Profile is lazy and real tabs retain their semantic selection', (
     tester,
   ) async {
@@ -275,10 +345,9 @@ void main() {
       expect(find.byType(ProfilePage), findsOneWidget);
       expect(result.profile.data?.priorities, {'sono'});
       expect(result.api.homeRequests.length, greaterThan(homeReadsBefore));
-      expect(
-        result.home.priorities?.habits.map((habit) => habit.apiType),
-        ['sono'],
-      );
+      expect(result.home.priorities?.habits.map((habit) => habit.apiType), [
+        'sono',
+      ]);
       expect(result.home.data?.water?.consumedMl, 1690);
       expect(result.home.data?.sleep, isNotNull);
       final writes = result.api.profileRequests
@@ -313,10 +382,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(result.api.priorities, ['sono']);
       expect(result.home.status, HomeStatus.ready);
-      expect(
-        result.home.priorities?.habits.map((habit) => habit.apiType),
-        ['sono'],
-      );
+      expect(result.home.priorities?.habits.map((habit) => habit.apiType), [
+        'sono',
+      ]);
       expect(result.home.data?.water?.consumedMl, 1690);
       expect(find.byType(PrioritiesEditorPage), findsNothing);
       result.api.holdHomePriorities!.complete();
@@ -325,10 +393,9 @@ void main() {
       expect(result.profile.data?.priorities, {'sono'});
       // A leitura antiga trazia Água/Sono como prioridades. Sua resposta não
       // pode desfazer a preferência salva; os resumos continuam visíveis.
-      expect(
-        result.home.priorities?.habits.map((habit) => habit.apiType),
-        ['sono'],
-      );
+      expect(result.home.priorities?.habits.map((habit) => habit.apiType), [
+        'sono',
+      ]);
       expect(result.home.data?.water?.consumedMl, 1690);
       expect(result.home.data?.sleep, isNotNull);
       expect(find.byType(PrioritiesEditorPage), findsNothing);
@@ -483,7 +550,7 @@ void main() {
   );
 
   testWidgets(
-    'protected Profile routes cannot bypass an unauthenticated session',
+    'protected Profile and module routes cannot bypass an unauthenticated session',
     (tester) async {
       final result = await _pumpShell(tester, authenticated: false);
       for (final route in [
@@ -492,6 +559,9 @@ void main() {
         AppRoutes.healthEditor,
         AppRoutes.prioritiesEditor,
         AppRoutes.goalsEditor,
+        AppRoutes.waterRecords,
+        AppRoutes.sleepRecords,
+        AppRoutes.mealRecords,
       ]) {
         final context = tester.element(find.byType(LoginPage).last);
         unawaited(Navigator.of(context).pushNamed(route));
@@ -503,6 +573,7 @@ void main() {
         expect(find.byType(HealthEditorPage), findsNothing);
         expect(find.byType(PrioritiesEditorPage), findsNothing);
         expect(find.byType(GoalsEditorPage), findsNothing);
+        expect(find.byType(RecordsModulePage), findsNothing);
         await _back(tester);
       }
       expect(result.api.profileRequests, isEmpty);
