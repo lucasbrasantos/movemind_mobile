@@ -18,7 +18,8 @@ class AppTheme {
     vitalAccent: Color(0xFF187A47),
     waterAccent: Color(0xFF006B92),
     sleepAccent: Color(0xFF7543C0),
-    editorialAccent: Color(0xFF9A5600),
+    mealAccent: Color(0xFF9A5600),
+    editorialAccent: Color(0xFF9A009A),
     onPrimary: Color(0xFFFFFFFF),
     outline: Color(0xFF788CA3),
     decorativeOutline: Color(0xFFCBD8E6),
@@ -33,7 +34,8 @@ class AppTheme {
     vitalAccent: Color(0xFF66E48C),
     waterAccent: Color(0xFF25C9F5),
     sleepAccent: Color(0xFFBB91FF),
-    editorialAccent: Color(0xFFFFB45B),
+    mealAccent: Color(0xFFFFB45B),
+    editorialAccent: Color(0xFFFF5BE9),
     onPrimary: Color(0xFF003362),
     outline: Color(0xFF627DA5),
     decorativeOutline: Color(0xFF354868),
@@ -121,7 +123,7 @@ class AppTheme {
           water: palette.waterAccent,
           sleep: palette.sleepAccent,
           editorial: palette.editorialAccent,
-          meal: palette.editorialAccent,
+          meal: palette.mealAccent,
           protein: brightness == Brightness.light
               ? const Color(0xFF14733E)
               : palette.vitalAccent,
@@ -225,6 +227,7 @@ class _Palette {
     required this.vitalAccent,
     required this.waterAccent,
     required this.sleepAccent,
+    required this.mealAccent,
     required this.editorialAccent,
     required this.onPrimary,
     required this.outline,
@@ -239,6 +242,7 @@ class _Palette {
   final Color vitalAccent;
   final Color waterAccent;
   final Color sleepAccent;
+  final Color mealAccent;
   final Color editorialAccent;
   final Color onPrimary;
   final Color outline;

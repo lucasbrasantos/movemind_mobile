@@ -30,16 +30,16 @@ class OnboardingWelcome extends StatelessWidget {
         color: colors.meal,
       ),
       _Feature(
-        icon: Icons.water_drop_rounded,
-        title: 'Água',
-        description: 'Quanto você bebeu e sua meta diária.',
-        color: colors.water,
-      ),
-      _Feature(
         icon: Icons.bedtime_rounded,
         title: 'Sono',
         description: 'Seu descanso e o histórico das noites.',
         color: colors.sleep,
+      ),
+      _Feature(
+        icon: Icons.water_drop_rounded,
+        title: 'Água',
+        description: 'Quanto você bebeu e sua meta diária.',
+        color: colors.water,
       ),
       _Feature(
         icon: Icons.auto_awesome_rounded,
@@ -140,10 +140,7 @@ class OnboardingWelcome extends StatelessWidget {
                                   alpha: .4,
                                 ),
                               ),
-                            _FeatureRow(
-                              feature: features[i],
-                              compact: compact,
-                            ),
+                            _FeatureRow(feature: features[i], compact: compact),
                           ],
                         ],
                       ),

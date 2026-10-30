@@ -62,6 +62,7 @@ class AppNavigationTheme extends ThemeExtension<AppNavigationTheme> {
 
 abstract final class AppNavigationMetrics {
   static const registerDiameter = 64.0;
+  // static const registerDiameter = 58.0;
   static const registerProjection = 20.0;
   static const iconDiameter = 48.0;
   static const labelSize = 12.0;

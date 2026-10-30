@@ -45,7 +45,7 @@ class AppNavigation extends StatelessWidget {
           ? FontWeight.bold
           : FontWeight.w600,
     );
-    const labels = ['Hoje', 'Registros', 'Registrar', 'Insights', 'Perfil'];
+    const labels = ['Hoje', 'Histórico', 'Registrar', 'Insights', 'Perfil'];
     const icons = [
       Icons.calendar_today_rounded,
       Icons.history_rounded,
@@ -101,6 +101,8 @@ class AppNavigation extends StatelessWidget {
             AppSpacing.sm +
             safeBottom;
 
+        print('AppNavigation: height=$height, showLabels=$showLabels');
+
         final panel = DecoratedBox(
           key: const Key('app.navigation.glass'),
           decoration: BoxDecoration(
@@ -145,7 +147,11 @@ class AppNavigation extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.sm,
+                  right: AppSpacing.sm,
+                  top: 6,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
