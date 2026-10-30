@@ -1,5 +1,9 @@
 # MoveMind — simplificação da Home e evolução visual do app
 
+> Registro histórico da primeira simplificação. A composição atual evoluiu na
+> [Etapa 2 — Home e módulos individuais](HOME-MODULES-IMPLEMENTATION-PLAN.md).
+
+
 Data: 22/10/2026. Status: Home implementada; análise estática, testes, ensaio
 Android profile e build Release concluídos. Validação manual no aparelho e
 aprovação visual conjunta pendentes. O restante do app segue em outras entregas.

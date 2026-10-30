@@ -1,7 +1,12 @@
 # Alimentação — fluxo real V2.1
 
-Etapa 2 implementada em Flutter, mantendo a prévia simulada separada. A API é a
+Etapa 2 do fluxo alimentar implementada em Flutter, mantendo a prévia simulada separada. A API é a
 fonte de verdade para identificação, correspondências e cálculos nutricionais.
+
+A Home V2 apresenta metas alimentares diárias opcionais e percentuais calculados
+no servidor. A configuração está em Perfil → Metas → Alimentação, descrita em
+[NUTRITION-GOALS.md](NUTRITION-GOALS.md). Não altera cálculos, snapshots, fotos,
+rascunhos ou recuperação de refeições; falha após salvar metas repete somente GET.
 
 Erros e confirmações seguem o [padrão compartilhado](FEEDBACK.md). Recuperação
 aceita ausência somente em envelope reconhecido e código específico:
@@ -15,8 +20,8 @@ servidor antigo conserva a operação pendente, sem autorizar reenvio automátic
    aplicada e o catálogo já importado. Esta entrega não importa dados.
 2. Configure `API_BASE_URL` no `.env` do mobile. As chaves Gemini/Supabase ficam
    exclusivamente no backend. `MEALS_UPLOAD_TIMEOUT_SECONDS=90` é opcional.
-3. Abra **Hoje → Refeição**, **Registrar → Refeição** ou **Alimentação de hoje →
-   Registrar refeição**. Todos usam a mesma entrada protegida pela sessão.
+3. Abra **Home → Alimentação → Registrar refeição**, **Registrar → Refeição** ou
+   **Registros → Alimentação → Registrar**. Todos usam a mesma entrada protegida pela sessão.
 4. Fotografe/escolha uma foto, confira e toque **Analisar foto**. A captura usa
    o sensor nativo na tela do MoveMind; a galeria usa o seletor do sistema.
    O envio termina antes do Gemini; a tela acompanha a análise.
@@ -29,12 +34,13 @@ servidor antigo conserva a operação pendente, sem autorizar reenvio automátic
 7. Confira a prévia do servidor e **Confirmar e registrar**. O detalhe mostra
    energia, macros em gramas, tabela nutricional e fonte por alimento. Resumo
    parcial não transforma informação ausente em zero.
-8. Abra **Registros → Refeições**, consulte períodos e o detalhe compartilhado.
+8. Abra **Registros → Alimentação**, consulte períodos e o detalhe compartilhado.
    Edite a porção e confira a prévia histórica; depois exclua com confirmação.
 
 O detalhe também abre imediatamente após uma confirmação recuperada por UUID.
-Os valores das barras são uma comparação dos macros em gramas, sem meta de
-consumo. Estimativas permanecem identificadas como IA, nunca como dados TBCA.
+As barras comparativas do detalhe usam os macros em gramas; na Home V2, as barras
+comparam consumo conhecido aos alvos opcionais definidos em Metas, com percentuais
+calculados pelo servidor. Estimativas permanecem identificadas como IA, nunca como dados TBCA.
 
 ## Organização
 
@@ -59,7 +65,10 @@ consumo. Estimativas permanecem identificadas como IA, nunca como dados TBCA.
   `meal_detail_page.dart`: rotas focadas, sem barra principal.
 - `widgets/nutrition_widgets.dart`: composição, fontes, tabela/barras e foto
   privada renovável; `meal_home_summary.dart`: resumo diário independente.
-- `RecordsStore`: paginação e invalidação de Refeições, preservando Água/Sono.
+- `RecordsStore`: histórico individual de Alimentação, filtros/rolagem por domínio e
+  resumos históricos isolados. Consulte [RECORDS.md](RECORDS.md). A [Home](HOME.md)
+  consulta somente a última refeição do dia (página de um item), sem carregar o histórico.
+  Miniaturas privadas carregam na área visível, sem persistir URLs assinadas.
 
 ### Câmera no Android e emulador
 

@@ -22,14 +22,16 @@ Conta → Métodos de acesso consulta senha/Google. Guia e pendências externas:
 `docs/AUTH.md`. Notificações e implementação iPhone ficam para outra entrega.
 
 Login, Startup e Sessão expirada usam composições únicas Vitalidade Imersiva
-em Dark e Light. A Home diária foi simplificada em três cards de Água, Sono e
-Alimentação, com material discreto e a marca/cores preservadas. `HomeDashboardStore`
+em Dark e Light. A Home diária usa saudação personalizada por Brasília, Alimentação
+em largura inteira, mosaico adaptável Água/Sono e última refeição do dia, com material
+discreto e a marca/cores preservadas. `HomeDashboardStore`
 coordena `HomeStore`/`MealStore`, data da API e estados independentes. Prioridades
 salvas não ocultam cards nem são alteradas pela Home. Guia: `docs/HOME.md`;
-plano aprovado e histórico: `design/HOME-REDESIGN-PLAN.md`. Perfil e Configurações
+plano vigente: `design/HOME-NUTRITION-REFINEMENT-PLAN.md`. A primeira Home fica
+registrada em `design/HOME-REDESIGN-PLAN.md`. Perfil e Configurações
 integram identidade, saúde, prioridades, metas e aparência; os editores reutilizam
 controles do onboarding. Água/Sono têm cadastro/edição focados, e Registros consulta
-o histórico com filtros, paginação e exclusão confirmada. A direção
+módulos individuais com filtros, paginação e exclusão confirmada (`docs/RECORDS.md`). A direção
 visual está documentada em `design/stitch-prompts/`. A base global de temas
 Sistema, Dark e Light, fontes locais e tokens está em `app/theme`; o seletor
 visual de aparência está em Configurações.
@@ -204,7 +206,7 @@ negócio nem um componente obrigatório para toda página.
   AppShell estrutura Hoje/Registros/Perfil; AuthShell é reutilizado por login,
   cadastro, confirmação, recuperação e complemento de nome Google.
 
-O `AppShell` em `app/shell` possui a única `AppNavigation` compacta. Hoje,
+O `AppShell` em `app/shell` possui a única `AppNavigation` de vidro. Hoje,
 Registros e Perfil têm seleção real e preservam estado/rolagem; os dois últimos carregam
 no primeiro acesso. Tocar Hoje já selecionado leva ao topo; voltar de Registros
 ou Perfil retorna à Home.
@@ -221,13 +223,21 @@ sem indicar que a gravação falhou; a nova tentativa realiza somente GET.
 Salvar força uma nova consulta da Home, descartando GETs iniciados antes do PUT.
 Não adicionar cálculo de metas, gravação offline ou campos cadastrais sem contrato.
 
-Registrar abre `QuickRecordSheet` sobre a aba atual; fecha antes da rota focada
+Registrar abre o menu radial do AppShell; Outros abre `QuickRecordSheet`; ambos fecham antes da rota focada
 Água/Sono e volta à origem. `RecordsStore` compartilha histórico/operações e usa
 `WaterService`/`SleepService` com ApiClient. Respostas de outra sessão/token são
 descartadas. Após mutação confirmada, invalidar GETs anteriores, reler histórico
 visitado e forçar Home. Falha posterior de leitura não desfaz a confirmação;
 retry executa somente GET. POST não confirmado oferece consulta acima do rascunho,
 sem reenvio automático. Desfazer Água exclui apenas o ID confirmado.
+
+Registros é um menu de Água/Sono/Alimentação. Cada módulo abre rota própria sem barra
+inferior e preserva filtro/rolagem em um RecordsFeed por domínio. Uma consulta aberta
+pela Home ou recuperação usa feed temporário, sem alterar o filtro lembrado. Resumos
+históricos ficam no feed e não substituem HomeStore/MealStore. Em períodos com mais de
+um dia, mostrar lista/contagem da API, omitindo o resumo diário. DomainSurface só foi
+promovida a shared após reutilização real. Fotos privadas carregam na área visível,
+com proteção por sessão, sem persistir URLs assinadas.
 
 `FocusedEditorFrame` em shared/widgets atende os editores de Perfil/Água/Sono;
 `ProfileEditorFrame` mantém a compatibilidade dos editores existentes. Datas de
@@ -238,16 +248,30 @@ são retornados pela API. Localizações Flutter pt-BR cobrem seletores nativos.
 
 Fotografia editorial de Água é um asset original em `AppImages.waterEditorial`.
 Anel do editor de Água usa percentual da API; órbita do editor de Sono é
-decorativa, sem meta/score. Na Home, Água usa anel e Sono progresso linear do
-período real, sem criar score ou chamar o total de última noite.
+decorativa, sem meta/score. Na Home, Água/Sono usam progresso linear do
+período real, sem criar score ou chamar o total de última noite. O anel é alimentar.
 Texto ampliado reorganiza o conteúdo, sem reduzir a fonte escolhida.
 
 Notificações, Privacidade e destinos pendentes da barra explicam a
 indisponibilidade por popup ao toque, sem switches nem rótulos na composição.
 O topo da Home contém logo, saudação/data e notificações; atualiza por gesto,
-retry ou retomada. Os três cards usam `HomeSurface`/`AppGlass`, com blur recortado
-e superfície opaca em alto contraste. Outras telas continuam usando os controles
-tonais existentes e `AppFeatureColors`.
+retry ou retomada. Home e módulos usam `DomainSurface` em shared e `AppGlass`, com blur recortado
+e superfície opaca em alto contraste. `AppFeatureColors.meal` preserva o âmbar
+em Home, menu, histórico e seleção de registro. Outras telas mantêm os controles tonais.
+
+Home V2 usa Água azul/ciano, Sono violeta e Alimentação âmbar. Proteína, carboidrato
+e gordura têm tokens próprios. O verde institucional continua em ColorScheme.tertiary.
+`MetricText` não divide número/unidade nem reduz a escala; conteúdo extremo tem
+rolagem horizontal localizada. O mosaico mede valores, fontes, escala e negrito.
+`AppNavigationTheme` separa vidro da navegação dos cards; `extendBody` e padding
+final por aba preservam a área sob a barra. Registrar64dp projeta20dp com alvo real.
+
+`NutritionGoalsStore` e `FoodGoalsEditorPage` tratam quatro metas diárias opcionais,
+vigência e versão do agregado. Contrato em `docs/NUTRITION-GOALS.md`. Não forçar esse
+recurso no GoalInput/MetaHabito legados; o onboarding usa o recurso alimentar próprio. PUT exige os quatro campos
+explícitos (null remove); não repetir gravação incerta/conflitante automaticamente.
+Refresh após confirmação altera somente leituras, preserva refeições/fotos/rascunho,
+filtros/rolagem e última refeição. Percentuais alimentares vêm do servidor.
 
 Água fornece o dia civil da API. Se falhar, Sono pode usar a data validada do
 resumo alimentar; não consultar Sono sem datas como substituto, pois o endpoint
@@ -295,3 +319,32 @@ cada fluxo for implementado, mantendo coerência com o TCC.
 - Evitar testes que apenas reproduzem a estrutura visual. Conferir layout,
   teclado, temas e texto ampliado em emulador/dispositivo na etapa visual.
 - Se uma ferramenta estiver bloqueada, informar a limitação e a validação pendente.
+
+
+## Metas guiadas (26/10)
+
+Onboarding e Perfil usam cards expansíveis com rascunhos separados. Água/Sono
+oferecem presets diários (2 L/8 h iniciais), sem gravação automática ou alteração
+de metas semanais/datas históricas. Alimentação participa das prioridades e pode
+ser configurada manualmente ou por prévia autenticada de manutenção Henry 2005.
+O cálculo fica no backend. `NutritionSuggestionStore` é transitório por formulário;
+idade/parâmetro/atividade não pertencem ao cadastro nem ao armazenamento local.
+`OnboardingStore` protege sessão/geração e reconcilia gravações incertas por GET,
+sem repetir PUT confirmado. Nova sessão recebe nova pilha de onboarding.
+Home mede valores/cabeçalhos para o mosaico compacto em 320/360dp, preservando
+escala e fallback em coluna. Ver docs/NUTRITION-GOALS.md e o plano de retomada
+em design/RESPONSIVE-ONBOARDING-GOALS-PLAN.md. Não adicionar novos nutrientes,
+foguinho ou comportamento iPhone nesta entrega.
+
+## Refinamento de onboarding e registro (28/10)
+
+OnboardingWelcome mantém Começar fora da rolagem e adapta a imagem à altura real;
+texto ampliado pode rolar o conteúdo. HealthFields compartilha sugestões de objetivo,
+preferências visuais e campos multilinha com o Perfil, preservando os IDs/contratos.
+GoalAccordionCard distingue Selecionada no rascunho de Ativa/Agendada persistida.
+Na Home, cards preenchidos não repetem Registrar; somente vazio comprovado oferece
+primeiro registro. HomeQuickRegister e o radial usam AppShell para abrir os mesmos
+fluxos, com guarda de sessão e prevenção de abertura simultânea. Menu radial mede o
+controle no Overlay do Navigator; escala/altura restritas usam composição acessível.
+HomeInspiration tem imagens locais, paginação manual e altura medida; não é fonte de
+recomendações personalizadas nem altera dados. Atividade Física é somente aviso futuro.

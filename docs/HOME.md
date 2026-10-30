@@ -1,168 +1,156 @@
-# Home — resumo diário de Água, Sono e Alimentação
+# Home — acolhimento e resumo diário
 
-Implementação de 22/10/2026, baseada no
-[plano aprovado](../design/HOME-REDESIGN-PLAN.md). Resultados automatizados,
-inspeção no emulador e verificações manuais pendentes estão separados ao final.
+Home V2 de 23/10/2026. Plano vigente: [Home, vidro e metas alimentares](../design/HOME-NUTRITION-REFINEMENT-PLAN.md).
+A primeira simplificação permanece registrada em [HOME-REDESIGN-PLAN.md](../design/HOME-REDESIGN-PLAN.md).
 
-## Composição e ações
+## Composição
 
-A Home apresenta marca, saudação/data e três cards de largura inteira, na ordem
-Água → Sono → Alimentação. Os três aparecem independentemente das prioridades
-salvas. As prioridades do onboarding/Perfil continuam intactas; esta entrega
-não grava preferências, favoritos nem uma nova ordenação de cards.
+Cabeçalho → Alimentação → Água/Sono → Registro rápido → inspiração → última refeição.
+A frase de acolhimento é neutra: “Que tal cuidar de você hoje?”. A saudação usa o primeiro
+nome de exibição, incluindo nome social; sem nome, mostra somente a saudação.
+O horário civil de Brasília determina Bom dia (5h–11h59), Boa tarde (12h–17h59)
+e Boa noite. Um timer na próxima faixa e a retomada do app atualizam o texto.
+A data das métricas continua coordenada pela API; não existe seletor Hoje/Ontem.
 
-- **Água:** volume registrado no dia, contagem e anel do período de meta.
-  **Registrar água** abre o editor existente. Tocar o corpo do card abre os
-  registros de Água do dia mostrado.
-- **Sono:** duração e contagem pela data de início do registro, com progresso
-  linear quando houver um período aplicável. **Registrar sono** abre o editor;
-  tocar o corpo abre os registros filtrados. Não representa a última noite,
-  qualidade de sono ou um score de recuperação.
-- **Alimentação:** kcal registradas, contagem de refeições e macros consumidos
-  em gramas. **Registrar refeição** abre o fluxo real de foto/manual; o corpo
-  abre a revisão das refeições daquele dia. Resumos parciais e estimativas
-  permanecem identificados; nutriente ausente aparece indisponível.
+- **Alimentação**, em âmbar: largura inteira, anel de kcal e três barras de macros,
+  com consumo/meta e percentuais retornados pela API. Proteínas em verde,
+  carboidratos disponíveis em ciano e gorduras em violeta, com tokens próprios.
+  “Resumo parcial”, “Inclui estimativas” e nutrientes ausentes como `—` são preservados.
+  Sem alvo, trilha neutra e “Sem meta definida”; “Definir metas” abre Perfil → Metas
+  alimentares. Não calcula alvos nem calorias restantes. [Contrato e editor](NUTRITION-GOALS.md).
+- **Água**, em azul/ciano: volume do dia, contagem e barra do período da meta.
+- **Sono**, em violeta: lua, duração registrada e barra da meta aplicável. A referência
+  é a data de início do registro, sem chamar o resultado de “última noite”.
+- **Última refeição**: somente o item mais recente do dia exibido, com descrição,
+  hora, kcal e foto privada opcional. Sem foto, representação neutra do domínio;
+  sem refeição, o bloco é omitido. Toque abre o detalhe existente.
 
-O hero fotográfico, atalhos duplicados, card contextual e painel de Insights
-foram retirados da composição principal. A navegação continua pertencendo ao
-`AppShell`: Hoje/Registros/Perfil preservam estado e rolagem, e Registrar abre
-o sheet existente. Insights da barra e Notificações continuam com popup de
-indisponibilidade; nenhuma funcionalidade de notificações foi acrescentada.
+Saudação e acolhimento ficam à esquerda; dia da semana/data da API à direita quando
+couberem, ou abaixo com texto ampliado. Água/Sono usam medição de largura útil,
+cabeçalhos, métricas, escala e negrito, com estilos compactos do tema para caberem
+lado a lado em celulares de 320/360dp com texto padrão. Não há limite fixo de
+336dp: texto ampliado ou valores que não caibam promovem os cards para coluna.
+`MetricText` mede escala/negrito e mantém número/unidade na mesma linha, sem cortar,
+usar reticências ou reduzir fontes. Valores extremos permitem deslocar somente a
+métrica horizontalmente e mantêm a leitura acessível completa. O anel e as barras
+alimentares também passam a coluna antes de comprimir o conteúdo.
+Cards preenchidos dedicam-se aos dados; tocar o corpo abre o módulo naquele dia.
+A seção Registro rápido abre Água/Refeição/Sono pelos formulários existentes.
+Somente resumos recebidos com zero registros mostram uma mensagem acolhedora e
+“Fazer primeiro registro”. Erro/loading/atualização pendente conservam seus estados,
+sem interpretar falha como vazio. Refeições existentes com nutrientes desconhecidos
+continuam mostrando `—`, completude e estimativas. Nenhuma gravação direta de volume foi adicionada.
 
-## Dependências e estado
+A Home não altera prioridades nem oculta um domínio por causa delas. O painel
+“Um pouco de inspiração” usa fotos locais já existentes no projeto, com paginação
+manual por gesto ou indicadores. É editorial, sem autoplay, ações externas, scores
+ou informações de progresso demonstrativas. A última refeição real permanece independente.
+A navegação pertence ao AppShell; sino/Insights preservam os avisos existentes.
+
+## Navbar de vidro
+
+`AppNavigationTheme` separa transparência, blur recortado e gradiente do Registrar
+dos cards. `Scaffold.extendBody` permite o conteúdo passar atrás do painel; cada
+aba adiciona o inset medido da barra ao final de sua rolagem. O Registrar é um
+círculo de 64dp, projetado 20dp, inteiramente dentro da área real de toque. Os demais
+controles têm feedback circular de 48dp; seleção conserva ícone/texto/indicador.
+Alto contraste usa superfície opaca. Tooltips e semântica preservam os nomes se os
+rótulos não couberem na escala selecionada. Avisos ficam acima da barra.
+
+## Estado e data
 
 | Componente | Responsabilidade |
 | --- | --- |
-| `HomeService` | Leitura autenticada de identidade, prioridades e resumos Água/Sono pelos endpoints existentes |
-| `HomeStore` | Estados independentes de identidade, prioridades, Água e Sono; snapshots, revisão e isolamento de sessão |
-| `MealStore` | Propriedade do resumo alimentar, validação do payload/data e do ciclo de leitura; mantém o fluxo real e seus rascunhos |
-| `HomeDashboardStore` | Coordena as leituras e a data única dos três cards; expõe somente resumos alinhados, loading e atualização |
-| `HomePage` | Composição, refresh e navegação para os destinos existentes |
-| `home_habit_cards.dart` / `MealHomeSummary` | Apresentação dos estados e métricas de cada domínio |
+| HomeStore | Identidade, prioridades e resumos de Água/Sono; isolamento por sessão |
+| MealStore | Resumo alimentar global, rascunhos e operações de alimentação |
+| HomeDashboardStore | Data coordenada, alinhamento dos domínios e última refeição independente |
+| RecordsStore | Históricos e mutações; consultas históricas não substituem os resumos globais |
+| DomainSurface | Superfície compartilhada efetivamente usada em Home e módulos |
 
-`AppProviders` injeta `HomeDashboardStore` com as mesmas instâncias de
-`HomeStore`, `MealStore` e `AuthStore`. A coordenação não agrega nutrientes nem
-calcula metas no cliente. Não foram criados banco, migration, endpoint ou
-biblioteca de estado novos para esta Home.
+Água sem data fornece o dia do servidor. Se falhar, uma data validada de Alimentação
+pode ancorar Sono. Sono é consultado com `inicio`/`fim` explícitos; sem referência válida,
+permanece indisponível. Alimentação é relida com data explícita quando necessário.
+Todos os resumos publicados pertencem à mesma sessão/token/dia.
 
-`HomeStore.refresh({force})` consulta identidade, prioridades e Água em paralelo
-e consulta Sono usando uma data explícita. O store mantém `status`/`data` como
-adaptadores de compatibilidade; a composição atual usa os campos e erros por
-domínio, sem bloquear Água/Sono por uma falha de identidade ou prioridades.
+Metas diárias, semanais e mistas conservam vigência, realizado e percentual da API.
+Somente o desenho é limitado a 100%; o percentual textual permanece real. Sem período
+aplicável, não se inventa progresso ou meta diária a partir de uma meta semanal.
 
-## Data de negócio e metas
+A última refeição usa o endpoint de histórico existente, `pagina=1`, `tamanhoPagina=1`,
+`ordenarPor=dataHoraRegistro`, `direcao=desc` e início/fim iguais ao dia coordenado.
+Resultados com dia divergente são descartados. Uma falha dessa leitura não bloqueia
+os resumos. Retry da última refeição executa somente essa consulta.
 
-O resumo de Água sem parâmetro de data fornece o dia escolhido pela API em
-Brasília. Esse dia ancora os cards. Sono recebe `inicio` e `fim` iguais à data
-validada; seu endpoint sem datas não é usado como substituto, pois retorna um
-intervalo padrão.
+## Atualização, fotos e sessão
 
-Se Água falhar, uma data válida do resumo alimentar pode ancorar a consulta
-`HomeStore.loadSleepForDate`. Um snapshot antigo de Água com falha não prevalece
-sobre a nova data validada. Sem data válida, Sono permanece indisponível, sem
-inventar o calendário a partir do fuso local do aparelho.
+Loading, vazio, erro e retry permanecem independentes. Refresh mantém somente snapshots
+em memória da mesma sessão/dia, com indicação de atualização. Mudança de conta/token/data
+limpa dados incompatíveis; respostas atrasadas não os restauram. Gravações confirmadas
+invalidam leituras afetadas e o estado da última refeição. Falhas posteriores preservam
+a confirmação e oferecem atualização por leitura, sem repetir gravações.
 
-O resumo alimentar usa a data retornada pelo servidor. Quando necessário,
-`MealStore.loadSummary({date, force})` relê o mesmo dia de Água. O dashboard não
-exibe um resumo alimentar de outro dia durante esse alinhamento. O calendário
-civil é representado por componentes UTC para evitar mudanças pelo fuso/DST do
-aparelho; essa representação não transforma a data em um instante UTC.
+Fotos são solicitadas quando o item entra na área visível. Thumbnails têm tamanho de
+decode limitado; as URLs assinadas ficam apenas na memória e podem ser renovadas enquanto
+visíveis. Troca de sessão/ID invalida carregamentos antigos. Erro da foto oferece retry,
+sem impedir o acesso ao detalhe. O SDK Firebase não participa dessas fotos.
 
-Alvo, realizado, percentual e vigência vêm da API. Metas diárias, semanais e
-mistas mantêm seus próprios períodos e totais. O valor principal de Água/Sono
-é o registro daquele dia; o progresso pode abranger a semana e identifica seu
-período. Referências padrão são identificadas quando aplicadas. O desenho do
-progresso é limitado a 100%, enquanto o texto preserva o percentual retornado.
+## Visual e acessibilidade
 
-Sem período aplicável, a métrica continua visível e o progresso é omitido.
-Períodos sobrepostos não levam à escolha arbitrária de uma meta. Não há
-calorias/macros restantes nem metas nutricionais: esses contratos ainda não
-existem no backend.
+`AppFeatureColors` define Água, Sono e Alimentação explicitamente. DomainSurface em
+`shared/widgets` usa AppGlass (blur recortado, tinta/opacidade e borda discretas).
+As superfícies sem sobreposição são agrupadas por página para reduzir o trabalho dos
+filtros; a barra principal fica fora do grupo. Alto contraste troca por superfície opaca sem blur. Marca, Montserrat, Be Vietnam Pro,
+paletas Light/Dark, espaçamentos e raios existentes são preservados.
 
-## Loading, erros e atualização
+Texto ampliado reorganiza o mosaico/macros. Alvos de ações têm pelo menos 48dp;
+semântica e redução de movimento são verificadas automaticamente quando aplicáveis.
+TalkBack falado e avaliação em aparelho físico são verificações manuais distintas.
 
-- O primeiro carregamento e a falha de um domínio são apresentados no próprio
-  card. Um resumo alimentar indisponível não esconde Água/Sono.
-- Gesto de atualização, retorno ao app e retry fazem novas leituras. Um snapshot
-  da mesma conta/token/dia pode continuar visível com indicação de atualização
-  ou falha posterior; não há cache persistente nem modo offline.
-- Ao mudar conta, token ou dia, os snapshots incompatíveis são descartados.
-  Respostas atrasadas de uma revisão anterior não restauram dados antigos.
-- Virada de dia considera Brasília. Respostas iniciadas antes dessa virada não
-  publicam novamente o dia anterior; nova leitura resolve a data pela API.
-- Uma mutação já confirmada continua confirmada se a leitura posterior falhar.
-  Retry atualiza o resumo por GET, sem reenviar o registro.
-- Logout/401 preservam as proteções existentes de sessão e navegação. Falha em
-  leitura ou apresentação da Home não cria uma nova sessão.
+## Validação desta etapa
 
-## Material e acessibilidade
+Evidências da Home V2: [HOME-V2-VALIDATION.md](HOME-V2-VALIDATION.md).
+A composição anterior permanece em [HOME-MODULES-VALIDATION.md](HOME-MODULES-VALIDATION.md),
+sem transformar resultados antigos em evidência do novo material.
+Não interpretar testes com fixtures como acesso à API, Firebase ou contas reais.
+O ensaio Android usa dados sintéticos e não grava no backend/banco.
 
-`HomeSurface` fica em `features/home/widgets`, compartilhado pelos três cards.
-Usa as paletas e os acentos semânticos existentes de `AppFeatureColors`, com
-marca, Montserrat e Be Vietnam Pro preservadas. Os tokens de `AppGlass` em
-`app/theme/app_tokens.dart` controlam blur, opacidade, borda e tinta discreta.
-`AppNavigation` usa o mesmo acabamento sem duplicar a barra nas páginas.
-
-O blur tem recorte no componente. Alto contraste usa superfície opaca sem blur.
-Texto ampliado reorganiza os cards/macros e preserva a fonte escolhida; ações
-mantêm alvos de pelo menos 48dp. Os desenhos decorativos não substituem os
-rótulos, números ou percentuais acessíveis. A verificação manual com TalkBack
-permanece separada dos testes automatizados.
-
-## Validação da entrega
-
-| Verificação | Estado registrado |
-| --- | --- |
-| Testes focados de dados/estado | 67 cenários incluídos na suíte aprovada |
-| `flutter analyze --no-pub` | Sem apontamentos |
-| Suíte Flutter completa | 639 aprovados, 1 ignorado (ensaio opt-in com API local) |
-| Android profile e inspeção das capturas | Aprovado em emulator-5554 (Pixel_10_Pro), fixtures, 8 capturas Light/Dark 100%/200%, popup e rolagem |
-| Build Android | `flutter build apk --release` aprovado; APK em `build/app/outputs/flutter-apk/app-release.apk` (72,2 MB) |
-| TalkBack e aparelho físico | Validação manual ainda não confirmada |
-
-Os testes de Home cobrem 320/360/390/430dp nos dois temas, texto 100%/200%,
-alvos de 48dp, nomes acessíveis e redução de movimento. Também cobrem refeições
-isoladas, vazio, falhas parciais, metas semanais/mistas/padrão, percentuais acima
-de 100%, nutrientes ausentes/estimados, retorno dos editores, troca de conta,
-401 e respostas atrasadas. Os testes existentes dos registros verificam o sono
-que atravessa meia-noite e os formulários com teclado. Não houve execução do
-ensaio opt-in que grava em API real nesta entrega.
-
-Medição de rolagem em profile, antes das capturas (emulador, fonte 100%):
-
-| Tema | Quadros | Build médio | Raster médio / p90 | Quadros além do orçamento de raster |
-| --- | --- | --- | --- | --- |
-| Dark | 282 | 0,835 ms | 9,014 / 15,207 ms | 20 |
-| Light | 279 | 0,802 ms | 8,771 / 14,085 ms | 15 |
-
-Não houve quadro acima do orçamento de build. Houve picos de rasterização;
-esses números não comprovam fluidez em aparelho físico nem identificam,
-isoladamente, o custo do blur. A conferência manual com TalkBack, aparência
-no aparelho e a rodada conjunta de aprovação visual continuam pendentes.
-
-Não interpretar os testes de fixtures como validação com contas, registros ou
-API reais. Também não comprovam comportamento de iPhone. A validação em profile
-mede o ambiente Android em que o teste for executado; não equivale a desempenho
-de todos os aparelhos.
-
-Para reproduzir o ensaio Android com dados sintéticos:
+Para reproduzir:
 
 ```powershell
-flutter drive --profile --no-dds --driver test_driver/home_redesign_driver.dart --target integration_test/home_redesign_smoke_test.dart -d <serial>
+flutter analyze --no-pub
+flutter drive --profile --no-dds --driver test_driver/home_v2_driver.dart --target integration_test/home_v2_smoke_test.dart -d <serial>
+flutter build apk --release
 ```
 
-O ensaio percorre os três cards, verifica o popup de Notificações e captura
-topo/alimentação em Dark/Light com fonte 100%/200%. O driver salva PNGs e
-`home-redesign-summary.json` em `build/home-qa`. A medição de rolagem ocorre antes
-das capturas e precisa ser interpretada em profile. As imagens registram a
-interface Flutter renderizada no Android, em 2x por `RepaintBoundary`, sem as
-barras do sistema. A superfície nativa permanece intacta durante a medição;
-as capturas da árvore renderizada são feitas depois. Esses artefatos ficam
-fora do Git.
+O emulador deve oferecer pelo menos 430dp de largura para a matriz completa do ensaio.
+O driver salva capturas Flutter 2x (sem barras do sistema) e `homev2-summary.json`
+em `build/homev2-qa`. As medições de rolagem ocorrem antes das capturas.
 
-## Fora desta entrega
+## Próximas entregas
 
-Hoje/Ontem selecionável, lista de recentes na Home, personalização dos três
-cards, metas nutricionais, streak e score geral continuam como evoluções.
-Autenticação, onboarding, editores e históricos existentes não foram redesenhados
-em conjunto. A linguagem poderá ser expandida por fluxo após esta Home.
+Foguinho, notificações, checklist de metas do dia e
+reformulação dos demais formulários não fazem parte desta etapa.
+
+## Refinamento responsivo e metas guiadas (26/10/2026)
+
+O anel alimentar compacto mede conteúdo e metas; barras ficam ao lado quando
+couberem. As escalas escolhidas pelo usuário são preservadas. Água/Sono compartilham
+parâmetros compactos de espaçamento, padding e tipografia, sem cortar métricas.
+Metas podem ser configuradas pelo onboarding ou Perfil, com prévia explícita.
+Plano/retomada: [metas guiadas](../design/RESPONSIVE-ONBOARDING-GOALS-PLAN.md).
+
+## Refinamento de 28/10/2026
+
+A primeira linha da data usa a mesma baseline da saudação, com fallback em coluna
+quando necessário. Registro rápido mede rótulos/escala para distribuir três, duas
+ou uma opção por linha. O painel editorial mede a altura de todos os textos,
+inclusive negrito e escala, antes de dimensionar suas páginas.
+
+Registrar abre o menu radial ancorado no controle real de 64dp. O arco é substituído
+por uma composição rolável das mesmas opções quando altura/escala impedirem o toque
+seguro. Fundo modal, foco, voltar Android, toque fora e controle central fecham o menu.
+Outros abre o sheet agrupado; Atividade Física exibe aviso de funcionalidade futura.
+A rota só é aberta após fechar o radial e confirmar que a sessão ainda é a mesma.
+Rascunhos, proteção de 401 e feedback após gravação permanecem nos fluxos existentes.
+
+Retomada e evidências: [ONBOARDING-HOME-POLISH-PROGRESS.md](../design/ONBOARDING-HOME-POLISH-PROGRESS.md).

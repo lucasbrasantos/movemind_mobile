@@ -171,27 +171,30 @@ estar instalado e autenticado na máquina, sem desativar a validação TLS no ap
    A conclusao e armazenada por ID de usuario no aparelho, separadamente do
    token, e permanece apos logout. Limpar os dados do app reinicia o fluxo.
 6. O estado autenticado apresenta Hoje/Registros/Perfil no AppShell. Logout em
-   Configurações → Conta, após confirmação, vai ao Login. Falhas
-   de rede/5xx na validação mantêm o comportamento atual: limpam a sessão e
-   mostram o erro no Login, sem classificá-lo como expiração.
+   Configurações → Conta, após confirmação, vai ao Login. Falhas temporárias
+   na validação preservam as credenciais, bloqueiam as rotas protegidas e
+   oferecem nova tentativa ou retorno explícito ao Login (`initializationFailed`).
 
 `ONBOARDING_ENABLED=false` ignora o fluxo. `ONBOARDING_FORCE=true` ignora o
 marcador local somente em build debug, uma vez por nova entrada autenticada ou
 abertura do app. Reinicie apos editar `.env`. O backend precisa estar atualizado
 com a migration de prioridades/preferencias antes de usar o novo fluxo.
-As preferencias de uso sao apenas armazenadas nesta
-entrega. Os cards usam acentos semanticos para agua e sono; uma meta nova precisa
-ser ativada antes de ser salva. Valor e ajustes rapidos ficam visiveis, enquanto
-unidade, periodicidade e vigencia ficam em **Mais opcoes**. Metas ja cadastradas
-continuam editaveis sem um falso controle de exclusao. Metas avancadas usam
-periodicidade 1=diaria, 2=semanal e datas de vigencia em Brasilia. Resumos
-semanais cobrem domingo a sabado. Os cards do onboarding mantêm sua composição;
-o material translúcido da Home e navegação está documentado em [HOME.md](docs/HOME.md).
+As preferências de uso e prioridades não ocultam cards da Home. Água, Sono e
+Alimentação têm cards expansíveis compartilhados entre onboarding e Perfil,
+com rascunhos separados e salvamento explícito. Água oferece presets diários
+1,5/2/2,5 L e Sono 7/8/9 h; configurações existentes prevalecem. Os valores
+ampliados usam controles sem contorno de input. Unidade, periodicidade e vigência
+continuam disponíveis em **Período e vigência**. Metas avançadas de Água/Sono
+preservam periodicidade 1=diária, 2=semanal; semanas cobrem domingo a sábado.
 
-Nos cards do onboarding, hidratacao usa verde e sono usa azul, conforme as
-referencias visuais aprovadas nesta iteracao. Essa escolha prevalece sobre o
-violeta dos prompts conceituais anteriores. As barras segmentadas do mockup
-nao foram implementadas: ainda nao representam progresso real nessa etapa.
+Alimentação oferece quatro campos opcionais ou estimativa guiada de manutenção
+para adultos, calculada na API e aplicada somente ao aceitar a prévia e salvar.
+Dados adicionais do assistente são transitórios. Guia: [NUTRITION-GOALS.md](docs/NUTRITION-GOALS.md).
+Água usa ciano, Sono violeta e Alimentação âmbar; o verde institucional permanece
+separado. Efeitos nos controles de configuração são decorativos, sem progresso.
+O material da Home e da navegação está em [HOME.md](docs/HOME.md).
+Evidências e verificações manuais pendentes desta entrega estão em
+[RESPONSIVE-GOALS-VALIDATION.md](docs/RESPONSIVE-GOALS-VALIDATION.md).
 
 O cabeçalho do onboarding usa somente a logomark na variante do tema. Em telas
 estreitas ou com fonte ampliada, textos de apoio aproveitam a largura do card
@@ -204,15 +207,17 @@ importar a feature de autenticação.
 
 ## Home diária
 
-Implementada conforme o [plano de simplificação](design/HOME-REDESIGN-PLAN.md),
-com arquitetura, contratos e validação em [HOME.md](docs/HOME.md). Os testes e o
-ensaio em emulador foram concluídos; TalkBack e revisão no aparelho continuam
-pendentes. O plano anterior da Home permanece como
+Evoluída conforme [Home V2 — vidro e metas alimentares](design/HOME-NUTRITION-REFINEMENT-PLAN.md),
+com arquitetura e contratos em [HOME.md](docs/HOME.md). As evidências da etapa
+anterior estão preservadas em `docs/HOME-MODULES-VALIDATION.md`; não comprovam
+automaticamente a nova composição. TalkBack e revisão no aparelho continuam
+distintos da validação automatizada. O plano anterior da Home permanece como
 registro histórico e não define a composição atual.
 
-Água, Sono e Alimentação aparecem em três cards de largura inteira, sem hero
-fotográfico, atalhos repetidos ou painel de Insights na página. Água usa anel;
-Sono usa duração/progresso linear; Alimentação reúne kcal e macros consumidos,
+A Home apresenta saudação personalizada, Alimentação em largura inteira, mosaico
+adaptável Água/Sono e última refeição do dia. Não há hero fotográfico, atalhos repetidos
+ou painel de Insights na página. Água e Sono usam barras;
+Alimentação reúne anel de kcal e barras de macros consumidos/metas opcionais,
 com indicação de resumo parcial/estimativas. As ações abrem os editores e
 registros existentes. Prioridades salvas não ocultam os cards nem são alteradas.
 
@@ -220,14 +225,17 @@ registros existentes. Prioridades salvas não ocultam os cards nem são alterada
 `MealStore`. Água fornece o dia da API; se falhar, a data validada de Alimentação
 pode ancorar Sono. Os três resumos exibidos pertencem ao mesmo dia. Sono mantém
 a associação pela data de início; metas diárias/semanais/mistas preservam
-período, realizado e percentual do servidor, sem criar metas nutricionais.
+período, realizado e percentual do servidor. Metas nutricionais são diárias,
+manuais e opcionais, em [Perfil → Metas → Alimentação](docs/NUTRITION-GOALS.md).
+Os percentuais alimentares também vêm do servidor, sem cálculo de alvos pelo perfil.
 
 Loading, vazio, erro e retry são tratados por domínio. Atualizar pode preservar
 o snapshot da mesma sessão/dia com aviso; troca de conta/dia e respostas antigas
 não restauram métricas incompatíveis. A Home atualiza por gesto, retry e retorno
 ao app, sem cache persistente nem gravação offline.
 
-`HomeSurface` e `AppGlass` dão o acabamento translúcido aos cards e à navegação;
+`DomainSurface` nos cards e os parâmetros de `AppGlass` dão o acabamento
+translúcido compartilhado com a navegação;
 alto contraste usa superfície opaca sem blur. Marca, paletas, fontes, escala
 de texto e barra única do `AppShell` continuam preservadas. Notificações e
 Insights da barra mantêm o popup de indisponibilidade.
@@ -265,7 +273,7 @@ barra inferior; voltar retorna ao Perfil. Logout/401 fecham rotas e dialogs.
 
 O [guia](design/RECORDS-IMPLEMENTATION-PLAN.md) e o
 [relatório de validação](design/RECORDS-VALIDATION-REPORT.md) documentam a entrega.
-Registrar abre um bottom sheet sobre a aba atual, priorizando Água/Sono;
+Registrar abre um menu radial sobre a aba atual; Outros abre o sheet agrupado;
 formulários são rotas protegidas sem barra inferior. Registros carrega no primeiro
 acesso e conserva filtros/rolagem. Refeição usa o fluxo real descrito em
 [MEALS.md](docs/MEALS.md).
@@ -273,7 +281,7 @@ acesso e conserva filtros/rolagem. Refeição usa o fluxo real descrito em
 Água oferece seis volumes (200/250/350/500/750/1.000 mL), quantidade personalizada,
 data/hora retroativa e observações opcionais. Agora omite a data no POST para usar
 o horário de Brasília do servidor. A fotografia editorial original e o anel
-verde/azul seguem o protótipo; alvo, realizado, percentual e vigência vêm da API.
+azul/ciano seguem os tokens atuais; alvo, realizado, percentual e vigência vêm da API.
 Uma meta semanal mostra seu próprio período, sem conversão em meta diária.
 
 Sono oferece horários/datas explícitos, atalhos, cinco qualidades opcionais e
@@ -282,7 +290,11 @@ observações de até 512 caracteres. A órbita é decorativa; a duração no ra
 lado a lado quando cabem; texto ampliado reorganiza os controles. Seletores
 Material/Cupertino usam localizações pt-BR do SDK, sem pacote ornamental.
 
-O histórico alterna Água/Sono, filtra Hoje/7 dias/30 dias/personalizado inclusivo,
+Registros é um menu de Água/Sono/Alimentação. Cada módulo tem página própria sem
+barra inferior, filtro/rolagem lembrados na sessão e resumo diário isolado da Home.
+Consultas abertas pela Home têm escopo separado. Para vários dias, exibe somente lista
+e total retornado pela API. O [guia atual](docs/RECORDS.md) detalha esses comportamentos.
+Cada histórico filtra Hoje/7 dias/30 dias/personalizado inclusivo,
 agrupa pela data de início (inclusive Sono) e pagina com contagem real da API.
 Cada item tem menu discreto Editar/Excluir. Edição preserva origem/notas/valores
 não alterados; cancelar não grava. Exclusão identifica o registro e exige
@@ -483,3 +495,13 @@ detalhe → histórico/edição/exclusão** está integrado à API. Consulte
 [MEALS.md](docs/MEALS.md) para configuração, rascunho protegido e roteiro de teste.
 `MEALS_PREVIEW_ENABLED` libera somente a simulação em Configurações → Conta,
 em debug; não condiciona o fluxo real.
+
+### Refinamento de onboarding e Home — 28/10/2026
+
+Abertura compacta com Começar fora da rolagem, sugestões editáveis de objetivos,
+preferências com imagens e seleção explícita das metas recolhidas. Estados vazios
+convidam ao primeiro registro; cards preenchidos concentram os dados. Registro
+rápido, menu radial adaptável e painel editorial manual preservam os fluxos existentes.
+[Retomada e verificações](design/ONBOARDING-HOME-POLISH-PROGRESS.md).
+
+[Evidências e limites da entrega de 28/10](docs/ONBOARDING-HOME-POLISH-VALIDATION.md).
