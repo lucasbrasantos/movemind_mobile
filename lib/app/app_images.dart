@@ -12,12 +12,16 @@ abstract final class AppImages {
   static const markLight = 'assets/brand/mark-light.png';
 
   static const loginHero = 'assets/images/drinking-water-1.png';
+  static const googleIconLight = 'assets/brand/google-icon-light.png';
+  static const googleIconDark = 'assets/brand/google-icon-dark.png';
+  static const homeHero = loginHero;
   static const drinkingWaterAlternate = 'assets/images/drinking-water-2.png';
   static const healthyFoodPrimary = 'assets/images/healthy-food-1.jpg';
   static const healthyFoodAlternate = 'assets/images/healthy-food-2.jpg';
   static const sleeping = 'assets/images/sleeping-1.jpg';
   static const waterMolecule = 'assets/images/water-molecule.png';
   static const waterMoleculeFull = 'assets/images/water-molecule-full.png';
+  static const waterEditorial = 'assets/images/water-editorial.png';
 
   static String logoHorizontal(Brightness brightness) =>
       brightness == Brightness.dark ? logoHorizontalDark : logoHorizontalLight;

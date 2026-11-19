@@ -10,6 +10,9 @@ class AppConfig {
   static bool get debugScreensEnabled =>
       kDebugMode && _parseBool(dotenv.env['DEBUG_SCREENS']);
 
+  static bool get mealsPreviewEnabled =>
+      kDebugMode && _parseBool(dotenv.env['MEALS_PREVIEW_ENABLED']);
+
   static int? get currentDebugScreen =>
       int.tryParse(dotenv.env['CURRENT_SCREEN']?.trim() ?? '');
 
@@ -34,6 +37,13 @@ class AppConfig {
   static Duration get apiTimeout {
     final seconds = int.tryParse(dotenv.env['API_TIMEOUT_SECONDS'] ?? '');
     return Duration(seconds: seconds != null && seconds > 0 ? seconds : 15);
+  }
+
+  static Duration get mealUploadTimeout {
+    final seconds = int.tryParse(
+      dotenv.env['MEALS_UPLOAD_TIMEOUT_SECONDS'] ?? '',
+    );
+    return Duration(seconds: seconds != null && seconds > 0 ? seconds : 90);
   }
 
   static bool _parseBool(String? value) {

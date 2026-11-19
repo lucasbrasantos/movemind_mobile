@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,9 +10,11 @@ import 'package:movemind/features/auth/pages/login_page.dart';
 import 'package:movemind/features/auth/pages/session_expired_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
+import 'package:movemind/features/profile/pages/settings_page.dart';
 import 'package:movemind/features/startup/pages/session_loading_page.dart';
 
 import 'test_helpers.dart';
+import 'profile_test_helpers.dart';
 
 Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
   final storage = MemorySessionStorage()
@@ -29,12 +32,30 @@ Future<AuthStore> _pumpAuthenticatedApp(WidgetTester tester) async {
   await app.initialize();
   addTearDown(app.dispose);
   await tester.pumpWidget(
-    AppProviders(appProvider: app, authStore: auth, child: const MyApp()),
+    AppProviders(
+      appProvider: app,
+      authStore: auth,
+        realMealStore: buildRealMealStore(auth),
+      homeStore: buildHomeStore(auth),
+      profileStore: buildProfileStore(auth),
+      child: const MyApp(),
+    ),
   );
   await tester.pump(const Duration(milliseconds: 400));
   await tester.pumpAndSettle();
   expect(find.byType(HomePage), findsOneWidget);
   return auth;
+}
+
+Future<void> _openPreview(WidgetTester tester) async {
+  if (find.byType(SettingsPage).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile.settings')));
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(find.text('Visualizar tela de teste'));
+  await tester.tap(find.text('Visualizar tela de teste'));
 }
 
 void main() {
@@ -45,22 +66,22 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=true\nCURRENT_SCREEN=1',
     );
     final auth = await _pumpAuthenticatedApp(tester);
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     expect(find.byType(SessionExpiredPage), findsOneWidget);
     expect(auth.status, AuthStatus.authenticated);
     await tester.tap(find.text('Entrar novamente'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsOneWidget);
     expect(auth.status, AuthStatus.authenticated);
 
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Fechar prévia'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     await auth.logout();
     await tester.pumpAndSettle();
@@ -73,7 +94,7 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=true\nCURRENT_SCREEN=2',
     );
     final auth = await _pumpAuthenticatedApp(tester);
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(SessionLoadingPage), findsOneWidget);
@@ -81,7 +102,7 @@ void main() {
     expect(auth.status, AuthStatus.authenticated);
     await tester.tap(find.byTooltip('Fechar prévia'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsOneWidget);
   });
 
   testWidgets('disabled previews stay hidden and cannot open from a route', (
@@ -91,9 +112,13 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=false\nCURRENT_SCREEN=1',
     );
     await _pumpAuthenticatedApp(tester);
-    expect(find.byTooltip('Visualizar tela de teste'), findsNothing);
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile.settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Visualizar tela de teste'), findsNothing);
     Navigator.of(
-      tester.element(find.byType(HomePage)),
+      tester.element(find.byType(SettingsPage)),
     ).pushNamed(AppRoutes.debugPreview);
     await tester.pumpAndSettle();
     expect(find.byType(SessionExpiredPage), findsNothing);
@@ -107,7 +132,7 @@ void main() {
       envString: 'APP_NAME=MoveMind\nDEBUG_SCREENS=true\nCURRENT_SCREEN=99',
     );
     await _pumpAuthenticatedApp(tester);
-    await tester.tap(find.byTooltip('Visualizar tela de teste'));
+    await _openPreview(tester);
     await tester.pumpAndSettle();
     expect(find.text('Prévia indisponível'), findsOneWidget);
     expect(find.textContaining('CURRENT_SCREEN inválido'), findsOneWidget);
@@ -127,7 +152,14 @@ void main() {
     await app.initialize();
     addTearDown(app.dispose);
     await tester.pumpWidget(
-      AppProviders(appProvider: app, authStore: auth, child: const MyApp()),
+      AppProviders(
+        appProvider: app,
+        authStore: auth,
+        realMealStore: buildRealMealStore(auth),
+        homeStore: buildHomeStore(auth),
+        profileStore: buildProfileStore(auth),
+        child: const MyApp(),
+      ),
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();

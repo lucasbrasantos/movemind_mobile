@@ -2,15 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
-import '../features/auth/pages/login_page.dart';
+import '../features/auth/pages/auth_flow_page.dart';
 import '../features/auth/pages/session_expired_page.dart';
 import '../features/auth/providers/auth_store.dart';
-import '../features/home/pages/home_page.dart';
+import 'shell/app_shell.dart';
 import '../features/onboarding/pages/onboarding_page.dart';
 import '../features/onboarding/providers/onboarding_gate.dart';
 import '../features/startup/pages/session_loading_page.dart';
+import '../features/startup/pages/session_recovery_page.dart';
 import 'app_provider.dart';
 import 'routes/route_generator.dart';
 import 'theme/app_theme.dart';
@@ -27,8 +29,10 @@ class _MyAppState extends State<MyApp> {
   static const _minimumStartupDuration = Duration(milliseconds: 400);
   final _startupNavigatorKey = GlobalKey<NavigatorState>();
   final _loginNavigatorKey = GlobalKey<NavigatorState>();
-  final _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
-  final _onboardingNavigatorKey = GlobalKey<NavigatorState>();
+  var _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  var _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  String? _navigatorSessionToken;
+  var _onboardingNavigatorKey = GlobalKey<NavigatorState>();
   final _expiredNavigatorKey = GlobalKey<NavigatorState>();
   Timer? _startupTimer;
   bool _minimumStartupElapsed = false;
@@ -55,6 +59,14 @@ class _MyAppState extends State<MyApp> {
     final onboarding = context.watch<OnboardingGate?>();
     return Consumer2<AppProvider, AuthStore>(
       builder: (context, app, auth, _) {
+        // Uma nova sessão recebe outra pilha, inclusive se a troca ocorrer
+        // entre dois frames. Rotas e dialogs da conta anterior são descartados.
+        if (_navigatorSessionToken != auth.token) {
+          _navigatorSessionToken = auth.token;
+          _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+          _onboardingNavigatorKey = GlobalKey<NavigatorState>();
+          _messengerKey = GlobalKey<ScaffoldMessengerState>();
+        }
         final gateReady =
             onboarding?.readyFor(auth.sessionInfo?.userId) ?? true;
         final visibleStatus =
@@ -66,7 +78,8 @@ class _MyAppState extends State<MyApp> {
             visibleStatus == AuthStatus.authenticated &&
             (onboarding?.shouldShow ?? false);
         final navigatorKey = switch (visibleStatus) {
-          AuthStatus.initializing => _startupNavigatorKey,
+          AuthStatus.initializing ||
+          AuthStatus.initializationFailed => _startupNavigatorKey,
           AuthStatus.unauthenticated ||
           AuthStatus.authenticating => _loginNavigatorKey,
           AuthStatus.authenticated =>
@@ -77,11 +90,19 @@ class _MyAppState extends State<MyApp> {
         };
         return MaterialApp(
           title: app.brandName,
+          locale: const Locale('pt', 'BR'),
+          supportedLocales: const [Locale('pt', 'BR')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: app.themeMode,
           navigatorKey: navigatorKey,
+          scaffoldMessengerKey: _messengerKey,
           themeAnimationDuration:
               (MediaQuery.maybeOf(context)?.disableAnimations ?? false)
               ? Duration.zero
@@ -95,10 +116,11 @@ class _MyAppState extends State<MyApp> {
           },
           home: switch (visibleStatus) {
             AuthStatus.initializing => const SessionLoadingPage(),
+            AuthStatus.initializationFailed => const SessionRecoveryPage(),
             AuthStatus.unauthenticated ||
-            AuthStatus.authenticating => const LoginPage(),
+            AuthStatus.authenticating => const AuthFlowPage(),
             AuthStatus.authenticated =>
-              showOnboarding ? const OnboardingPage() : const HomePage(),
+              showOnboarding ? const OnboardingPage() : const AppShell(),
             AuthStatus.sessionExpired => const SessionExpiredPage(),
           },
           onGenerateRoute: (settings) => RouteGenerator.generateRoute(

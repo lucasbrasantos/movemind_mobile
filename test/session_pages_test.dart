@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -93,6 +94,8 @@ void main() {
         AppProviders(
           appProvider: buildAppProvider(),
           authStore: store,
+        realMealStore: buildRealMealStore(store),
+          homeStore: buildHomeStore(store),
           child: MaterialApp(
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
@@ -170,6 +173,8 @@ void main() {
       AppProviders(
         appProvider: buildAppProvider(),
         authStore: store,
+        realMealStore: buildRealMealStore(store),
+        homeStore: buildHomeStore(store),
         child: const MyApp(),
       ),
     );
@@ -204,7 +209,13 @@ void main() {
       await store.initialize();
       addTearDown(store.dispose);
       await tester.pumpWidget(
-        AppProviders(appProvider: app, authStore: store, child: const MyApp()),
+        AppProviders(
+          appProvider: app,
+          authStore: store,
+        realMealStore: buildRealMealStore(store),
+          homeStore: buildHomeStore(store),
+          child: const MyApp(),
+        ),
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
@@ -257,6 +268,8 @@ void main() {
             child: AppProviders(
               appProvider: buildAppProvider(),
               authStore: store,
+        realMealStore: buildRealMealStore(store),
+              homeStore: buildHomeStore(store),
               child: MaterialApp(
                 theme: AppTheme.light(),
                 darkTheme: AppTheme.dark(),

@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
 
 import 'test_helpers.dart';
+import 'profile_test_helpers.dart';
 
 Future<AuthStore> _pumpLogin(
   WidgetTester tester, {
@@ -28,6 +30,9 @@ Future<AuthStore> _pumpLogin(
     AppProviders(
       appProvider: buildAppProvider(),
       authStore: store,
+        realMealStore: buildRealMealStore(store),
+      homeStore: buildHomeStore(store),
+      profileStore: buildProfileStore(store),
       child: MaterialApp(
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
@@ -72,7 +77,9 @@ void main() {
     expect(find.text('Entre para continuar seu ritmo.'), findsOneWidget);
     expect(find.text('Seus dados permanecem protegidos.'), findsOneWidget);
     expect(find.text('Esqueceu a senha?'), findsNothing);
-    expect(find.textContaining('Google'), findsNothing);
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.text('Criar conta'), findsOneWidget);
+    expect(find.text('Esqueci minha senha'), findsOneWidget);
     expect(find.textContaining('Criar agora'), findsNothing);
     expect(find.text('seu@email.com'), findsOneWidget);
     expect(find.text('Digite sua senha'), findsOneWidget);
@@ -135,6 +142,9 @@ void main() {
         AppProviders(
           appProvider: app,
           authStore: store,
+        realMealStore: buildRealMealStore(store),
+          homeStore: buildHomeStore(store),
+          profileStore: buildProfileStore(store),
           child: MaterialApp(
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
@@ -284,7 +294,14 @@ void main() {
       addTearDown(app.dispose);
       addTearDown(store.dispose);
       await tester.pumpWidget(
-        AppProviders(appProvider: app, authStore: store, child: const MyApp()),
+        AppProviders(
+          appProvider: app,
+          authStore: store,
+        realMealStore: buildRealMealStore(store),
+          homeStore: buildHomeStore(store),
+          profileStore: buildProfileStore(store),
+          child: const MyApp(),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(0), 'user@test.com');
@@ -293,7 +310,16 @@ void main() {
       await tester.tap(find.text('Entrar'));
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
-      await tester.tap(find.text('Sair da conta'));
+      await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('profile.settings')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('settings.logout')));
+      await tester.tap(find.byKey(const Key('settings.logout')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings.logout.dialog')), findsOneWidget);
+      expect(store.status, AuthStatus.authenticated);
+      await tester.tap(find.byKey(const Key('settings.logout.confirm')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('login.hero')), findsOneWidget);
       expect(themeStorage.value, mode);
@@ -320,6 +346,9 @@ void main() {
           child: AppProviders(
             appProvider: buildAppProvider(),
             authStore: store,
+        realMealStore: buildRealMealStore(store),
+            homeStore: buildHomeStore(store),
+            profileStore: buildProfileStore(store),
             child: MaterialApp(
               theme: AppTheme.light(),
               darkTheme: AppTheme.dark(),

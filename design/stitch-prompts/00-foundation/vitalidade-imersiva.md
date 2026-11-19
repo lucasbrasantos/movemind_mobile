@@ -166,17 +166,30 @@ continuidade visual e não representam recomendação médica:
 Não inventar idade, diagnóstico, medicamento, condição clínica ou dado sensível
 se a tela não exigir explicitamente essa informação.
 
-## Alimentação assistida
+## Alimentação assistida — contrato V2.1
 
-- Câmera é o caminho rápido recomendado.
-- Busca e seleção manual permanecem disponíveis.
-- IA identifica candidatos e pode estimar nome ou quantidade.
-- Usuário revisa e confirma antes de registrar.
-- `TBCA`, `TACO` e `Open Food Facts` aparecem como fontes nutricionais quando
-  correspondentes ao dado exibido.
-- `Estimativa por IA` é apresentada como estimativa, não como base oficial.
-- Fonte, confiança, quantidade e unidade devem ser compreensíveis e editáveis.
-- Nenhuma informação deve parecer diagnóstico ou certeza clínica.
+Revisão de 20/10/2026; os gates iniciais de tema deste documento são históricos.
+Nesta rodada, preservar o design system e as telas aprovadas no projeto atual.
+Instruções práticas no [guia de alimentação](../04-meals/README.md).
+
+- Câmera é o caminho rápido; galeria, catálogo e manual permanecem disponíveis.
+- Análise é assíncrona e indeterminada; sem porcentagem, marcação na foto ou
+  contagem de porções que a API não forneceu.
+- Retomar análise e ajustes do rascunho por usuário; sair não significa cancelar.
+- Exibir um alimento principal preenchido, com porção em gramas. Alternativas só
+  ao pedir `Trocar`, distinguíveis por nome, preparo e descrição.
+- Fontes atuais: `TBCA`, `Manual` e `Estimativa por IA`. TACO/Open Food Facts
+  não estão integrados e não devem ser desenhados como fontes disponíveis.
+- Estimativa válida pode ser confirmada com os demais itens. Pendência é por
+  item, sem transformar o prato inteiro em estado de baixa confiança.
+- Fonte nutricional, confiança do modelo e porção estimada são informações
+  diferentes. Confiança não é editável nem percentual de precisão nutricional.
+- Manual aceita nome, gramas e nutrientes opcionais por 100 g em seção
+  recolhida; ausência produz total parcial, nunca zero.
+- Usuário revisa e confirma uma vez; resultado só aparece no histórico após
+  gravação real. Nada parece diagnóstico, certeza clínica ou julgamento moral.
+- O detalhe da refeição é reutilizável após confirmação e pelo histórico, com
+  foto privada e ações de editar/excluir.
 
 ## Acessibilidade e implementação futura
 

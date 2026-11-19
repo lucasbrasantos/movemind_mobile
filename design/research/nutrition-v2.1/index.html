@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <title>MoveMind · Atlas de referências nutricionais</title>
+  <link rel="stylesheet" href="gallery.css">
+  <script src="references.js" defer></script>
+  <script src="gallery.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#catalogo">Pular para as referências</a>
+  <header class="topbar">
+    <a class="brand" href="#inicio"><img src="../../../assets/brand/logo-horizontal-dark.png" alt="MoveMind" width="155" height="48"><span>Design research</span></a>
+    <nav aria-label="Seções"><a href="#catalogo">Explorar</a><a href="#direcao">Direção</a><a href="#fontes">Fontes</a></nav>
+    <button id="theme" class="quiet" type="button" aria-pressed="false">Tema claro</button>
+  </header>
+  <main id="inicio">
+    <section class="hero" aria-labelledby="titulo">
+      <div><p class="eyebrow">Alimentação V2.1 / Plano 1 / 20 out 2026</p>
+      <h1>Menos esforço.<br><em>Mais clareza.</em></h1>
+      <p class="lead">Um atlas visual para decidir como registrar, acompanhar e conferir uma refeição no MoveMind.</p>
+      <div class="hero-actions"><a class="button primary" href="#catalogo">Explorar referências <span aria-hidden="true">↓</span></a><a class="button" href="#direcao">Ler recomendação</a></div></div>
+      <aside class="research-note"><span class="edition">01 / PESQUISA VISUAL</span><h2>Preservar a identidade.<br>Organizar melhor.</h2><p>Compare soluções reais, marque o que faz sentido e exporte suas escolhas para a próxima conversa.</p><dl class="stats"><div><dt>Apps pesquisados</dt><dd>06</dd></div><div><dt>Referências externas</dt><dd>16</dd></div><div><dt>MoveMind / Stitch</dt><dd>05</dd></div></dl></aside>
+    </section>
+    <div class="evidence-note"><strong>Como ler:</strong> capturas e peças oficiais são evidências visuais; comentários são nossa análise. A referência YAZIO de espera pertence à criação de um plano, não à análise de foto. Nenhum app foi instalado ou testado.</div>
+    <section id="catalogo" aria-labelledby="catalog-title">
+      <div class="section-heading"><div><p class="eyebrow">01 / Biblioteca</p><h2 id="catalog-title">Escolha padrões, não um app inteiro.</h2></div><a href="README.md">Abrir relatório ↗</a></div>
+      <form id="filters" class="filters" aria-label="Filtros de referências">
+        <div><label for="stage">Etapa do fluxo</label><select id="stage"><option value="all">Todas as etapas</option><option value="registrar">Registrar / capturar</option><option value="analise">Análise / espera</option><option value="revisao">Revisão</option><option value="resolver">Resolver alimento</option><option value="detalhe">Visualização</option></select></div>
+        <div><label for="app">Aplicativo</label><select id="app"><option value="all">Todos os aplicativos</option></select></div>
+        <div><label for="selection">Seleção</label><select id="selection"><option value="recommended">Comece pelas recomendadas</option><option value="all">Todas as referências</option><option value="favorites">Minhas favoritas</option><option value="movemind">Somente MoveMind</option></select></div>
+        <button id="reset" type="button" class="quiet">Limpar filtros</button>
+      </form>
+      <div class="results-line"><p id="count" role="status" aria-live="polite"></p><p id="storage-note">Suas escolhas ficam neste navegador. Exporte para compartilhar.</p></div>
+      <noscript><p>Ative JavaScript para filtrar e comparar. O <a href="README.md">relatório Markdown</a> contém os links e conclusões.</p></noscript>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" hidden><h3>Nenhuma referência nesta combinação.</h3><p>Experimente outra etapa ou visualize toda a biblioteca.</p><button type="button" id="show-all">Ver todas</button></div>
+    </section>
+    <section id="direcao" aria-labelledby="direction-title">
+      <div class="section-heading"><div><p class="eyebrow">02 / Aplicação no MoveMind</p><h2 id="direction-title">Uma direção para as duas primeiras telas.</h2></div><span class="badge">Proposta para sua avaliação</span></div>
+      <div class="direction-grid">
+        <article><span class="step-number">01</span><h3>Registrar com pouca decisão.</h3><p>Câmera em destaque, galeria ao lado e catálogo/manual acessíveis. Foto editorial menor e rascunho em faixa compacta somente quando existir.</p><p class="ref-links">Observe <button data-open="R01">YAZIO · R01</button>, <button data-open="R03">MyFitnessPal · R03</button> e <button data-open="R05">Lifesum · R05</button>.</p><p class="boundary">Aproveitar a hierarquia. A câmera nativa continua sendo a proposta; não precisamos implementar um scanner próprio.</p></article>
+        <article><span class="step-number">02</span><h3>Esperar sem ficar preso.</h3><p>Foto estável, um indicador indeterminado e uma mensagem correspondente ao estado real. Continuar depois preserva o rascunho; cancelar é outra ação.</p><p class="ref-links">Compare <button data-open="R08">Espera YAZIO · R08</button> com <button data-open="M02">MoveMind · M02</button>.</p><p class="boundary">R08 é analogia de hierarquia. Não copiar seu percentual. Cancelamento, retomada e falhas vêm do contrato MoveMind.</p></article>
+      </div>
+      <details class="editorial-details"><summary>Movimento: o que implementar depois</summary><p>Recomendar um único arco indeterminado próximo à foto. Transições de texto de 150–250 ms apenas quando o estado real mudar. Não simular etapas internas do Gemini, contagem de alimentos ou conclusão por temporizador.</p><p>Com movimento reduzido, manter o texto de estado e trocar a animação por um indicador estático. Sem pulsação sobre a foto ou caixas falsas identificando ingredientes. É uma proposta de interação, não uma animação observada nos apps pesquisados.</p></details>
+      <details class="editorial-details"><summary>Diretrizes para revisão, resolução e detalhe</summary><p><strong>Revisão:</strong> lista compacta, uma sugestão preenchida e porção editável; detalhes opcionais recolhidos. Cronometer R09 orienta densidade. A ação de troca documentada pelo Lose It! orienta comportamento.</p><p><strong>Resolver:</strong> trabalhar em um item, com pesquisa ou entrada manual; nutrientes opcionais por 100 g. R12 ajuda a separar busca e alternativa manual.</p><p><strong>Detalhe:</strong> energia e macros antes dos metadados, tabela expansível como R13 e fonte por item. R10 orienta hierarquia; R14 ajuda a comparar gráficos, sem copiar metas diárias para a refeição.</p></details>
+      <div class="contract-note"><strong>Limites que continuam valendo</strong><p>TBCA, Manual e IAEstimada são origens distintas. Estimativa válida não é erro. Ausência não é zero. Sem classificação de prato saudável, metas inventadas, precisão percentual ou registro automático. A próxima entrega será Flutter simulado, após suas escolhas.</p></div>
+    </section>
+    <section id="fontes" aria-labelledby="sources-title">
+      <div class="section-heading"><div><p class="eyebrow">03 / Evidências e limites</p><h2 id="sources-title">O que conseguimos verificar.</h2></div></div>
+      <p class="section-intro">Os seis apps têm material oficial aproveitável. Há sete referências de entrada/captura e uma analogia de espera entre as 16 externas. As outras oito apoiam o restante do fluxo. Falhas, retorno após fechar o app e espera da análise nutricional não estão visualmente comprovados nesta amostra.</p>
+      <div id="sources" class="sources"></div>
+      <p class="credits">Imagens e marcas pertencem aos respectivos titulares. Acervo de referência e análise interna; não são assets do app nem autorização de redistribuição comercial. Os arquivos originais e sua procedência estão registrados em <a href="assets-manifest.json">assets-manifest.json</a>.</p>
+    </section>
+  </main>
+  <footer><span>MoveMind · Vitalidade Imersiva</span><span>Pesquisa primeiro. Flutter depois.</span></footer>
+  <aside class="selection-dock" aria-label="Sua seleção"><div><strong id="favorite-count">0 favoritas</strong><span id="compare-count">0 de 2 para comparar</span></div><button id="compare" type="button" disabled>Comparar</button><button id="clear-compare" type="button" class="quiet" disabled>Limpar comparação</button><button id="export" type="button" class="primary" disabled>Exportar favoritas</button></aside>
+  <div id="announcement" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="viewer" aria-labelledby="viewer-title"><div class="dialog-top"><h2 id="viewer-title">Referência</h2><button id="close-viewer" type="button">Fechar <span aria-hidden="true">×</span></button></div><div id="viewer-content"></div></dialog>
+</body>
+</html>

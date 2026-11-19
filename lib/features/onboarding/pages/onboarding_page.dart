@@ -1,12 +1,19 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/app_images.dart';
+import '../widgets/onboarding_welcome.dart';
+import '../widgets/goal_selection_toggle.dart';
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../profile/models/goal_draft.dart';
+import '../../profile/models/food_goal_draft.dart';
+import '../../profile/models/nutrition_goal_models.dart';
+import '../../profile/widgets/editors/food_goal_fields.dart';
+import '../../profile/widgets/editors/habit_goal_fields.dart';
+import '../../profile/widgets/editors/goal_accordion_card.dart';
+import '../../profile/widgets/editors/health_fields.dart';
+import '../../profile/widgets/editors/priority_selection.dart';
 import '../providers/onboarding_gate.dart';
 import '../providers/onboarding_store.dart';
 
@@ -22,14 +29,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final _height = TextEditingController();
   final _objective = TextEditingController();
   final _notes = TextEditingController();
-  final _water = _GoalDraft(
+  final _water = GoalDraft(
     'agua',
     'Água',
     Icons.water_drop_rounded,
     2,
     'litros',
   );
-  final _sleep = _GoalDraft('sono', 'Sono', Icons.nightlight_round, 8, 'horas');
+  final _sleep = GoalDraft('sono', 'Sono', Icons.nightlight_round, 8, 'horas');
+  final _food = FoodGoalDraft();
   final _selected = <String>{};
   final _preferences = <String>{};
   int _step = 1;
@@ -37,6 +45,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _profileDirty = false;
   bool _waterEnabled = false;
   bool _sleepEnabled = false;
+  bool _foodEnabled = false, _submitting = false;
+  String? _expandedGoal = 'agua';
   String? _localError;
 
   @override
@@ -48,6 +58,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Future<void> _load() async {
     final store = context.read<OnboardingStore>();
     if (!await store.load() || !mounted) return;
+    if (_loaded) {
+      _reconcile(store);
+      setState(() {});
+      return;
+    }
     _selected
       ..clear()
       ..addAll(store.priorities);
@@ -66,12 +81,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
       final scheduled = (goals['agendadas'] as List? ?? const [])
           .whereType<Map<String, dynamic>>();
       _water.read(
-        scheduled.where((g) => g['tipoHabitoNome'] == 'Agua').firstOrNull ??
-            goals['agua'],
+        goals['agua'] ??
+            scheduled.where((g) => g['tipoHabitoNome'] == 'Agua').firstOrNull,
       );
       _sleep.read(
-        scheduled.where((g) => g['tipoHabitoNome'] == 'Sono').firstOrNull ??
-            goals['sono'],
+        goals['sono'] ??
+            scheduled.where((g) => g['tipoHabitoNome'] == 'Sono').firstOrNull,
       );
       _waterEnabled =
           goals['agua'] != null ||
@@ -79,6 +94,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
       _sleepEnabled =
           goals['sono'] != null ||
           scheduled.any((g) => g['tipoHabitoNome'] == 'Sono');
+      final food = goals['alimentacao'];
+      if (food is Map<String, dynamic>) {
+        final data = NutritionGoals.fromJson(food);
+        _food.read(data);
+        _foodEnabled =
+            data.current?.hasTargets == true ||
+            data.scheduled?.hasTargets == true;
+      }
     }
     setState(() => _loaded = true);
   }
@@ -92,6 +115,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
     _water.dispose();
     _sleep.dispose();
+    _food.dispose();
     super.dispose();
   }
 
@@ -101,6 +125,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
   });
 
   Future<void> _advance() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_submitting ||
+        context.read<OnboardingStore>().busy ||
+        context.read<OnboardingStore>().uncertain) {
+      return;
+    }
     if (_step == 1) return _next();
     final store = context.read<OnboardingStore>();
     if (_step == 2) {
@@ -136,22 +166,74 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (saved && mounted) _next();
       return;
     }
-    final saveWater = _waterEnabled && _water.dirty;
-    final saveSleep = _sleepEnabled && _sleep.dirty;
-    final water = saveWater ? _water.request() : null;
-    final sleep = saveSleep ? _sleep.request() : null;
-    if ((saveWater && water == null) || (saveSleep && sleep == null)) {
-      setState(() => _localError = 'Confira os valores e datas das metas.');
-      return;
+    await _saveGoals(store);
+  }
+
+  void _reconcile(OnboardingStore store) {
+    for (final goal in [_water, _sleep]) {
+      final input = goal.request();
+      if (input != null && store.confirmed(goal.type, {goal.type: input})) {
+        goal.dirty = false;
+      }
     }
-    if (water != null || sleep != null) {
-      if (!await store.saveGoals({'agua': water, 'sono': sleep}) || !mounted) {
+    final food = _food.input();
+    if (food != null && store.confirmed('food', food.toJson())) {
+      _food.dirty = false;
+    }
+  }
+
+  Future<void> _saveGoals(OnboardingStore store) async {
+    for (final goal in [_water, _sleep]) {
+      final selected = goal.type == 'agua' ? _waterEnabled : _sleepEnabled;
+      if (selected &&
+          goal.dirty &&
+          (goal.request() == null || goal.start.isBefore(goalsToday()))) {
+        setState(
+          () => _localError =
+              'Confira o valor e defina explicitamente o início da nova vigência: hoje ou uma data futura.',
+        );
         return;
       }
-      _water.dirty = false;
-      _sleep.dirty = false;
     }
-    await _complete();
+    final food = _foodEnabled && _food.dirty ? _food.input() : null;
+    if (_foodEnabled && _food.dirty && food == null) {
+      setState(
+        () => _localError =
+            'Confira os campos alimentares e a data de início. Consulte as metas se o serviço não estiver disponível.',
+      );
+      return;
+    }
+    final resource = store.goals?['alimentacao'];
+    if (food != null &&
+        resource is Map<String, dynamic> &&
+        resource['versao'] != _food.version) {
+      setState(
+        () => _localError =
+            'As metas alimentares mudaram. Revise a versão atual antes de aplicar seu rascunho.',
+      );
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _localError = null;
+    });
+    try {
+      for (final goal in [_water, _sleep]) {
+        final selected = goal.type == 'agua' ? _waterEnabled : _sleepEnabled;
+        if (!selected || !goal.dirty) continue;
+        if (!await store.saveGoals({goal.type: goal.request()}) || !mounted) {
+          return;
+        }
+        goal.dirty = false;
+      }
+      if (food != null) {
+        if (!await store.saveFoodGoals(food.toJson()) || !mounted) return;
+        _food.dirty = false;
+      }
+      if (mounted) await _complete();
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   Future<void> _complete() async {
@@ -172,6 +254,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final horizontalPadding = MediaQuery.sizeOf(context).width < 380
+        ? AppSpacing.lg
+        : AppSpacing.xl;
     final scheme = theme.colorScheme;
     final featureColors = theme.extension<AppFeatureColors>()!;
     final store = context.watch<OnboardingStore>();
@@ -192,16 +277,22 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         : AppMotion.standard,
                     child: !_loaded
                         ? _loading(store, scheme)
+                        : _step == 1
+                        ? OnboardingWelcome(
+                            onBegin:
+                                store.busy || _submitting || store.uncertain
+                                ? null
+                                : _advance,
+                          )
                         : ListView(
                             key: ValueKey(_step),
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.xl,
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
                               AppSpacing.lg,
-                              AppSpacing.xl,
+                              horizontalPadding,
                               AppSpacing.xxl,
                             ),
                             children: [
-                              if (_step == 1) _welcome(theme, scheme),
                               if (_step == 2)
                                 _priorities(
                                   theme,
@@ -227,9 +318,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               ],
                               const SizedBox(height: AppSpacing.xl),
                               FilledButton(
-                                onPressed: store.busy ? null : _advance,
+                                onPressed:
+                                    store.busy || _submitting || store.uncertain
+                                    ? null
+                                    : _advance,
                                 child: Text(
-                                  store.busy
+                                  store.busy || _submitting
                                       ? 'Salvando…'
                                       : switch (_step) {
                                           1 => 'Começar',
@@ -241,7 +335,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               if (_step >= 3) ...[
                                 const SizedBox(height: AppSpacing.sm),
                                 TextButton(
-                                  onPressed: store.busy
+                                  onPressed: store.busy || _submitting
                                       ? null
                                       : () async {
                                           if (_step == 3) {
@@ -254,15 +348,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                     _step == 3
                                         ? 'Preencher depois'
                                         : 'Definir depois',
-                                  ),
-                                ),
-                              ],
-                              if (_step == 1) ...[
-                                const SizedBox(height: AppSpacing.sm),
-                                Center(
-                                  child: Text(
-                                    'Leva menos de 2 minutos.',
-                                    style: theme.textTheme.bodySmall,
                                   ),
                                 ),
                               ],
@@ -285,40 +370,75 @@ class _OnboardingPageState extends State<OnboardingPage> {
       AppSpacing.lg,
       AppSpacing.md,
     ),
-    child: Column(
-      children: [
-        Row(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final label = 'Etapa $_step de 4';
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: theme.textTheme.labelLarge),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final stacked =
+            painter.width +
+                112 +
+                (_step > 1 ? minimumTouchTarget : 0) +
+                AppSpacing.lg >
+            constraints.maxWidth;
+        painter.dispose();
+        final brand = Image.asset(
+          AppImages.mark(theme.brightness),
+          width: 112,
+          height: 40,
+          fit: BoxFit.contain,
+          alignment: Alignment.centerLeft,
+          semanticLabel: 'MoveMind',
+        );
+        final step = Text(
+          label,
+          textAlign: TextAlign.end,
+          style: theme.textTheme.labelLarge,
+        );
+        final back = IconButton(
+          tooltip: 'Voltar para etapa ${_step - 1}',
+          onPressed: context.watch<OnboardingStore>().busy || _submitting
+              ? null
+              : () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  setState(() {
+                    _step--;
+                    _localError = null;
+                  });
+                },
+          icon: const Icon(Icons.arrow_back_rounded),
+        );
+        return Column(
           children: [
-            if (_step > 1)
-              IconButton(
-                tooltip: 'Voltar para etapa ${_step - 1}',
-                onPressed: () => setState(() {
-                  _step--;
-                  _localError = null;
-                }),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-            Expanded(
-              child: Image.asset(
-                AppImages.logoHorizontal(theme.brightness),
-                height: 32,
-                alignment: Alignment.centerLeft,
+            Row(
+              children: [
+                if (_step > 1) back,
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: brand),
+                ),
+                if (!stacked) step,
+              ],
+            ),
+            if (stacked) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Align(alignment: Alignment.centerRight, child: step),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Semantics(
+              label: label,
+              child: LinearProgressIndicator(
+                value: _step / 4,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: scheme.surfaceContainerHighest,
               ),
             ),
-            Text('Etapa $_step de 4', style: theme.textTheme.labelLarge),
           ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Semantics(
-          label: 'Etapa $_step de 4',
-          child: LinearProgressIndicator(
-            value: _step / 4,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(8),
-            backgroundColor: scheme.surfaceContainerHighest,
-          ),
-        ),
-      ],
+        );
+      },
     ),
   );
 
@@ -351,57 +471,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
   );
 
-  Widget _welcome(ThemeData theme, ColorScheme scheme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        child: Image.asset(
-          AppImages.loginHero,
-          semanticLabel: 'Pessoa bebendo água',
-          height: 240,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          alignment: Alignment.center,
-        ),
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      Text('Seu cuidado, no seu ritmo.', style: theme.textTheme.headlineMedium),
-      const SizedBox(height: AppSpacing.sm),
-      Text(
-        'Organize hábitos, acompanhe seu dia e registre o que importa sem complicação.',
-        style: theme.textTheme.bodyLarge,
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      for (final item in const [
-        (
-          Icons.bolt_rounded,
-          'Registros rápidos',
-          'Check-ins sem atrapalhar a rotina.',
-        ),
-        (
-          Icons.wb_sunny_outlined,
-          'Visão do seu dia',
-          'Água e sono em um só lugar.',
-        ),
-        (
-          Icons.auto_graph_rounded,
-          'Evolução com contexto',
-          'Acompanhe seu próprio ritmo.',
-        ),
-      ]) ...[
-        Card(
-          child: ListTile(
-            leading: Icon(item.$1, color: scheme.primary),
-            title: Text(item.$2),
-            subtitle: Text(item.$3),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-      ],
-    ],
-  );
-
   Widget _priorities(
     ThemeData theme,
     ColorScheme scheme,
@@ -420,148 +489,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
         style: theme.textTheme.bodyLarge,
       ),
       const SizedBox(height: AppSpacing.xl),
-      for (final option in const [
-        (
-          'agua',
-          'Hidratação',
-          'Equilíbrio e fluidez',
-          Icons.water_drop_outlined,
-        ),
-        ('sono', 'Sono', 'Descanso e recuperação', Icons.nightlight_outlined),
-      ]) ...[
-        _priorityCard(
-          theme: theme,
-          scheme: scheme,
-          color: features.forType(option.$1),
-          type: option.$1,
-          title: option.$2,
-          subtitle: option.$3,
-          icon: option.$4,
-          reducedMotion: reducedMotion,
-        ),
-        const SizedBox(height: AppSpacing.md),
-      ],
+      PrioritySelection(
+        selectedTypes: _selected,
+        onChanged: (next) => setState(() {
+          _selected
+            ..clear()
+            ..addAll(next);
+          _localError = null;
+        }),
+      ),
       Text(
         'Selecione pelo menos uma prioridade.',
         style: theme.textTheme.bodySmall,
       ),
     ],
-  );
-
-  Widget _priorityCard({
-    required ThemeData theme,
-    required ColorScheme scheme,
-    required Color color,
-    required String type,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool reducedMotion,
-  }) {
-    final selected = _selected.contains(type);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$title, ${selected ? 'selecionado' : 'não selecionado'}',
-      child: _featureCardSurface(
-        scheme: scheme,
-        accent: color,
-        active: selected,
-        reducedMotion: reducedMotion,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => setState(() {
-              selected ? _selected.remove(type) : _selected.add(type);
-              _localError = null;
-            }),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: minimumTouchTarget,
-                    height: minimumTouchTarget,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(AppRadii.control),
-                    ),
-                    child: Icon(icon, color: color, size: 22),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: theme.textTheme.titleMedium),
-                        Text(subtitle, style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected ? color : scheme.surfaceContainerHigh,
-                      border: Border.all(
-                        color: selected ? color : scheme.outline,
-                      ),
-                    ),
-                    child: Icon(
-                      selected ? Icons.check_rounded : Icons.add_rounded,
-                      size: 18,
-                      color: selected
-                          ? scheme.surface
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _featureCardSurface({
-    required ColorScheme scheme,
-    required Color accent,
-    required bool active,
-    required bool reducedMotion,
-    required Widget child,
-  }) => AnimatedContainer(
-    duration: reducedMotion ? Duration.zero : AppMotion.standard,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(AppRadii.card),
-      color: Color.alphaBlend(
-        accent.withValues(alpha: active ? 0.07 : 0.025),
-        scheme.surfaceContainerLow,
-      ),
-      border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.45)),
-    ),
-    child: Stack(
-      children: [
-        Positioned(
-          top: 0,
-          bottom: 0,
-          left: 0,
-          child: Container(
-            width: 5,
-            color: accent.withValues(alpha: active ? 1 : 0.55),
-          ),
-        ),
-        child,
-      ],
-    ),
   );
 
   Widget _profile(ThemeData theme, ColorScheme scheme) => Column(
@@ -574,166 +515,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
         style: theme.textTheme.bodyLarge,
       ),
       const SizedBox(height: AppSpacing.xl),
-      Row(
-        children: [
-          Expanded(
-            child: _field(
-              _weight,
-              'Peso (kg)',
-              hint: 'Ex.: 72,0',
-              numeric: true,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: _field(
-              _height,
-              'Altura (cm)',
-              hint: 'Ex.: 175',
-              numeric: true,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      _field(
-        _objective,
-        'Objetivo principal',
-        hint: 'Ex.: cuidar da minha rotina',
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      Text('Preferências de uso', style: theme.textTheme.titleMedium),
-      Text(
-        'Guardadas para personalização futura.',
-        style: theme.textTheme.bodySmall,
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      LayoutBuilder(
-        builder: (context, constraints) => Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final pref in const [
-              ('lembretes_discretos', 'Lembretes discretos'),
-              ('registros_rapidos', 'Registros rápidos'),
-              ('ritmo_livre', 'Ritmo livre'),
-              ('foco_matinal', 'Foco matinal'),
-            ])
-              _preferenceChip(
-                theme,
-                scheme,
-                pref.$1,
-                pref.$2,
-                constraints.maxWidth,
-              ),
-          ],
-        ),
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      _field(
-        _notes,
-        'Algo mais que devemos considerar? (opcional)',
-        hint: 'Compartilhe apenas se desejar',
-        maxLines: 3,
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      Text(
-        'Use apenas o que se sentir confortável em compartilhar.',
-        style: theme.textTheme.bodySmall,
+      HealthFields(
+        weight: _weight,
+        height: _height,
+        objective: _objective,
+        notes: _notes,
+        usagePreferences: _preferences,
+        onChanged: () => _profileDirty = true,
+        onPreferencesChanged: (next) => setState(() {
+          _preferences
+            ..clear()
+            ..addAll(next);
+          _profileDirty = true;
+        }),
       ),
     ],
-  );
-
-  Widget _preferenceChip(
-    ThemeData theme,
-    ColorScheme scheme,
-    String id,
-    String label,
-    double maxWidth,
-  ) {
-    final selected = _preferences.contains(id);
-    final labelStyle = theme.textTheme.labelMedium!;
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: labelStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final constrainLabel = painter.width + 40 > maxWidth;
-    painter.dispose();
-    final labelWidget = Text(
-      label,
-      style: labelStyle,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
-    );
-    return Semantics(
-      key: ValueKey('preference.$id'),
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.12)
-            : scheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.control),
-          side: BorderSide(
-            color: selected
-                ? scheme.primary.withValues(alpha: 0.55)
-                : scheme.outlineVariant,
-          ),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadii.control),
-          onTap: () => setState(() {
-            _profileDirty = true;
-            selected ? _preferences.remove(id) : _preferences.add(id);
-          }),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: minimumTouchTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
-                    size: 18,
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  if (constrainLabel)
-                    Flexible(fit: FlexFit.loose, child: labelWidget)
-                  else
-                    labelWidget,
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    String? hint,
-    bool numeric = false,
-    int maxLines = 1,
-  }) => TextField(
-    controller: controller,
-    onChanged: (_) => _profileDirty = true,
-    keyboardType: numeric
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : maxLines > 1
-        ? TextInputType.multiline
-        : TextInputType.text,
-    maxLines: maxLines,
-    decoration: InputDecoration(labelText: label, hintText: hint),
   );
 
   Widget _goals(
@@ -741,388 +537,196 @@ class _OnboardingPageState extends State<OnboardingPage> {
     ColorScheme scheme,
     AppFeatureColors features,
     bool reducedMotion,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('Defina um ponto de partida', style: theme.textTheme.headlineMedium),
-      const SizedBox(height: AppSpacing.sm),
-      Text(
-        'Metas ajustáveis para acompanhar seu ritmo, sem cobrança.',
-        style: theme.textTheme.bodyLarge,
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      _goalCard(
-        _water,
-        theme,
-        scheme,
-        features.water,
-        reducedMotion,
-        _waterEnabled,
-        (value) => setState(() {
-          _waterEnabled = value;
-          _water.dirty = true;
-        }),
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      _goalCard(
-        _sleep,
-        theme,
-        scheme,
-        features.sleep,
-        reducedMotion,
-        _sleepEnabled,
-        (value) => setState(() {
-          _sleepEnabled = value;
-          _sleep.dirty = true;
-        }),
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      Text(
-        'Você poderá ajustar essas metas no Perfil futuramente.',
-        style: theme.textTheme.bodySmall,
-      ),
-    ],
-  );
-
-  Widget _goalCard(
-    _GoalDraft goal,
-    ThemeData theme,
-    ColorScheme scheme,
-    Color accent,
-    bool reducedMotion,
-    bool enabled,
-    ValueChanged<bool> onEnabled,
   ) {
-    final compactOptions =
-        MediaQuery.textScalerOf(context).scale(1) > 1.2 ||
-        MediaQuery.sizeOf(context).width < 380;
-    return _featureCardSurface(
-      scheme: scheme,
-      accent: accent,
-      active: enabled,
-      reducedMotion: reducedMotion,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
+    final store = context.watch<OnboardingStore>();
+    final enabled = !store.busy && !_submitting && !store.loading;
+    final foodResource = store.goals?['alimentacao'];
+    final foodData = foodResource is Map<String, dynamic>
+        ? NutritionGoals.fromJson(foodResource)
+        : null;
+    final foodVersion = foodResource is Map<String, dynamic>
+        ? foodResource['versao'] as int?
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Defina um ponto de partida',
+          style: theme.textTheme.headlineMedium,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Escolha uma meta para configurar. Todas são opcionais e podem mudar com seu ritmo.',
+          style: theme.textTheme.bodyLarge,
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        for (final goal in [_water, _sleep]) ...[
+          GoalAccordionCard(
+            type: goal.type,
+            title: goal.title,
+            status:
+                (goal.type == 'agua' ? _waterEnabled : _sleepEnabled) &&
+                    goal.dirty
+                ? GoalCardStatus.selected
+                : goal.existing
+                ? (goal.start.isAfter(goalsToday())
+                      ? GoalCardStatus.scheduled
+                      : GoalCardStatus.active)
+                : (goal.type == 'agua' ? _waterEnabled : _sleepEnabled)
+                ? GoalCardStatus.selected
+                : GoalCardStatus.optional,
+            icon: goal.icon,
+            accent: features.forType(goal.type),
+            expanded: _expandedGoal == goal.type,
+            summary: goal.existing
+                ? 'Meta existente · ${goal.value.text} ${goal.shortUnit}'
+                : (goal.type == 'agua' ? _waterEnabled : _sleepEnabled)
+                ? 'Rascunho · ${goal.value.text} ${goal.shortUnit}'
+                : 'Modelo editável · opcional',
+            enabled: enabled,
+            onToggle: () => setState(
+              () =>
+                  _expandedGoal = _expandedGoal == goal.type ? null : goal.type,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: minimumTouchTarget,
-                  height: minimumTouchTarget,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(AppRadii.control),
+                GoalSelectionToggle(
+                  title: Text(
+                    goal.existing
+                        ? 'Ajustar nesta configuração'
+                        : 'Usar esta meta',
                   ),
-                  child: Icon(goal.icon, color: accent, size: 24),
+                  value: goal.type == 'agua' ? _waterEnabled : _sleepEnabled,
+                  onChanged: enabled
+                      ? (value) => setState(() {
+                          if (goal.type == 'agua') {
+                            _waterEnabled = value;
+                          } else {
+                            _sleepEnabled = value;
+                          }
+                          if (value) goal.dirty = true;
+                        })
+                      : null,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        goal.periodicity == 2
-                            ? '${goal.title} por semana'
-                            : goal.type == 'sono'
-                            ? 'Sono por noite'
-                            : 'Água por dia',
-                        style: theme.textTheme.titleMedium,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        goal.type == 'sono'
-                            ? 'Descanso restaurador'
-                            : 'Hidratação contínua',
-                        style: theme.textTheme.bodySmall,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+                HabitGoalFields(
+                  goal: goal,
+                  accent: features.forType(goal.type),
+                  enabled:
+                      enabled &&
+                      (goal.type == 'agua' ? _waterEnabled : _sleepEnabled),
+                  onChanged: () => setState(() => _localError = null),
+                  onPickDate: (end) => _pickDate(goal, end: end),
                 ),
-                if (enabled)
-                  _goalOptionsButton(goal, accent, theme, compactOptions),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(AppRadii.control),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        GoalAccordionCard(
+          type: 'alimentacao',
+          title: 'Alimentação',
+          status: _foodEnabled && _food.dirty
+              ? GoalCardStatus.selected
+              : foodData?.current?.hasTargets == true
+              ? GoalCardStatus.active
+              : foodData?.scheduled?.hasTargets == true
+              ? GoalCardStatus.scheduled
+              : _foodEnabled
+              ? GoalCardStatus.selected
+              : GoalCardStatus.optional,
+          icon: Icons.restaurant_outlined,
+          accent: features.meal,
+          expanded: _expandedGoal == 'alimentacao',
+          summary: _food.summary,
+          enabled: enabled,
+          onToggle: () => setState(
+            () => _expandedGoal = _expandedGoal == 'alimentacao'
+                ? null
+                : 'alimentacao',
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GoalSelectionToggle(
+                title: const Text('Configurar metas alimentares'),
+                value: _foodEnabled,
+                onChanged: enabled
+                    ? (value) => setState(() {
+                        _foodEnabled = value;
+                      })
+                    : null,
               ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Diminuir meta de ${goal.title}',
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surfaceContainerHigh,
-                      foregroundColor: scheme.onSurface,
-                      minimumSize: const Size.square(minimumTouchTarget),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.control),
-                      ),
-                    ),
-                    onPressed: enabled && goal.canAdjust(-1)
-                        ? () => setState(() => goal.adjust(-1))
-                        : null,
-                    icon: const Icon(Icons.remove_rounded),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _goalValueInput(goal, theme, accent, enabled),
-                        Text(
-                          enabled ? 'Toque para digitar' : 'Ative para ajustar',
-                          style: theme.textTheme.labelSmall,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  IconButton(
-                    tooltip: 'Aumentar meta de ${goal.title}',
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surfaceContainerHigh,
-                      foregroundColor: scheme.onSurface,
-                      minimumSize: const Size.square(minimumTouchTarget),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.control),
-                      ),
-                    ),
-                    onPressed: enabled && goal.canAdjust(1)
-                        ? () => setState(() => goal.adjust(1))
-                        : null,
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                ],
+              if (foodVersion == null)
+                const Text(
+                  'As metas alimentares ainda não estão disponíveis. Você pode concluir as outras configurações e tentar novamente depois.',
+                ),
+              FoodGoalFields(
+                draft: _food,
+                enabled: enabled && _foodEnabled && foodVersion != null,
+                weight: _number(_weight.text),
+                height: _number(_height.text),
+                createSuggestionStore: store.createSuggestionStore,
+                onChanged: () => setState(() => _localError = null),
+                onPickDate: _pickFoodDate,
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (!goal.existing)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Usar esta meta',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                  Semantics(
-                    label: 'Criar meta de ${goal.title}',
-                    child: Switch(value: enabled, onChanged: onEnabled),
-                  ),
-                ],
-              ),
-            if (goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ||
-                goal.end != null)
-              Text(
-                '${goal.start.isAfter(DateUtils.dateOnly(DateTime.now())) ? 'Início: ${_date(goal.start)}' : 'Início: hoje'}${goal.end != null ? ' · Fim: ${_date(goal.end!)}' : ''}',
-                style: theme.textTheme.bodySmall,
-              ),
-            if (enabled) ...[
-              if (reducedMotion)
-                goal.advanced
-                    ? _goalAdvancedOptions(goal)
-                    : const SizedBox.shrink()
-              else
-                AnimatedSize(
-                  duration: AppMotion.standard,
-                  alignment: Alignment.topCenter,
-                  child: goal.advanced
-                      ? _goalAdvancedOptions(goal)
-                      : const SizedBox.shrink(),
+              if (_food.dirty &&
+                  foodVersion != null &&
+                  foodVersion != _food.version)
+                TextButton(
+                  onPressed: enabled
+                      ? () => setState(() {
+                          _food.version = foodVersion;
+                          _localError = null;
+                        })
+                      : null,
+                  child: const Text('Revisei meu rascunho com a versão atual'),
                 ),
             ],
-          ],
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _goalOptionsButton(
-    _GoalDraft goal,
-    Color accent,
-    ThemeData theme,
-    bool compact,
-  ) => compact
-      ? IconButton(
-          tooltip: goal.advanced ? 'Ocultar opções' : 'Mais opções',
-          onPressed: () => setState(() => goal.advanced = !goal.advanced),
-          icon: Icon(
-            goal.advanced ? Icons.expand_less_rounded : Icons.tune_rounded,
-            color: accent,
-            size: 20,
+        if (store.uncertain) ...[
+          const SizedBox(height: AppSpacing.lg),
+          OutlinedButton.icon(
+            onPressed: enabled ? _load : null,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Consultar configuração atual'),
           ),
-        )
-      : Tooltip(
-          message: goal.advanced ? 'Ocultar opções' : 'Mais opções',
-          child: TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: accent,
-              minimumSize: const Size(0, minimumTouchTarget),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              textStyle: theme.textTheme.labelSmall,
-            ),
-            onPressed: () => setState(() => goal.advanced = !goal.advanced),
-            icon: Icon(
-              goal.advanced ? Icons.expand_less_rounded : Icons.tune_rounded,
-              size: 16,
-            ),
-            label: const Text('Mais opções'),
-          ),
-        );
-
-  Widget _goalValueInput(
-    _GoalDraft goal,
-    ThemeData theme,
-    Color accent,
-    bool enabled,
-  ) {
-    final valueStyle = theme.textTheme.headlineMedium!;
-    final unitStyle = theme.textTheme.titleLarge!.copyWith(color: accent);
-    double measuredWidth(String text, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final unitWidth = measuredWidth(goal.shortUnit, unitStyle);
-        final valueWidth = measuredWidth(
-          goal.value.text.isEmpty ? '0' : goal.value.text,
-          valueStyle,
-        );
-        final available = math.max(
-          0.0,
-          constraints.maxWidth - unitWidth - AppSpacing.xs,
-        );
-        final fieldWidth = math.min(
-          math.max(valueWidth + 16, minimumTouchTarget),
-          available,
-        );
-        return Row(
-          key: ValueKey('goal.value.${goal.type}'),
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: fieldWidth,
-              child: Semantics(
-                label: 'Valor alvo de ${goal.title} em ${goal.shortUnit}',
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: minimumTouchTarget,
-                  ),
-                  child: TextField(
-                    controller: goal.value,
-                    readOnly: !enabled,
-                    canRequestFocus: enabled,
-                    onChanged: (_) => setState(() => goal.dirty = true),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
-                    ],
-                    textAlign: TextAlign.center,
-                    style: valueStyle,
-                    decoration: const InputDecoration.collapsed(hintText: '0'),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(goal.shortUnit, style: unitStyle),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _goalAdvancedOptions(_GoalDraft goal) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      DropdownButtonFormField<String>(
-        key: ValueKey('${goal.type}-${goal.unit}'),
-        initialValue: goal.unit,
-        decoration: const InputDecoration(labelText: 'Unidade'),
-        items:
-            (goal.type == 'agua'
-                    ? const [('litros', 'L'), ('mililitros', 'mL')]
-                    : const [('horas', 'h'), ('minutos', 'min')])
-                .map(
-                  (item) =>
-                      DropdownMenuItem(value: item.$1, child: Text(item.$2)),
-                )
-                .toList(),
-        onChanged: (value) => setState(() {
-          if (value != null) {
-            goal.changeUnit(value);
-            goal.dirty = true;
-          }
-        }),
-      ),
-      const SizedBox(height: AppSpacing.md),
-      SegmentedButton<int>(
-        segments: const [
-          ButtonSegment(value: 1, label: Text('Diária')),
-          ButtonSegment(value: 2, label: Text('Semanal')),
         ],
-        selected: {goal.periodicity},
-        onSelectionChanged: (value) => setState(() {
-          goal.changePeriod(value.first);
-          goal.dirty = true;
-        }),
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      TextButton.icon(
-        onPressed: () => _pickDate(goal, end: false),
-        icon: const Icon(Icons.event_outlined),
-        label: Text('Início: ${_date(goal.start)}'),
-      ),
-      TextButton.icon(
-        onPressed: () => _pickDate(goal, end: true),
-        icon: const Icon(Icons.event_busy_outlined),
-        label: Text(
-          goal.end == null ? 'Sem término' : 'Término: ${_date(goal.end!)}',
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'Você poderá ajustar essas metas no Perfil futuramente.',
+          style: theme.textTheme.bodySmall,
         ),
-      ),
-      if (goal.end != null)
-        TextButton(
-          onPressed: () => setState(() {
-            goal.end = null;
-            goal.dirty = true;
-          }),
-          child: const Text('Remover término'),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Future<void> _pickDate(_GoalDraft goal, {required bool end}) async {
-    final today = DateUtils.dateOnly(DateTime.now());
+  Future<void> _pickFoodDate() async {
+    final today = goalsToday();
+    final initial = _food.start.isBefore(today) ? today : _food.start;
+    final value = await showDatePicker(
+      context: context,
+      firstDate: today,
+      initialDate: initial,
+      lastDate: DateTime(initial.year + 10, 12, 31),
+    );
+    if (value != null && mounted) {
+      setState(() {
+        _food.start = value;
+        _food.dirty = true;
+      });
+    }
+  }
+
+  Future<void> _pickDate(GoalDraft goal, {required bool end}) async {
+    final today = goalsToday();
     final first = end && goal.start.isAfter(today) ? goal.start : today;
     final selected = await showDatePicker(
       context: context,
-      initialDate: end ? (goal.end ?? first) : goal.start,
+      initialDate: end
+          ? (goal.end == null || goal.end!.isBefore(first) ? first : goal.end!)
+          : (goal.start.isBefore(today) ? today : goal.start),
       firstDate: end ? first : today,
       lastDate: today.add(const Duration(days: 3650)),
     );
@@ -1137,130 +741,4 @@ class _OnboardingPageState extends State<OnboardingPage> {
       }
     });
   }
-
-  static String _date(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-}
-
-class _GoalDraft {
-  _GoalDraft(this.type, this.title, this.icon, double initial, this.unit)
-    : value = TextEditingController(
-        text: initial.toStringAsFixed(1).replaceAll('.', ','),
-      ),
-      start = DateUtils.dateOnly(DateTime.now());
-
-  final String type;
-  final String title;
-  final IconData icon;
-  final TextEditingController value;
-  String unit;
-  bool dirty = false;
-  bool existing = false;
-  bool advanced = false;
-  int periodicity = 1;
-  DateTime start;
-  DateTime? end;
-
-  void read(Object? data) {
-    if (data is! Map<String, dynamic>) return;
-    existing = true;
-    value.text = '${data['valorAlvo'] ?? value.text}';
-    unit = (data['unidade'] as String?) ?? unit;
-    periodicity = (data['periodicidade'] as num?)?.toInt() ?? 1;
-    start = DateTime.tryParse('${data['inicio'] ?? ''}') ?? start;
-    end = DateTime.tryParse('${data['fim'] ?? ''}');
-    if (start.isBefore(DateUtils.dateOnly(DateTime.now()))) {
-      start = DateUtils.dateOnly(DateTime.now());
-    }
-  }
-
-  String get shortUnit => switch (unit) {
-    'litros' => 'L',
-    'mililitros' => 'mL',
-    'horas' => 'h',
-    _ => 'min',
-  };
-
-  double get _unitMultiplier => switch (unit) {
-    'mililitros' => 1000,
-    'minutos' => 60,
-    _ => 1,
-  };
-
-  double get _max =>
-      (type == 'agua' ? 20.0 : 24.0) *
-      (periodicity == 2 ? 7 : 1) *
-      _unitMultiplier;
-
-  double get _step =>
-      (type == 'agua' ? 0.25 : 0.5) *
-      (periodicity == 2 ? 7 : 1) *
-      _unitMultiplier;
-
-  double? get _amount =>
-      double.tryParse(value.text.trim().replaceAll(',', '.'));
-
-  bool canAdjust(int direction) {
-    final amount = _amount;
-    if (amount == null || !amount.isFinite) return false;
-    final next = amount + direction * _step;
-    return next > 0 && next <= _max;
-  }
-
-  void adjust(int direction) {
-    if (!canAdjust(direction)) return;
-    value.text = _display(_amount! + direction * _step).replaceAll('.', ',');
-    dirty = true;
-  }
-
-  void changeUnit(String next) {
-    final amount = double.tryParse(value.text.replaceAll(',', '.'));
-    if (amount != null) {
-      if (unit == 'litros' && next == 'mililitros' ||
-          unit == 'horas' && next == 'minutos') {
-        value.text = (amount * (unit == 'litros' ? 1000 : 60)).toStringAsFixed(
-          0,
-        );
-      } else if (unit == 'mililitros' && next == 'litros' ||
-          unit == 'minutos' && next == 'horas') {
-        value.text = _display(amount / (unit == 'mililitros' ? 1000 : 60));
-      }
-    }
-    unit = next;
-  }
-
-  void changePeriod(int next) {
-    final amount = double.tryParse(value.text.replaceAll(',', '.'));
-    if (amount != null && next != periodicity) {
-      value.text = _display(next == 2 ? amount * 7 : amount / 7);
-    }
-    periodicity = next;
-  }
-
-  static String _display(double value) => value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(2);
-
-  Map<String, dynamic>? request() {
-    final amount = _amount;
-    if (amount == null ||
-        amount <= 0 ||
-        amount > _max ||
-        ((amount * 100) - (amount * 100).round()).abs() > 0.000001 ||
-        (end != null && end!.isBefore(start))) {
-      return null;
-    }
-    return {
-      'valorAlvo': amount,
-      'unidade': unit,
-      'periodicidade': periodicity,
-      'dataInicio': _iso(start),
-      'dataFim': end == null ? null : _iso(end!),
-    };
-  }
-
-  static String _iso(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-
-  void dispose() => value.dispose();
 }

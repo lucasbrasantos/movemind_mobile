@@ -57,8 +57,11 @@ Continue a partir de “Entrada da refeição” nesta sequência principal:
 1. “Entrada da refeição” Dark/Light.
 2. “Análise da refeição” Dark/Light.
 3. “Revisão da refeição” Dark/Light.
+4. “Detalhe da refeição” Dark/Light, após a confirmação, também reutilizado pelo histórico.
 
-Posicione “Refeição com baixa confiança” Dark/Light abaixo de Análise/Revisão como ramo alternativo de recuperação, deixando claro que pode retornar para nova foto, busca ou entrada manual. Não coloque baixa confiança como conclusão do fluxo principal.
+Posicione “Resolver alimento” Dark/Light (referência 3.2) abaixo de Revisão como ramo de ajuste de um único item, retornando à mesma revisão. Não desviar o prato inteiro por baixa confiança ou por conter estimativa de IA válida.
+
+Quando existirem as revisões com títulos V2.1, use-as no fluxo atual de alimentação. Preserve as versões anteriores, inclusive “Refeição com baixa confiança”, na área de referências históricas/revisão, sem excluí-las nem modificar seu conteúdo. Não criar telas ausentes ao organizar.
 
 FLUXO 5 — PERFIL E CONFIGURAÇÕES
 Crie um grupo separado abaixo ou à direita da Home:
@@ -96,7 +99,7 @@ DONE WHEN
 - Todas as telas existentes estão em grupos claros por jornada.
 - A ordem principal é Inicialização/Acesso → Onboarding → Home.
 - Registros rápidos partem do Hub Registrar.
-- Alimentação segue Entrada → Análise → Revisão, com baixa confiança como ramo.
+- Alimentação segue Entrada → Análise → Revisão → Detalhe, com resolução por item como ramo que retorna à revisão.
 - Perfil leva a Configurações.
 - Estados de loading, vazio, erro e sessão expirada aparecem próximos do contexto que os origina.
 - Cada Dark está alinhado acima de sua versão Light.

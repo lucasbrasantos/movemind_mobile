@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "707109435614",
+    "project_id": "movemind-520a8",
+    "storage_bucket": "movemind-520a8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:707109435614:android:8ce18f073b409c6f32aa4f",
+        "android_client_info": {
+          "package_name": "com.movemind.app.movemind"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "707109435614-kb4ovbk6idpvl5mgf71530jr1kuk357k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.movemind.app.movemind",
+            "certificate_hash": "760b645c8f7e7a98ebcd900a4c6ec00ece075872"
+          }
+        },
+        {
+          "client_id": "707109435614-dkd6289mebbnmt871t3i4it5ko42rb37.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyASVQPyEru6lakWNlwWmlHseEgQhX_U75U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "707109435614-dkd6289mebbnmt871t3i4it5ko42rb37.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

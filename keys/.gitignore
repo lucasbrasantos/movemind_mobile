@@ -1,0 +1,4 @@
+# Keep documentation visible; do not version private keys or credentials here.
+*
+!.gitignore
+!README.md

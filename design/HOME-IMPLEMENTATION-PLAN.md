@@ -1,4 +1,4 @@
-# Home diaria — guia para a proxima implementacao
+# Home diaria — guia da implementacao
 
 ## Objetivo e referencias
 
@@ -80,6 +80,81 @@ os DTOs e o envelope HTTP atuais antes de criar modelos no Flutter.
   semantica, alvos >=48 dp e reducao de movimento.
 - `flutter analyze --no-pub`, testes comportamentais e build Android debug
   passam. Conferencia visual em dispositivo e iOS sao reportadas separadamente.
+
+## Entrega alinhada e implementada
+
+O alinhamento aprovado adotou `home-2.png` como composição principal, com apoio
+visual de `home-1.png`, somente resumos e nenhum formulário de registro nesta
+entrega. Os destinos ainda pendentes abrem o aviso **Ainda não implementado**
+ao toque, sem etiquetas de disponibilidade na tela. Água/Sono e o CTA do hero
+levam ao resumo dentro da Home; Hoje leva ao início da página. Sem prioridades salvas,
+Água/Sono aparecem como sugestões explícitas, sem alterar a conta.
+
+`HomeService`, modelos tipados e `HomeStore` estão em `features/home`. O provider
+usa a sessão existente, evita refresh simultâneo e descarta dados/respostas ao
+sair, expirar a sessão ou trocar de conta. `/api/v1/me` fornece o nome real da
+conta, inclusive na restauração de sessão. O dia da Home vem do resumo de água
+sem data; Sono usa esse mesmo dia no pedido. Essa leitura de água ocorre mesmo
+em contas que priorizam só Sono, mas seu card e resumo ficam ausentes.
+O tratamento de 401 do `ApiClient` confere o token enviado contra o atual antes
+de expirar a sessão, impedindo que uma resposta da conta anterior encerre a nova.
+
+Os períodos de meta e percentuais vêm diretamente dos DTOs, com conversão apenas
+para apresentação. Sono informa a associação pela data de início. A ausência
+de registros usa as contagens dos hábitos visíveis. Refresh remove os valores
+anteriores; falha exibe indisponibilidade/retry, sem sincronização ou cache
+anunciado. Dispensar o aviso preserva uma ação de nova tentativa. Atualização
+por gesto, nova tentativa e ao retomar o app usa a mesma integração.
+
+A composição consome tema, fontes, assets e tokens existentes, com acentos de
+água/sono, safe areas, rolagem e redução de movimento. Texto ampliado adapta
+cards e barra inferior; os destinos preservam rótulos semânticos e tooltips.
+O widget de navegação permanece na feature até existir outro destino real que
+justifique um AppShell. O topo contém apenas logo e notificações; Perfil abre
+um modal temporário com saída da conta, fechamento e prévia debug quando
+habilitada. A navegação compacta usa fontes de 12 sp, ícones de 22 dp e alvos
+de toque de pelo menos 48 dp, preservando safe area, semântica e tooltips.
+
+### Verificação desta entrega — 2026-10-02
+
+- Checkout mobile inclui `370424c`; ambos os repositórios estão disponíveis.
+- `flutter analyze --no-pub`: sem apontamentos.
+- `flutter test --no-pub --concurrency=2`: 157 testes aprovados, incluindo 36
+  novos testes de integração/estado da Home e comportamento da página. A suíte
+  mantém cobertura de autenticação, onboarding, tema e proteção de rotas.
+- `flutter build apk --debug --no-pub`: aprovado; APK em
+  `build/app/outputs/flutter-apk/app-debug.apk`.
+- Leituras do novo `HomeService` contra a API/SQL Server isolados: login, usuário,
+  prioridades, água, sono, identidade, datas/períodos e proteção sem token (401)
+  conferidos. Nenhum registro, meta ou prioridade foi alterado nesse teste.
+- Prévias de widgets inspecionadas com dados de teste: Dark/Light, 360/390 dp,
+  texto 1,0/1,8 e estados de loading, vazio e falha. Alvos de toque e rótulos
+  foram verificados por testes de acessibilidade. Essa etapa não equivale à
+  conferência visual em emulador/dispositivo, que permanece pendente.
+- iOS não foi compilado/executado: o ambiente Linux não dispõe de Xcode.
+- Backend, configurações locais, dependências e lockfiles preservados. Nenhum
+  commit ou push da implementação foi feito na entrega inicial de 2026-10-02.
+
+### Verificação dos ajustes da Home — 2026-10-03
+
+- `flutter analyze --no-pub`: sem apontamentos.
+- `flutter test --no-pub --concurrency=2`: 159 testes aprovados. Inclui atualização
+  por gesto durante carregamento e com pedidos concorrentes, falha/retry, modal
+  de Perfil, cancelamento, logout, 401, prévia debug e proteção de rotas, além da
+  cobertura existente de prioridades, períodos de meta, autenticação, onboarding
+  e temas.
+- Layout e acessibilidade da Home e do modal conferidos por testes de widgets
+  em Dark/Light, 360/390 dp e texto 1,0/1,8. Alvos de toque >=48 dp e rótulos
+  acessíveis aprovados; essa validação não equivale à execução em dispositivo.
+- `HOME_RENDER_DIR` exporta somente `home-dark-full.png` e `home-light-full.png`
+  em 390 dp. Capturas inspecionadas e enviadas nos emails de cada etapa, sempre
+  com dados de teste identificados, sem representar dados reais da conta.
+- Validação visual em emulador/aparelho continua pendente. iOS não foi
+  compilado/executado: o ambiente Linux não dispõe de Xcode.
+- APK e ngrok foram dispensados pelo usuário nesta rodada; o build Android debug
+  da entrega inicial não foi repetido para estes ajustes.
+- A preparação e os ajustes têm commits separados publicados na `lucas`.
+  Mobile mantém `main` e backend mantém `master`; abrir PR exige confirmação.
 
 ## Ambiente do Codex Cloud
 

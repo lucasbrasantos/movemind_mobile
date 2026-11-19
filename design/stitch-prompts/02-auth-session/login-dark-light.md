@@ -19,7 +19,7 @@ PRODUTO E DIREÇÃO
 MoveMind é um guia diário de saúde, hábitos e performance para jovens e adultos digitalmente fluentes. A direção “Vitalidade Imersiva” é uma health-tech cinematográfica, expressiva, moderna, premium e humana. Use Montserrat em títulos e Be Vietnam Pro em interface e corpo. Preserve assimetria controlada, fotografia contextual, superfícies tonais e um único foco atmosférico. Não parecer hospital, academia hardcore, fintech ou app gamer.
 
 OBJETIVO FUNCIONAL
-Permitir autenticação real por e-mail e senha com baixa fricção. O fluxo funcional existente contém somente E-mail, Senha, revelar/ocultar senha e Entrar. Não inventar cadastro, recuperação de senha, login social, biometria, termos, marketing ou links não implementados.
+Permitir autenticação real por e-mail/senha e Google com baixa fricção. O login contém E-mail, Senha, revelar/ocultar senha, Entrar, Criar conta, Esqueci minha senha e Continuar com Google. Cadastro, confirmação e recuperação por código reutilizam a composição, conforme docs/AUTH.md. Não inventar biometria, outros provedores, termos ou links não implementados.
 
 ARQUITETURA IDÊNTICA NOS DOIS TEMAS
 1. Safe area e status bar Android.
@@ -52,7 +52,7 @@ MOTION
 Feedback de toque em 80–150ms; foco, entrada e loading em 150–300ms; haptic leve somente após autenticação confirmada; reduced motion usa fades curtos ou mudança instantânea. Nada de animação decorativa infinita.
 
 PROIBIÇÕES
-Não gerar cadastro, “Esqueci minha senha”, Google/Apple/Facebook, bottom navigation, diagnóstico, gamificação, bento grid, glass dominante, neon, sombras dramáticas, campos pill, texto de baixo contraste, duas versões dentro do mesmo canvas ou qualquer tela além dos dois Logins pedidos.
+Preservar o escopo de autenticação de docs/AUTH.md: cadastro, confirmação, recuperação e Google no Android. Não gerar Apple/Facebook, bottom navigation, diagnóstico, gamificação, bento grid, glass dominante, neon, sombras dramáticas, campos pill ou texto de baixo contraste. A restrição anterior a login exclusivo por senha foi substituída pela entrega de 22/10/2026.
 
 VERIFICAÇÃO FINAL
 Confirme internamente que existem exatamente dois canvases mobile independentes, um Dark e um Light, com estrutura e conteúdo idênticos, títulos exatos e nenhuma saída adicional.

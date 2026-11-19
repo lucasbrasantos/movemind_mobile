@@ -1,3 +1,4 @@
+import 'meal_real_test_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,11 +7,13 @@ import 'package:movemind/app/app_provider.dart';
 import 'package:movemind/app/app_providers.dart';
 import 'package:movemind/app/routes/app_routes.dart';
 import 'package:movemind/app/routes/route_generator.dart';
+import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/features/auth/pages/login_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
 
 import 'test_helpers.dart';
+import 'profile_test_helpers.dart';
 
 void main() {
   setUp(() {
@@ -72,9 +75,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('Email: usuario@movemind.local'), findsOneWidget);
-    expect(find.text('Perfis: Usuario'), findsOneWidget);
-    await tester.tap(find.text('Sair da conta'));
+    expect(find.text('Olá, Usuario'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home.nav.Perfil')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile.settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings.logout')));
+    await tester.tap(find.byKey(const Key('settings.logout')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings.logout.dialog')), findsOneWidget);
+    expect(store.status, AuthStatus.authenticated);
+    await tester.tap(find.byKey(const Key('settings.logout.confirm')));
     await tester.pumpAndSettle();
     expect(store.status, AuthStatus.unauthenticated);
     expect(storage.value, isNull);
@@ -99,7 +110,11 @@ void main() {
       AppProviders(
         appProvider: buildAppProvider(),
         authStore: store,
+        realMealStore: buildRealMealStore(store),
+        homeStore: buildHomeStore(store),
+        profileStore: buildProfileStore(store),
         child: MaterialApp(
+          theme: AppTheme.light(),
           initialRoute: AppRoutes.login,
           onGenerateRoute: (settings) =>
               RouteGenerator.generateRoute(settings, authStatus: store.status),
@@ -107,7 +122,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Sessao atual'), findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Entrar'), findsNothing);
   });
 }
@@ -120,5 +135,8 @@ Widget _testApp(
 }) => AppProviders(
   appProvider: appProvider ?? buildAppProvider(),
   authStore: store,
-  child: wrapMaterial ? MaterialApp(home: home) : home,
+  realMealStore: buildRealMealStore(store),
+  homeStore: buildHomeStore(store),
+  profileStore: buildProfileStore(store),
+  child: wrapMaterial ? MaterialApp(theme: AppTheme.light(), home: home) : home,
 );
