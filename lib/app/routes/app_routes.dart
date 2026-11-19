@@ -25,6 +25,8 @@ class AppRoutes {
   static const String mealCatalog = '/records/meals/catalog';
   static const String mealManual = '/records/meals/manual';
   static const String mealDetail = '/records/meals/detail';
+  static const String insightsFood = '/insights/alimentacao';
+  static const String insightsFoodDay = '/insights/alimentacao/dia';
   static const String mealPreviewEntry = '/debug/meals';
   static const String mealPreviewAnalysis = '/debug/meals/analysis';
 }

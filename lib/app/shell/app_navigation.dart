@@ -12,6 +12,8 @@ class AppNavigation extends StatelessWidget {
     required this.onProfile,
     required this.onUnavailable,
     this.recordsSelected = false,
+    this.insightsSelected = false,
+    this.onInsights,
     this.onRecords,
     this.onRegister,
     this.registerAnchorKey,
@@ -19,8 +21,8 @@ class AppNavigation extends StatelessWidget {
   });
   final GlobalKey? registerAnchorKey;
   final bool profileSelected;
-  final bool recordsSelected;
-  final VoidCallback? onRecords, onRegister;
+  final bool recordsSelected, insightsSelected;
+  final VoidCallback? onRecords, onRegister, onInsights;
   final VoidCallback onHome;
   final VoidCallback onProfile;
   final ValueChanged<String> onUnavailable;
@@ -101,8 +103,6 @@ class AppNavigation extends StatelessWidget {
             AppSpacing.sm +
             safeBottom;
 
-        print('AppNavigation: height=$height, showLabels=$showLabels');
-
         final panel = DecoratedBox(
           key: const Key('app.navigation.glass'),
           decoration: BoxDecoration(
@@ -165,6 +165,8 @@ class AppNavigation extends StatelessWidget {
                           icon: icons[index],
                           selected: profileSelected
                               ? index == 4
+                              : insightsSelected
+                              ? index == 3
                               : recordsSelected
                               ? index == 1
                               : index == 0,
@@ -179,6 +181,8 @@ class AppNavigation extends StatelessWidget {
                               onRecords ?? () => onUnavailable(labels[index]),
                             2 =>
                               onRegister ?? () => onUnavailable(labels[index]),
+                            3 =>
+                              onInsights ?? () => onUnavailable(labels[index]),
                             4 => onProfile,
                             _ => () => onUnavailable(labels[index]),
                           },

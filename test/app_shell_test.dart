@@ -7,15 +7,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:movemind/app/app.dart';
 import 'package:movemind/app/app_providers.dart';
 import 'package:movemind/app/routes/app_routes.dart';
 import 'package:movemind/app/shell/app_shell.dart';
+import 'package:movemind/core/http/api_client.dart';
 import 'package:movemind/features/auth/pages/login_page.dart';
 import 'package:movemind/features/auth/pages/session_expired_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
 import 'package:movemind/features/home/pages/home_page.dart';
 import 'package:movemind/features/home/providers/home_store.dart';
+import 'package:movemind/features/insights/data/insights_service.dart';
+import 'package:movemind/features/insights/pages/insights_page.dart';
 import 'package:movemind/features/profile/pages/goals_editor_page.dart';
 import 'package:movemind/features/profile/pages/health_editor_page.dart';
 import 'package:movemind/features/profile/pages/priorities_editor_page.dart';
@@ -34,6 +38,9 @@ import 'test_helpers.dart';
 class _ShellApi {
   final homeRequests = <http.Request>[];
   final profileRequests = <http.Request>[];
+  final insightsRequests = <http.Request>[];
+  bool failInsights = false;
+  Completer<void>? holdInsightsWeek;
   List<String> priorities = ['agua', 'sono'];
   int userId = 7;
   bool unauthorized = false;
@@ -80,6 +87,98 @@ class _ShellApi {
       ),
     );
   }
+
+  Future<http.Response> insights(http.Request request) async {
+    insightsRequests.add(request);
+    if (failInsights) return http.Response('Unavailable', 503);
+    final period = request.url.queryParameters['periodo'] ?? '7d';
+    if (request.url.path.endsWith('/resumo') && period == '7d') {
+      await holdInsightsWeek?.future;
+    }
+    final date = DateTime.utc(2026, 11, 16);
+    final days = switch (period) {
+      'hoje' => 1,
+      '30d' => 30,
+      _ => 7,
+    };
+    final start = period == 'hoje' ? date : date.subtract(Duration(days: days));
+    String iso(DateTime day) => day.toIso8601String().substring(0, 10);
+    final window = {
+      'periodo': period,
+      'dataReferencia': iso(date),
+      'inicio': iso(start),
+      'fim': iso(start.add(Duration(days: days - 1))),
+    };
+    Map<String, dynamic> metric(String unit, num? average) => {
+      'unidade': unit,
+      'mediaDiaria': average,
+      'diasComRegistros': average == null ? 0 : 1,
+      'diasComValor': average == null ? 0 : 1,
+      'parcial': false,
+      'possuiEstimativas': false,
+    };
+    final nutrient = request.url.queryParameters['nutriente'];
+    final protein = nutrient == 'PROTEINAS_G';
+    final payload = switch (request.url.path) {
+      '/api/v1/me/insights/resumo' => {
+        'periodo': window,
+        'agua': metric('mL', 1800),
+        'sono': metric('min', 440),
+        'alimentacao': metric('kcal', 2010),
+      },
+      '/api/v1/me/insights/alimentacao' => {
+        'periodo': window,
+        'codigoNutriente': nutrient,
+        'resumo': metric(protein ? 'g' : 'kcal', protein ? 118 : 2010),
+        'dias': [
+          for (var i = 0; i < days; i++)
+            {
+              'data': iso(start.add(Duration(days: i))),
+              'valor': i != 0
+                  ? null
+                  : protein
+                  ? 118
+                  : 2010,
+              'metaDiaria': protein ? 110 : null,
+              'quantidadeRefeicoes': i == 0 ? 1 : 0,
+              'parcial': false,
+              'possuiEstimativas': false,
+            },
+        ],
+        'principaisFontes': [
+          {'nome': 'Frango grelhado', 'valor': protein ? 118 : 2010},
+        ],
+      },
+      '/api/v1/me/registros/refeicoes' => {
+        'pagina': 1,
+        'tamanhoPagina': 50,
+        'totalItens': 1,
+        'totalPaginas': 1,
+        'itens': [
+          {
+            'id': 17,
+            'descricao': 'Almoço de teste',
+            'dataHoraRegistro':
+                "${request.url.queryParameters['inicio']}T12:20:00",
+            'itens': [
+              {
+                'id': 35,
+                'descricao': 'Frango grelhado',
+                'nutrientes': [
+                  {'codigo': 'PROTEINAS_G', 'unidade': 'g', 'quantidade': 118},
+                ],
+              },
+            ],
+            'totais': [
+              {'codigo': 'PROTEINAS_G', 'unidade': 'g', 'quantidade': 118},
+            ],
+          },
+        ],
+      },
+      _ => throw StateError('Unexpected Insights request: ${request.url.path}'),
+    };
+    return jsonResponse(envelope(payload));
+  }
 }
 
 Future<({AuthStore auth, HomeStore home, ProfileStore profile, _ShellApi api})>
@@ -87,6 +186,8 @@ _pumpShell(
   WidgetTester tester, {
   _ShellApi? api,
   bool authenticated = true,
+  Size size = const Size(390, 844),
+  ThemeMode? themeMode,
 }) async {
   api ??= _ShellApi();
   final auth = await buildProfileAuth();
@@ -99,22 +200,33 @@ _pumpShell(
   );
   final app = buildAppProvider();
   await app.initialize();
+  if (themeMode != null) await app.setThemeMode(themeMode);
   addTearDown(app.dispose);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(390, 844);
+  tester.view.physicalSize = size;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpWidget(
     MediaQuery(
-      data: const MediaQueryData(
-        size: Size(390, 844),
+      data: MediaQueryData(
+        size: size,
         disableAnimations: true,
-        padding: EdgeInsets.only(top: 24, bottom: 24),
+        padding: const EdgeInsets.only(top: 24, bottom: 24),
       ),
       child: AppProviders(
         appProvider: app,
         authStore: auth,
         realMealStore: buildRealMealStore(auth),
+        insightsService: InsightsService(
+          ApiClient(
+            baseUrl: 'https://example.test',
+            timeout: const Duration(seconds: 5),
+            tokenProvider: () => auth.token,
+            onUnauthorized: auth.handleUnauthorized,
+            httpClient: MockClient(api.insights),
+          ),
+          token: () => auth.token,
+        ),
         homeStore: home,
         profileStore: profile,
         child: const MyApp(),
@@ -312,23 +424,101 @@ void main() {
   );
 
   testWidgets(
-    'pending destinations keep the selected real tab and only explain on tap',
+    'Home opens Insights and food reads the selected nutrient and civil day',
     (tester) async {
       final result = await _pumpShell(tester);
-      await _profile(tester);
-      for (final destination in ['Insights']) {
-        await _tap(tester, find.byKey(Key('home.nav.$destination')));
-        expect(find.text('Ainda não implementado'), findsOneWidget);
-        await _tap(tester, find.text('Entendi'));
-        expect(find.byType(ProfilePage), findsOneWidget);
-      }
-      expect(result.api.profileRequests, hasLength(4));
+      expect(result.api.insightsRequests, isEmpty);
+      await _tap(tester, find.text('Ver evolução'));
+      expect(find.byType(InsightsPage), findsOneWidget);
+      expect(find.text('1,8 L por dia'), findsOneWidget);
+      expect(find.text('7h 20min por noite'), findsOneWidget);
       expect(
-        result.api.profileRequests.every((request) => request.method == 'GET'),
-        isTrue,
+        result.api.insightsRequests.single.url.queryParameters['periodo'],
+        '7d',
       );
+      await _tap(tester, find.text('Alimentação'));
+      await _tap(tester, find.text('Proteínas'));
+      expect(find.text('118 g por dia'), findsOneWidget);
+      expect(
+        result.api.insightsRequests.last.url.queryParameters['nutriente'],
+        'PROTEINAS_G',
+      );
+      await _tap(
+        tester,
+        find.byKey(
+          const ValueKey('insights.food.bar.2026-11-10T00:00:00.000Z'),
+        ),
+      );
+      expect(find.text('10/11 · —'), findsOneWidget);
+      await _tap(
+        tester,
+        find.byKey(
+          const ValueKey('insights.food.bar.2026-11-09T00:00:00.000Z'),
+        ),
+      );
+      await _tap(tester, find.text('09/11 · 118 g'));
+      expect(find.text('Almoço de teste'), findsOneWidget);
+      expect(find.text('Frango grelhado'), findsOneWidget);
+      expect(
+        result.api.insightsRequests.last.url.queryParameters['inicio'],
+        '2026-11-09',
+      );
+      expect(
+        result.api.insightsRequests.last.url.queryParameters['fim'],
+        '2026-11-09',
+      );
+      await _back(tester);
+      expect(find.text('118 g por dia'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Insights can retry a failed read and switch period', (
+    tester,
+  ) async {
+    final api = _ShellApi()..failInsights = true;
+    await _pumpShell(tester, api: api);
+    await _tap(tester, find.byKey(const Key('home.nav.Insights')));
+    expect(find.text('Tentar novamente'), findsOneWidget);
+    api.failInsights = false;
+    await _tap(tester, find.text('Tentar novamente'));
+    expect(find.text('9 a 15 de novembro'), findsOneWidget);
+    await _tap(tester, find.text('Hoje'));
+    expect(find.text('16 de novembro'), findsOneWidget);
+    expect(api.insightsRequests.last.url.queryParameters['periodo'], 'hoje');
+  });
+
+  testWidgets('Insights keeps the new period when an older request finishes', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final api = _ShellApi()..holdInsightsWeek = pending;
+    await _pumpShell(tester, api: api);
+    await tester.tap(find.byKey(const Key('home.nav.Insights')));
+    await tester.pump();
+    await _tap(tester, find.text('30 dias'));
+    expect(find.text('17/10 a 15/11'), findsOneWidget);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('17/10 a 15/11'), findsOneWidget);
+    expect(find.text('9 a 15 de novembro'), findsNothing);
+  });
+
+  testWidgets('Dark food detail fits 320 dp with larger text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.7;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpShell(
+      tester,
+      size: const Size(320, 720),
+      themeMode: ThemeMode.dark,
+    );
+    await _tap(tester, find.byKey(const Key('home.nav.Insights')));
+    await _tap(tester, find.text('Alimentação'));
+    await _tap(tester, find.text('Proteínas'));
+    await _tap(tester, find.text('09/11 · 118 g'));
+    expect(find.text('Frango grelhado'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'saving priorities in a focused route refreshes both Profile and Home',

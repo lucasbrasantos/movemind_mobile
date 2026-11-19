@@ -917,9 +917,7 @@ void main() {
     expect(find.byType(HomePage), findsOneWidget);
   });
 
-  testWidgets('Insights and notifications retain their unavailable dialog', (
-    tester,
-  ) async {
+  testWidgets('notifications retain their unavailable dialog', (tester) async {
     final methods = <String>[];
     await _pump(
       tester,
@@ -929,16 +927,11 @@ void main() {
       },
     );
     final initialCalls = methods.length;
-    for (final action in [
-      find.byKey(const Key('home.nav.Insights')),
-      find.byTooltip('Notificações'),
-    ]) {
-      await tester.tap(action);
-      await tester.pumpAndSettle();
-      expect(find.text('Ainda não implementado'), findsOneWidget);
-      await tester.tap(find.text('Entendi'));
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(find.byTooltip('Notificações'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ainda não implementado'), findsOneWidget);
+    await tester.tap(find.text('Entendi'));
+    await tester.pumpAndSettle();
     expect(methods.length, initialCalls);
     expect(methods, everyElement('GET'));
     expect(find.byType(TextFormField), findsNothing);

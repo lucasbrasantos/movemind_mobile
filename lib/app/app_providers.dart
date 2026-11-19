@@ -12,6 +12,8 @@ import '../features/auth/providers/auth_store.dart';
 import '../features/home/data/home_service.dart';
 import '../features/home/providers/home_store.dart';
 import '../features/home/providers/home_dashboard_store.dart';
+import '../features/insights/data/insights_service.dart';
+import '../features/insights/providers/insights_store.dart';
 import '../features/meals/data/meal_photo_picker.dart';
 import '../features/meals/data/simulated_meal_analysis_service.dart';
 import '../features/meals/models/meal_models.dart';
@@ -168,6 +170,7 @@ class AppProviders extends StatelessWidget {
     this.profileStore,
     this.nutritionGoalsStore,
     this.recordsStore,
+    this.insightsService,
     this.mealFlowStore,
     this.realMealStore,
     this.onboardingGate,
@@ -182,6 +185,7 @@ class AppProviders extends StatelessWidget {
   final ProfileStore? profileStore;
   final NutritionGoalsStore? nutritionGoalsStore;
   final RecordsStore? recordsStore;
+  final InsightsService? insightsService;
   final MealFlowStore? mealFlowStore;
   final MealStore? realMealStore;
   final OnboardingGate? onboardingGate;
@@ -197,6 +201,23 @@ class AppProviders extends StatelessWidget {
         ChangeNotifierProvider.value(value: appProvider),
         ChangeNotifierProvider.value(value: authStore),
         ChangeNotifierProvider.value(value: homeStore),
+        Provider<InsightsService>(
+          create: (_) =>
+              insightsService ??
+              InsightsService(
+                ApiClient(
+                  baseUrl: AppConfig.apiBaseUrl,
+                  timeout: AppConfig.apiTimeout,
+                  tokenProvider: () => authStore.token,
+                  onUnauthorized: authStore.handleUnauthorized,
+                ),
+                token: () => authStore.token,
+              ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) =>
+              InsightsStore(context.read<InsightsService>(), authStore),
+        ),
         if (mealFlowStore != null)
           ChangeNotifierProvider.value(value: mealFlowStore!)
         else if (AppConfig.mealsPreviewEnabled)

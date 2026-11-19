@@ -7,6 +7,7 @@ import 'register_radial_menu.dart';
 
 import '../../features/home/pages/home_page.dart';
 import '../../features/home/widgets/home_navigation.dart';
+import '../../features/insights/pages/insights_page.dart';
 import '../../features/profile/pages/profile_page.dart';
 import '../../features/records/models/record_editor_outcome.dart';
 import '../../features/records/models/quick_record_action.dart';
@@ -33,7 +34,7 @@ class _AppShellState extends State<AppShell> {
   bool _recordOpen = false;
   late int _selected;
   late bool _profileVisited;
-  bool _recordsVisited = false, _registerOpen = false;
+  bool _recordsVisited = false, _insightsVisited = false, _registerOpen = false;
 
   @override
   void initState() {
@@ -63,6 +64,14 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _selected = 1;
       _recordsVisited = true;
+    });
+  }
+
+  void _insights() {
+    if (_selected == 3) return;
+    setState(() {
+      _selected = 3;
+      _insightsVisited = true;
     });
   }
 
@@ -164,8 +173,10 @@ class _AppShellState extends State<AppShell> {
         registerAnchorKey: _registerAnchor,
         profileSelected: _selected == 2,
         recordsSelected: _selected == 1,
+        insightsSelected: _selected == 3,
         onHome: _home,
         onRecords: _records,
+        onInsights: _insights,
         onRegister: _register,
         onProfile: _profile,
         onUnavailable: (feature) =>
@@ -179,6 +190,7 @@ class _AppShellState extends State<AppShell> {
             child: HomePage(
               key: _homeKey,
               onRegister: (action) => unawaited(_openRecord(action)),
+              onInsights: _insights,
             ),
           ),
           if (_recordsVisited)
@@ -193,6 +205,10 @@ class _AppShellState extends State<AppShell> {
                   _open(AppRoutes.goalsEditor, arguments: habit),
               onSettings: () => _open(AppRoutes.settings),
             )
+          else
+            const SizedBox.shrink(),
+          if (_insightsVisited)
+            InsightsPage(active: _selected == 3)
           else
             const SizedBox.shrink(),
         ],

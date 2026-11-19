@@ -28,6 +28,9 @@ import '../../features/profile/pages/goals_editor_page.dart';
 import '../../features/profile/pages/food_goals_editor_page.dart';
 import '../../features/profile/pages/settings_page.dart';
 import '../../features/records/models/record_review_request.dart';
+import '../../features/insights/models/insights_models.dart';
+import '../../features/insights/pages/insights_food_page.dart';
+import '../../features/insights/pages/insights_food_day_page.dart';
 import '../../features/records/models/record_models.dart';
 import '../../features/records/pages/records_page.dart';
 import '../../features/sleep/models/sleep_record.dart';
@@ -81,6 +84,13 @@ class RouteGenerator {
   static Widget _authenticatedPage(
     RouteSettings settings,
   ) => switch (settings.name) {
+    AppRoutes.insightsFood when settings.arguments is InsightsPeriod =>
+      InsightsFoodPage(initialPeriod: settings.arguments as InsightsPeriod),
+    AppRoutes.insightsFoodDay
+        when settings.arguments is InsightsFoodDayRequest =>
+      InsightsFoodDayPage(
+        request: settings.arguments as InsightsFoodDayRequest,
+      ),
     AppRoutes.mealEntry => const MealRegisterPage(),
     AppRoutes.mealCamera => ChangeNotifierProvider(
       create: (context) => MealCameraStore(

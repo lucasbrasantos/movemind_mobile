@@ -23,8 +23,9 @@ import '../widgets/home_quick_register.dart';
 import '../widgets/home_inspiration.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({this.clock, this.onRegister, super.key});
+  const HomePage({this.clock, this.onRegister, this.onInsights, super.key});
   final ValueChanged<QuickRecordAction>? onRegister;
+  final VoidCallback? onInsights;
   final DateTime Function()? clock;
   @override
   State<HomePage> createState() => HomePageState();
@@ -263,6 +264,14 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                       const SizedBox(height: AppSpacing.xl),
                       HomeQuickRegister(onRegister: _register),
+                      if (widget.onInsights case final onInsights?) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        OutlinedButton.icon(
+                          onPressed: onInsights,
+                          icon: const Icon(Icons.insights_outlined),
+                          label: const Text('Ver evolução'),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.xxl),
                       const HomeInspiration(),
                       HomeLatestMeal(
