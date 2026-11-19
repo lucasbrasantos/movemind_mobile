@@ -31,6 +31,8 @@ import '../../features/records/models/record_review_request.dart';
 import '../../features/insights/models/insights_models.dart';
 import '../../features/insights/pages/insights_food_page.dart';
 import '../../features/insights/pages/insights_food_day_page.dart';
+import '../../features/insights/pages/insights_sleep_page.dart';
+import '../../features/insights/pages/insights_water_page.dart';
 import '../../features/records/models/record_models.dart';
 import '../../features/records/pages/records_page.dart';
 import '../../features/sleep/models/sleep_record.dart';
@@ -84,6 +86,17 @@ class RouteGenerator {
   static Widget _authenticatedPage(
     RouteSettings settings,
   ) => switch (settings.name) {
+    AppRoutes.insightsWater when settings.arguments is InsightsPeriod =>
+      InsightsWaterPage(initialPeriod: settings.arguments as InsightsPeriod),
+    AppRoutes.insightsWaterDay
+        when settings.arguments is InsightsWaterDayRequest =>
+      InsightsWaterDayPage(
+        request: settings.arguments as InsightsWaterDayRequest,
+      ),
+    AppRoutes.insightsSleep when settings.arguments is InsightsPeriod =>
+      InsightsSleepPage(initialPeriod: settings.arguments as InsightsPeriod),
+    AppRoutes.insightsSleepDay when settings.arguments is InsightsSleepDay =>
+      InsightsSleepDayPage(day: settings.arguments as InsightsSleepDay),
     AppRoutes.insightsFood when settings.arguments is InsightsPeriod =>
       InsightsFoodPage(initialPeriod: settings.arguments as InsightsPeriod),
     AppRoutes.insightsFoodDay

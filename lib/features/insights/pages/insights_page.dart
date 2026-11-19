@@ -10,7 +10,6 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/domain_surface.dart';
 import '../../../shared/widgets/metric_text.dart';
 import '../../home/widgets/home_format.dart';
-import '../../home/widgets/home_navigation.dart';
 import '../models/insights_models.dart';
 import '../providers/insights_store.dart';
 import '../widgets/insights_widgets.dart';
@@ -115,13 +114,15 @@ class _InsightsPageState extends State<InsightsPage>
                 ? null
                 : HomeFormat.water(summary.water.average!),
             today: today,
-            onTap: () =>
-                unawaited(showHomeUnavailable(context, 'Insights de Água')),
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppRoutes.insightsWater,
+              arguments: store.period,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           _HabitCard(
             title: 'Sono',
-            night: true,
             icon: Icons.bedtime_outlined,
             accent: colors.sleep,
             metric: summary.sleep,
@@ -129,8 +130,11 @@ class _InsightsPageState extends State<InsightsPage>
                 ? null
                 : HomeFormat.sleep(summary.sleep.average!.round()),
             today: today,
-            onTap: () =>
-                unawaited(showHomeUnavailable(context, 'Insights de Sono')),
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppRoutes.insightsSleep,
+              arguments: store.period,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           _HabitCard(
@@ -163,14 +167,13 @@ class _HabitCard extends StatelessWidget {
     required this.value,
     required this.today,
     required this.onTap,
-    this.night = false,
   });
   final String title;
   final IconData icon;
   final Color accent;
   final InsightsMetric metric;
   final String? value;
-  final bool today, night;
+  final bool today;
   final VoidCallback onTap;
 
   @override
@@ -179,10 +182,7 @@ class _HabitCard extends StatelessWidget {
     final textTheme = theme.textTheme;
     final scheme = theme.colorScheme;
     final days = metric.knownDays;
-    final unitOfTime = night ? 'noite' : 'dia';
-    final loggedDays = night
-        ? (days == 1 ? 'noite registrada' : 'noites registradas')
-        : (days == 1 ? 'dia com registro' : 'dias com registros');
+    final loggedDays = days == 1 ? 'dia com registro' : 'dias com registros';
     final coverage = metric.recordedDays == 0
         ? 'Sem registros no período'
         : value == null
@@ -212,7 +212,7 @@ class _HabitCard extends StatelessWidget {
                     Text(title, style: textTheme.titleLarge),
                     if (value != null)
                       MetricText(
-                        today ? value! : '$value por $unitOfTime',
+                        today ? value! : '$value por dia',
                         style: textTheme.titleMedium,
                       ),
                     const SizedBox(height: AppSpacing.xs),

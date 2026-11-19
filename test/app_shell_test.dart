@@ -40,6 +40,7 @@ class _ShellApi {
   final profileRequests = <http.Request>[];
   final insightsRequests = <http.Request>[];
   bool failInsights = false;
+  bool weeklyWater = false;
   Completer<void>? holdInsightsWeek;
   List<String> priorities = ['agua', 'sono'];
   int userId = 7;
@@ -119,6 +120,19 @@ class _ShellApi {
     };
     final nutrient = request.url.queryParameters['nutriente'];
     final protein = nutrient == 'PROTEINAS_G';
+    final historyDay = request.url.queryParameters['inicio'] ?? iso(start);
+    final nextDay = iso(
+      DateTime.parse(historyDay).add(const Duration(days: 1)),
+    );
+    Map<String, dynamic> sleepSession(String day, String next) => {
+      'id': 24,
+      'inicioSono': '${day}T23:40:00',
+      'fimSono': '${next}T07:10:00',
+      'duracaoMinutos': 450,
+      'qualidadeSono': 4,
+      'origemRegistro': 1,
+      'observacoes': 'Acordei sem despertador.',
+    };
     final payload = switch (request.url.path) {
       '/api/v1/me/insights/resumo' => {
         'periodo': window,
@@ -147,6 +161,101 @@ class _ShellApi {
         ],
         'principaisFontes': [
           {'nome': 'Frango grelhado', 'valor': protein ? 118 : 2010},
+        ],
+      },
+      '/api/v1/me/insights/agua' => {
+        'periodo': window,
+        'resumo': metric('mL', 1700),
+        'dias': [
+          for (var i = 0; i < days; i++)
+            {
+              'data': iso(start.add(Duration(days: i))),
+              'volumeMl': i == 0 ? 1700 : null,
+              'quantidadeRegistros': i == 0 ? 2 : 0,
+              'metaDiaria': weeklyWater
+                  ? null
+                  : {'alvo': 2000, 'padraoAplicado': true},
+            },
+        ],
+        'diasComMetaDiariaAlcancada': 0,
+        'periodosComMetaSemanal': [
+          if (weeklyWater)
+            {
+              'inicio': '2026-11-08',
+              'fim': '2026-11-14',
+              'periodicidade': 'semanal',
+              'alvo': 14000,
+              'realizado': 1700,
+              'percentual': 12,
+              'metaConfigurada': true,
+              'metaPadraoAplicada': false,
+            },
+        ],
+      },
+      '/api/v1/me/insights/sono' => {
+        'periodo': window,
+        'resumo': metric('min', 495),
+        'dias': [
+          for (var i = 0; i < days; i++)
+            {
+              'data': iso(start.add(Duration(days: i))),
+              'duracaoMinutos': i == 0 ? 495 : null,
+              'sessoes': [
+                if (i == 0) ...[
+                  {
+                    'id': 23,
+                    'inicioSono': '${iso(start)}T14:00:00',
+                    'fimSono': '${iso(start)}T14:45:00',
+                    'duracaoMinutos': 45,
+                    'qualidadeSono': null,
+                  },
+                  sleepSession(
+                    iso(start),
+                    iso(start.add(const Duration(days: 1))),
+                  ),
+                ],
+              ],
+            },
+        ],
+        'contagemPorQualidade': [0, 0, 0, 1, 0],
+        'sessoesSemAvaliacao': 1,
+      },
+      '/api/v1/me/registros/agua' => {
+        'pagina': 1,
+        'tamanhoPagina': 20,
+        'totalItens': 2,
+        'totalPaginas': 1,
+        'itens': [
+          {
+            'id': 2,
+            'origemRegistro': 1,
+            'volumeMl': 1000,
+            'dataHoraRegistro': '${historyDay}T20:00:00',
+          },
+          {
+            'id': 1,
+            'origemRegistro': 1,
+            'volumeMl': 700,
+            'dataHoraRegistro': '${historyDay}T08:00:00',
+            'observacoes': 'Depois da caminhada',
+          },
+        ],
+      },
+      '/api/v1/me/registros/sono' => {
+        'pagina': 1,
+        'tamanhoPagina': 20,
+        'totalItens': 2,
+        'totalPaginas': 1,
+        'itens': [
+          sleepSession(historyDay, nextDay),
+          {
+            'id': 23,
+            'inicioSono': '${historyDay}T14:00:00',
+            'fimSono': '${historyDay}T14:45:00',
+            'duracaoMinutos': 45,
+            'qualidadeSono': null,
+            'origemRegistro': 1,
+          },
         ],
       },
       '/api/v1/me/registros/refeicoes' => {
@@ -431,7 +540,7 @@ void main() {
       await _tap(tester, find.text('Ver evolução'));
       expect(find.byType(InsightsPage), findsOneWidget);
       expect(find.text('1,8 L por dia'), findsOneWidget);
-      expect(find.text('7h 20min por noite'), findsOneWidget);
+      expect(find.text('7h 20min por dia'), findsOneWidget);
       expect(
         result.api.insightsRequests.single.url.queryParameters['periodo'],
         '7d',
@@ -519,6 +628,102 @@ void main() {
     expect(find.text('Frango grelhado'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Water Insights keeps weekly target separate and loads the selected day',
+    (tester) async {
+      final api = _ShellApi()..weeklyWater = true;
+      await _pumpShell(tester, api: api, themeMode: ThemeMode.dark);
+      await _tap(tester, find.byKey(const Key('home.nav.Insights')));
+      await _tap(tester, find.text('Água'));
+      expect(find.textContaining('Meta semanal'), findsOneWidget);
+      expect(find.textContaining('Meta diária'), findsNothing);
+      await _tap(
+        tester,
+        find.byKey(
+          const ValueKey('insights.water.bar.2026-11-10T00:00:00.000Z'),
+        ),
+      );
+      expect(find.text('10/11 · Sem registro'), findsOneWidget);
+      await _tap(
+        tester,
+        find.byKey(
+          const ValueKey('insights.water.bar.2026-11-09T00:00:00.000Z'),
+        ),
+      );
+      await _tap(tester, find.text('09/11 · 1,7 L'));
+      expect(find.text('Ao longo do dia'), findsOneWidget);
+      expect(find.text('Depois da caminhada'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('08:00')).dy,
+        lessThan(tester.getTopLeft(find.text('20:00')).dy),
+      );
+      expect(
+        api.insightsRequests.last.url.queryParameters['inicio'],
+        '2026-11-09',
+      );
+      expect(
+        api.insightsRequests.last.url.queryParameters['fim'],
+        '2026-11-09',
+      );
+      await _back(tester);
+      expect(find.text('09/11 · 1,7 L'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Sleep Insights keeps both sessions on the start date at 320 dp',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final result = await _pumpShell(
+        tester,
+        size: const Size(320, 720),
+        themeMode: ThemeMode.dark,
+      );
+      await _tap(tester, find.byKey(const Key('home.nav.Insights')));
+      await _tap(tester, find.text('Sono'));
+      expect(find.text('Horários de sono'), findsOneWidget);
+      expect(find.text('Datas pelo início do sono'), findsOneWidget);
+      final nap = tester.getRect(
+        find.byKey(const ValueKey('insights.sleep.session.23')),
+      );
+      final night = tester.getRect(
+        find.byKey(const ValueKey('insights.sleep.session.24')),
+      );
+      expect(nap.right, lessThan(night.left));
+      expect(night.width, greaterThan(nap.width * 9));
+      await _tap(tester, find.text('09/11 · 8h 15min'));
+      expect(find.text('45min'), findsOneWidget);
+      expect(find.text('23:40'), findsOneWidget);
+      expect(find.text('07:10'), findsOneWidget);
+      expect(find.text('10 de novembro'), findsOneWidget);
+      expect(find.text('Bem'), findsOneWidget);
+      expect(find.text('Acordei sem despertador.'), findsOneWidget);
+      expect(
+        result.api.insightsRequests.last.url.queryParameters['fim'],
+        '2026-11-09',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Water Today opens the daily graph with the default goal labelled',
+    (tester) async {
+      final result = await _pumpShell(tester);
+      await _tap(tester, find.byKey(const Key('home.nav.Insights')));
+      await _tap(tester, find.text('Água'));
+      await _tap(tester, find.text('Hoje'));
+      expect(find.text('Ao longo do dia'), findsOneWidget);
+      expect(find.text('Referência diária · 2 L'), findsOneWidget);
+      expect(find.text('Volume por dia'), findsNothing);
+      expect(
+        result.api.insightsRequests.last.url.queryParameters['inicio'],
+        '2026-11-16',
+      );
+    },
+  );
 
   testWidgets(
     'saving priorities in a focused route refreshes both Profile and Home',

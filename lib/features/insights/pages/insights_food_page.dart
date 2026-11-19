@@ -12,7 +12,7 @@ import '../../../shared/widgets/metric_text.dart';
 import '../../home/widgets/home_format.dart';
 import '../data/insights_service.dart';
 import '../models/insights_models.dart';
-import '../widgets/insights_food_chart.dart';
+import '../widgets/insights_daily_bars.dart';
 import '../widgets/insights_widgets.dart';
 import 'insights_food_day_page.dart';
 
@@ -237,8 +237,18 @@ class _InsightsFoodPageState extends State<InsightsFoodPage>
               estimated: metric.estimated,
             ),
             const SizedBox(height: AppSpacing.lg),
-            InsightsFoodChart(
-              food: food,
+            InsightsDailyBars(
+              domain: 'food',
+              days: [
+                for (final day in food.days)
+                  (date: day.date, value: day.value, recorded: day.meals > 0),
+              ],
+              goal: food.constantGoal,
+              goalLabel: food.constantGoal == null
+                  ? null
+                  : 'Meta diária · ${insightsAmount(food.constantGoal, metric.unit)}',
+              formatValue: (value) => insightsAmount(value, metric.unit),
+              showUnavailable: true,
               selected: selected.date,
               accent: accent,
               onSelected: (day) => setState(() => _selected = day),

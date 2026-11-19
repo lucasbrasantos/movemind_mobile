@@ -5,22 +5,32 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/metric_text.dart';
 import '../../home/widgets/home_format.dart';
-import '../models/insights_models.dart';
-import 'insights_widgets.dart';
 
-class InsightsFoodChart extends StatelessWidget {
-  const InsightsFoodChart({
-    required this.food,
+typedef InsightsBarPoint = ({DateTime date, double? value, bool recorded});
+
+class InsightsDailyBars extends StatelessWidget {
+  const InsightsDailyBars({
+    required this.days,
     required this.selected,
     required this.accent,
     required this.onSelected,
+    required this.formatValue,
+    required this.domain,
+    this.goal,
+    this.goalLabel,
+    this.showUnavailable = false,
     super.key,
   });
 
-  final InsightsFood food;
+  final List<InsightsBarPoint> days;
   final DateTime selected;
   final Color accent;
   final ValueChanged<DateTime> onSelected;
+  final String Function(double) formatValue;
+  final String domain;
+  final double? goal;
+  final String? goalLabel;
+  final bool showUnavailable;
 
   static const double _plotHeight = 112;
 
@@ -29,8 +39,8 @@ class InsightsFoodChart extends StatelessWidget {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
     final scheme = theme.colorScheme;
-    final goal = food.constantGoal;
-    final maximum = food.days.fold(
+    final goal = this.goal;
+    final maximum = days.fold(
       goal ?? 0.0,
       (max, day) => math.max(max, day.value ?? 0),
     );
@@ -38,9 +48,9 @@ class InsightsFoodChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (goal != null)
+        if (goalLabel != null)
           MetricText(
-            'Meta diária · ${insightsAmount(goal, food.nutrient.unit)}',
+            goalLabel!,
             style: textTheme.labelMedium?.copyWith(color: accent),
           ),
         const SizedBox(height: AppSpacing.sm),
@@ -51,12 +61,9 @@ class InsightsFoodChart extends StatelessWidget {
               minimumTouchTarget,
               MetricText.width(context, '30', dayStyle) + AppSpacing.md,
             );
-            final width = math.max(
-              constraints.maxWidth,
-              food.days.length * slot,
-            );
+            final width = math.max(constraints.maxWidth, days.length * slot);
             return SingleChildScrollView(
-              key: ValueKey(food.window.start),
+              key: ValueKey(days.first.date),
               scrollDirection: Axis.horizontal,
               primary: false,
               child: SizedBox(
@@ -80,7 +87,7 @@ class InsightsFoodChart extends StatelessWidget {
                     ),
                     Row(
                       children: [
-                        for (final day in food.days)
+                        for (final day in days)
                           Expanded(
                             child: _slot(context, day, ceiling, dayStyle),
                           ),
@@ -94,7 +101,9 @@ class InsightsFoodChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          '– Sem registro     · Valor indisponível',
+          showUnavailable
+              ? '– Sem registro     · Valor indisponível'
+              : '– Sem registro',
           style: textTheme.bodySmall,
         ),
       ],
@@ -103,7 +112,7 @@ class InsightsFoodChart extends StatelessWidget {
 
   Widget _slot(
     BuildContext context,
-    InsightsFoodDay day,
+    InsightsBarPoint day,
     double maximum,
     TextStyle style,
   ) {
@@ -111,12 +120,12 @@ class InsightsFoodChart extends StatelessWidget {
     final scheme = theme.colorScheme;
     final value = day.value;
     final active = day.date == selected;
-    final marker = value == null ? (day.meals == 0 ? '–' : '·') : '';
+    final marker = day.recorded ? '·' : '–';
     final label = value != null
-        ? insightsAmount(value, food.nutrient.unit)
-        : day.meals == 0
-        ? 'Sem registro'
-        : 'Valor indisponível';
+        ? formatValue(value)
+        : day.recorded
+        ? 'Valor indisponível'
+        : 'Sem registro';
     final barColor = active ? accent : accent.withValues(alpha: .55);
     return Semantics(
       button: true,
@@ -125,7 +134,7 @@ class InsightsFoodChart extends StatelessWidget {
       excludeSemantics: true,
       onTap: () => onSelected(day.date),
       child: InkWell(
-        key: ValueKey('insights.food.bar.${day.date.toIso8601String()}'),
+        key: ValueKey('insights.$domain.bar.${day.date.toIso8601String()}'),
         onTap: () => onSelected(day.date),
         child: Column(
           children: [

@@ -1,3 +1,4 @@
+import '../../home/models/home_models.dart';
 import '../../records/models/record_models.dart';
 
 typedef InsightsJson = Map<String, dynamic>;
@@ -42,6 +43,17 @@ class InsightsWindow {
 
   final InsightsPeriod period;
   final DateTime reference, start, end;
+
+  void validateDays(Iterable<DateTime> dates) {
+    final expected = [
+      for (var i = 0; i < period.days; i++) start.add(Duration(days: i)),
+    ];
+    final actual = dates.toList();
+    if (actual.length != expected.length) throw invalidRecordData();
+    for (var i = 0; i < actual.length; i++) {
+      if (actual[i] != expected[i]) throw invalidRecordData();
+    }
+  }
 }
 
 class InsightsMetric {
@@ -130,15 +142,8 @@ class InsightsFood {
         json,
         'principaisFontes',
       ).map(InsightsFoodSource.fromJson).toList(growable: false) {
-    if (json['codigoNutriente'] != nutrient.code ||
-        days.length != period.days) {
-      throw invalidRecordData();
-    }
-    for (var i = 0; i < days.length; i++) {
-      if (days[i].date != window.start.add(Duration(days: i))) {
-        throw invalidRecordData();
-      }
-    }
+    if (json['codigoNutriente'] != nutrient.code) throw invalidRecordData();
+    window.validateDays(days.map((day) => day.date));
   }
 
   final InsightsWindow window;
@@ -157,6 +162,156 @@ class InsightsFoodDayRequest {
   const InsightsFoodDayRequest(this.day, this.nutrient);
   final InsightsFoodDay day;
   final InsightsNutrient nutrient;
+}
+
+class InsightsDailyGoal {
+  InsightsDailyGoal.fromJson(InsightsJson json)
+    : target = _number(json, 'alvo') ?? (throw invalidRecordData()),
+      isDefault = _flag(json, 'padraoAplicado') {
+    if (target == 0) throw invalidRecordData();
+  }
+
+  final double target;
+  final bool isDefault;
+
+  static InsightsDailyGoal? read(InsightsJson json) {
+    final value = json['metaDiaria'];
+    return value == null
+        ? null
+        : InsightsDailyGoal.fromJson(recordObject(value));
+  }
+}
+
+class InsightsWaterDay {
+  InsightsWaterDay.fromJson(InsightsJson json)
+    : date = _date(json, 'data'),
+      volume = _number(json, 'volumeMl'),
+      count = recordInt(json, 'quantidadeRegistros'),
+      goal = InsightsDailyGoal.read(json) {
+    if ((volume == null) != (count == 0)) throw invalidRecordData();
+  }
+
+  final DateTime date;
+  final double? volume;
+  final int count;
+  final InsightsDailyGoal? goal;
+}
+
+class InsightsWater {
+  InsightsWater.fromJson(InsightsJson json, InsightsPeriod period)
+    : window = InsightsWindow.fromJson(recordObject(json['periodo']), period),
+      metric = InsightsMetric.fromJson(
+        recordObject(json['resumo']),
+        'mL',
+        period.days,
+      ),
+      days = _objects(
+        json,
+        'dias',
+      ).map(InsightsWaterDay.fromJson).toList(growable: false),
+      daysAtGoal = recordInt(json, 'diasComMetaDiariaAlcancada'),
+      weeklyGoals = _objects(
+        json,
+        'periodosComMetaSemanal',
+      ).map(HomeGoalPeriod.fromJson).toList(growable: false) {
+    window.validateDays(days.map((day) => day.date));
+    if (daysAtGoal > metric.recordedDays) throw invalidRecordData();
+  }
+
+  final InsightsWindow window;
+  final InsightsMetric metric;
+  final List<InsightsWaterDay> days;
+  final int daysAtGoal;
+  final List<HomeGoalPeriod> weeklyGoals;
+
+  InsightsDailyGoal? get constantGoal {
+    final goal = days.first.goal;
+    if (goal == null) return null;
+    return days.every(
+          (day) =>
+              day.goal?.target == goal.target &&
+              day.goal?.isDefault == goal.isDefault,
+        )
+        ? goal
+        : null;
+  }
+
+  HomeGoalPeriod? weeklyGoalOn(DateTime date) {
+    for (final goal in weeklyGoals) {
+      if (!date.isBefore(goal.start) && !date.isAfter(goal.end)) return goal;
+    }
+    return null;
+  }
+}
+
+class InsightsWaterDayRequest {
+  const InsightsWaterDayRequest(this.day, this.weeklyGoal);
+  final InsightsWaterDay day;
+  final HomeGoalPeriod? weeklyGoal;
+}
+
+class InsightsSleepSession {
+  InsightsSleepSession.fromJson(InsightsJson json)
+    : id = recordInt(json, 'id', min: 1),
+      start = recordTime(json, 'inicioSono'),
+      end = recordTime(json, 'fimSono') {
+    if (!end.isAfter(start)) throw invalidRecordData();
+  }
+
+  final int id;
+  final DateTime start, end;
+}
+
+class InsightsSleepDay {
+  InsightsSleepDay.fromJson(InsightsJson json)
+    : date = _date(json, 'data'),
+      minutes = _number(json, 'duracaoMinutos'),
+      sessions = _objects(
+        json,
+        'sessoes',
+      ).map(InsightsSleepSession.fromJson).toList(growable: false) {
+    if ((minutes == null) != sessions.isEmpty ||
+        sessions.any((session) => recordDay(session.start) != date)) {
+      throw invalidRecordData();
+    }
+  }
+
+  final DateTime date;
+  final double? minutes;
+  final List<InsightsSleepSession> sessions;
+}
+
+class InsightsSleep {
+  InsightsSleep.fromJson(InsightsJson json, InsightsPeriod period)
+    : window = InsightsWindow.fromJson(recordObject(json['periodo']), period),
+      metric = InsightsMetric.fromJson(
+        recordObject(json['resumo']),
+        'min',
+        period.days,
+      ),
+      days = _objects(
+        json,
+        'dias',
+      ).map(InsightsSleepDay.fromJson).toList(growable: false),
+      qualityCounts = _qualityCounts(json['contagemPorQualidade']),
+      unassessed = recordInt(json, 'sessoesSemAvaliacao') {
+    window.validateDays(days.map((day) => day.date));
+  }
+
+  final InsightsWindow window;
+  final InsightsMetric metric;
+  final List<InsightsSleepDay> days;
+  final List<int> qualityCounts;
+  final int unassessed;
+
+  static List<int> _qualityCounts(Object? value) {
+    if (value is! List ||
+        value.length != 5 ||
+        value.any((n) => n is! int || n < 0)) {
+      throw invalidRecordData();
+    }
+    return List<int>.unmodifiable(value);
+  }
 }
 
 DateTime _date(InsightsJson json, String key) =>
