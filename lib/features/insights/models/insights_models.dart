@@ -254,11 +254,16 @@ class InsightsSleepSession {
   InsightsSleepSession.fromJson(InsightsJson json)
     : id = recordInt(json, 'id', min: 1),
       start = recordTime(json, 'inicioSono'),
-      end = recordTime(json, 'fimSono') {
-    if (!end.isAfter(start)) throw invalidRecordData();
+      end = recordTime(json, 'fimSono'),
+      minutes = recordInt(json, 'duracaoMinutos', min: 1),
+      quality = json['qualidadeSono'] == null
+          ? null
+          : recordInt(json, 'qualidadeSono', min: 1) {
+    if (!end.isAfter(start) || (quality ?? 0) > 5) throw invalidRecordData();
   }
 
-  final int id;
+  final int id, minutes;
+  final int? quality;
   final DateTime start, end;
 }
 

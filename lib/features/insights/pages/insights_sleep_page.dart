@@ -4,7 +4,6 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/domain_surface.dart';
-import '../../../shared/widgets/metric_text.dart';
 import '../../home/widgets/home_format.dart';
 import '../../records/models/record_models.dart';
 import '../../records/models/record_review_request.dart';
@@ -68,9 +67,10 @@ class _SleepPeriodContentState extends State<_SleepPeriodContent> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (average != null) ...[
-          MetricText(
-            '${HomeFormat.sleep(average.round())} por dia',
-            style: textTheme.headlineSmall,
+          InsightsHeroMetric(
+            value: HomeFormat.sleep(average.round()),
+            caption: 'Duração média por dia',
+            accent: accent,
           ),
           Text(
             'Média de $count ${count == 1 ? 'dia com registro' : 'dias com registros'}',
@@ -84,7 +84,7 @@ class _SleepPeriodContentState extends State<_SleepPeriodContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Horários de sono', style: textTheme.titleMedium),
+              Text('Horários de sono', style: textTheme.titleLarge),
               const SizedBox(height: AppSpacing.sm),
               InsightsSleepTimeline(
                 days: data.days,
@@ -93,8 +93,13 @@ class _SleepPeriodContentState extends State<_SleepPeriodContent> {
                 onSelected: (date) => setState(() => _selected = date),
               ),
               Text('Datas pelo início do sono', style: textTheme.bodySmall),
+              if (day.sessions.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                _SelectedSleepDay(day: day, accent: accent),
+              ],
               const SizedBox(height: AppSpacing.sm),
               InsightsOpenDay(
+                accent: accent,
                 label:
                     '${HomeFormat.shortDate(day.date)} · '
                     '${day.minutes == null ? 'Sem registro' : HomeFormat.sleep(day.minutes!)}',
@@ -116,6 +121,68 @@ class _SleepPeriodContentState extends State<_SleepPeriodContent> {
   }
 }
 
+class _SelectedSleepDay extends StatelessWidget {
+  const _SelectedSleepDay({required this.day, required this.accent});
+  final InsightsSleepDay day;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer.withValues(alpha: .75),
+        borderRadius: BorderRadius.circular(AppRadii.control),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Sono de ${HomeFormat.date(day.date)}',
+              style: textTheme.titleSmall,
+            ),
+            for (final session in day.sessions)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      sleepQualityIcon(session.quality),
+                      color: accent,
+                      size: 26,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${insightsClock(session.start)}–${insightsClock(session.end)}'
+                            '${recordDay(session.end) == day.date ? '' : ' · termina em ${HomeFormat.shortDate(session.end)}'}',
+                            style: textTheme.labelLarge,
+                          ),
+                          Text(
+                            '${HomeFormat.sleep(session.minutes)} · '
+                            '${session.quality == null ? 'Sem avaliação' : sleepQualityLabels[session.quality! - 1]}',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SleepQualitySummary extends StatelessWidget {
   const _SleepQualitySummary({required this.data, required this.accent});
   final InsightsSleep data;
@@ -132,31 +199,36 @@ class _SleepQualitySummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Como você acordou', style: textTheme.titleMedium),
+          Text('Como você acordou', style: textTheme.titleLarge),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.lg,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final (label, count) in [
-                ('Bem ou Renovado', q[3] + q[4]),
-                ('Regular', q[2]),
-                ('Cansado ou Muito cansado', q[0] + q[1]),
-                if (data.unassessed > 0) ('Sem avaliação', data.unassessed),
-              ])
-                Semantics(
-                  label: '$label: $count',
-                  excludeSemantics: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: textTheme.bodySmall),
-                      Text('$count', style: textTheme.titleLarge),
-                    ],
-                  ),
+          for (final (icon, label, count) in [
+            (sleepQualityIcon(4), 'Bem ou Renovado', q[3] + q[4]),
+            (sleepQualityIcon(3), 'Regular', q[2]),
+            (sleepQualityIcon(2), 'Cansado ou Muito cansado', q[0] + q[1]),
+            if (data.unassessed > 0)
+              (sleepQualityIcon(null), 'Sem avaliação', data.unassessed),
+          ])
+            Semantics(
+              label: '$label: $count',
+              excludeSemantics: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: accent.withValues(alpha: .14),
+                      foregroundColor: accent,
+                      child: Icon(icon, size: 23),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: Text(label, style: textTheme.bodyMedium)),
+                    const SizedBox(width: AppSpacing.md),
+                    Text('$count', style: textTheme.titleLarge),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
         ],
       ),
     );
@@ -206,14 +278,14 @@ class _SleepDayContent extends StatelessWidget {
           else ...[
             if (records.length > 1) ...[
               Text('Total de sono registrado', style: textTheme.titleMedium),
-              MetricText(
-                HomeFormat.sleep(
+              InsightsHeroMetric(
+                value: HomeFormat.sleep(
                   records.fold(
                     0,
                     (sum, record) => sum + record.durationMinutes,
                   ),
                 ),
-                style: textTheme.headlineSmall,
+                accent: accent,
               ),
               const SizedBox(height: AppSpacing.md),
             ],
@@ -258,10 +330,22 @@ class _SleepSession extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Duração registrada', style: textTheme.titleMedium),
-              MetricText(
-                HomeFormat.sleep(record.durationMinutes),
-                style: textTheme.headlineSmall,
+              Row(
+                children: [
+                  Icon(Icons.bedtime_outlined, color: accent, size: 32),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      'Duração registrada',
+                      style: textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              InsightsHeroMetric(
+                value: HomeFormat.sleep(record.durationMinutes),
+                accent: accent,
               ),
               const SizedBox(height: AppSpacing.lg),
               DecoratedBox(
@@ -281,7 +365,10 @@ class _SleepSession extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(insightsClock(time), style: textTheme.titleMedium),
+                        Text(
+                          insightsClock(time),
+                          style: textTheme.headlineSmall,
+                        ),
                         Text(HomeFormat.date(time), style: textTheme.bodySmall),
                       ],
                     ),
@@ -294,10 +381,7 @@ class _SleepSession extends StatelessWidget {
         DomainSurface(
           accent: scheme.outline,
           child: ListTile(
-            leading: Icon(
-              Icons.sentiment_satisfied_alt_outlined,
-              color: accent,
-            ),
+            leading: Icon(sleepQualityIcon(quality), color: accent, size: 34),
             title: const Text('Como você acordou'),
             subtitle: Text(
               quality == null
@@ -311,7 +395,7 @@ class _SleepSession extends StatelessWidget {
           DomainSurface(
             accent: scheme.outline,
             child: ListTile(
-              leading: Icon(Icons.notes_rounded, color: accent),
+              leading: Icon(Icons.notes_rounded, color: accent, size: 34),
               title: const Text('Observação'),
               subtitle: Text(notes),
             ),

@@ -180,19 +180,42 @@ class InsightsOpenDay extends StatelessWidget {
   const InsightsOpenDay({
     required this.label,
     required this.onPressed,
+    required this.accent,
     super.key,
   });
   final String label;
   final VoidCallback onPressed;
+  final Color accent;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: onPressed,
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        const Icon(Icons.chevron_right_rounded),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FilledButton.tonal(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: Color.alphaBlend(
+          accent.withValues(alpha: .14),
+          theme.colorScheme.surfaceContainerLow,
+        ),
+        foregroundColor: theme.colorScheme.onSurface,
+        minimumSize: const Size.fromHeight(56),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.calendar_today_outlined, color: accent),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Ver detalhes do dia'),
+                Text(label, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+    );
+  }
 }

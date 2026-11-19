@@ -8,7 +8,6 @@ import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/errors/failure_messages.dart';
 import '../../../shared/widgets/domain_surface.dart';
-import '../../../shared/widgets/metric_text.dart';
 import '../../home/widgets/home_format.dart';
 import '../../meals/models/nutrition_models.dart';
 import '../../records/models/record_models.dart';
@@ -70,17 +69,30 @@ class _InsightsFoodDayContentState extends State<InsightsFoodDayContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            nutrient == InsightsNutrient.protein
-                ? 'Proteínas registradas'
-                : nutrient.label,
-            style: theme.textTheme.titleLarge,
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: accent.withValues(alpha: .15),
+                foregroundColor: accent,
+                child: Icon(nutrientIcon(nutrient), size: 28),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  nutrient == InsightsNutrient.protein
+                      ? 'Proteínas registradas'
+                      : nutrient.label,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
           if (day.value != null)
-            MetricText(
-              insightsAmount(day.value, nutrient.unit),
-              style: theme.textTheme.headlineMedium?.copyWith(color: accent),
+            InsightsHeroMetric(
+              value: insightsAmount(day.value, nutrient.unit),
+              accent: accent,
             )
           else
             Text(

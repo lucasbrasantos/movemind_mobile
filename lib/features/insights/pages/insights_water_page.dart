@@ -4,7 +4,6 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/domain_surface.dart';
-import '../../../shared/widgets/metric_text.dart';
 import '../../home/models/home_models.dart';
 import '../../home/widgets/home_format.dart';
 import '../../records/models/record_models.dart';
@@ -76,9 +75,10 @@ class _WaterPeriodContentState extends State<_WaterPeriodContent> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (average != null) ...[
-          MetricText(
-            '${HomeFormat.water(average)} por dia',
-            style: textTheme.headlineSmall,
+          InsightsHeroMetric(
+            value: HomeFormat.water(average),
+            caption: 'Volume médio por dia',
+            accent: accent,
           ),
           Text(
             'Média de $count ${count == 1 ? 'dia com registro' : 'dias com registros'}',
@@ -95,10 +95,11 @@ class _WaterPeriodContentState extends State<_WaterPeriodContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Volume por dia', style: textTheme.titleMedium),
+              Text('Volume por dia', style: textTheme.titleLarge),
               const SizedBox(height: AppSpacing.sm),
               InsightsDailyBars(
                 domain: 'water',
+                showLitresAxis: true,
                 days: [
                   for (final day in data.days)
                     (
@@ -127,6 +128,7 @@ class _WaterPeriodContentState extends State<_WaterPeriodContent> {
         if (day.goal == null && weekly != null) _WeeklyWaterGoal(goal: weekly),
         const SizedBox(height: AppSpacing.md),
         InsightsOpenDay(
+          accent: accent,
           label:
               '${HomeFormat.shortDate(day.date)} · ${day.volume == null ? 'Sem registro' : HomeFormat.water(day.volume!)}',
           onPressed: () => Navigator.pushNamed(
@@ -173,11 +175,11 @@ class _WaterDayContent extends StatelessWidget {
           if (records.isEmpty)
             const Text('Sem registros de água neste dia.')
           else
-            MetricText(
-              HomeFormat.water(
+            InsightsHeroMetric(
+              value: HomeFormat.water(
                 records.fold(0, (sum, record) => sum + record.volumeMl),
               ),
-              style: textTheme.headlineMedium?.copyWith(color: accent),
+              accent: accent,
             ),
           if (goal != null) Text(_dailyGoalLabel(goal)),
           if (goal == null && weekly != null) _WeeklyWaterGoal(goal: weekly),

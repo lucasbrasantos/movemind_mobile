@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../../shared/widgets/metric_text.dart';
 import '../../home/widgets/home_format.dart';
 import '../models/insights_models.dart';
 
@@ -25,6 +26,56 @@ Color nutrientAccent(AppFeatureColors colors, InsightsNutrient nutrient) =>
       InsightsNutrient.fat => colors.fat,
       _ => colors.meal,
     };
+
+IconData nutrientIcon(InsightsNutrient nutrient) => switch (nutrient) {
+  InsightsNutrient.energy => Icons.local_fire_department_rounded,
+  InsightsNutrient.protein => Icons.fitness_center_rounded,
+  InsightsNutrient.carbs => Icons.grain_rounded,
+  InsightsNutrient.fat => Icons.opacity_rounded,
+  InsightsNutrient.fiber => Icons.eco_rounded,
+  InsightsNutrient.sodium => Icons.science_outlined,
+  InsightsNutrient.sugar => Icons.icecream_outlined,
+};
+
+IconData sleepQualityIcon(int? quality) => switch (quality) {
+  4 || 5 => Icons.sentiment_very_satisfied_rounded,
+  3 => Icons.sentiment_neutral_rounded,
+  1 || 2 => Icons.sentiment_dissatisfied_rounded,
+  _ => Icons.help_outline_rounded,
+};
+
+class InsightsHeroMetric extends StatelessWidget {
+  const InsightsHeroMetric({
+    required this.value,
+    required this.accent,
+    this.caption,
+    super.key,
+  });
+  final String value;
+  final String? caption;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MetricText(
+          value,
+          style: theme.textTheme.displaySmall?.copyWith(color: accent),
+        ),
+        if (caption case final text?)
+          Text(
+            text,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+  }
+}
 
 class InsightsPeriods extends StatelessWidget {
   const InsightsPeriods({

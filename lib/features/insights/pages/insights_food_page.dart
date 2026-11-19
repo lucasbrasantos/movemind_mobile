@@ -8,11 +8,11 @@ import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/errors/failure_messages.dart';
 import '../../../shared/widgets/domain_surface.dart';
-import '../../../shared/widgets/metric_text.dart';
 import '../../home/widgets/home_format.dart';
 import '../data/insights_service.dart';
 import '../models/insights_models.dart';
 import '../widgets/insights_daily_bars.dart';
+import '../widgets/insights_habit_pages.dart';
 import '../widgets/insights_widgets.dart';
 import 'insights_food_day_page.dart';
 
@@ -117,7 +117,7 @@ class _InsightsFoodPageState extends State<InsightsFoodPage>
             onRefresh: _refresh,
             children: [
               InsightsPeriods(selected: _period, onChanged: _periodChanged),
-              if (food != null) ...[
+              if (food != null && _period == InsightsPeriod.today) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   insightsDateRange(food.window),
@@ -217,6 +217,15 @@ class _InsightsFoodPageState extends State<InsightsFoodPage>
         ? 'Nenhum valor informado para ${_nutrient.label.toLowerCase()}'
         : 'Média de ${metric.knownDays} ${metric.knownDays == 1 ? 'dia com valor' : 'dias com valor'}';
     return [
+      if (metric.average != null)
+        InsightsHeroMetric(
+          value: insightsAmount(metric.average, metric.unit),
+          caption: '${_nutrient.label} · Média por dia',
+          accent: accent,
+        ),
+      Text(coverage),
+      InsightsDataNotes(partial: metric.partial, estimated: metric.estimated),
+      const SizedBox(height: AppSpacing.lg),
       DomainSurface(
         accent: accent,
         padding: const EdgeInsets.symmetric(
@@ -226,17 +235,35 @@ class _InsightsFoodPageState extends State<InsightsFoodPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (metric.average != null)
-              MetricText(
-                '${insightsAmount(metric.average, metric.unit)} por dia',
-                style: theme.textTheme.headlineSmall,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: accent.withValues(alpha: .15),
+                    foregroundColor: accent,
+                    child: Icon(nutrientIcon(food.nutrient)),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${food.nutrient.label} por dia',
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        Text(
+                          'Período · ${insightsDateRange(food.window)}',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            Text(coverage),
-            InsightsDataNotes(
-              partial: metric.partial,
-              estimated: metric.estimated,
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.sm),
             InsightsDailyBars(
               domain: 'food',
               days: [
@@ -254,21 +281,14 @@ class _InsightsFoodPageState extends State<InsightsFoodPage>
               onSelected: (day) => setState(() => _selected = day),
             ),
             const SizedBox(height: AppSpacing.md),
-            OutlinedButton(
+            InsightsOpenDay(
+              accent: accent,
+              label:
+                  '${HomeFormat.shortDate(selected.date)} · ${insightsAmount(selected.value, metric.unit)}',
               onPressed: () => Navigator.pushNamed(
                 context,
                 AppRoutes.insightsFoodDay,
                 arguments: InsightsFoodDayRequest(selected, _nutrient),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${HomeFormat.shortDate(selected.date)} · ${insightsAmount(selected.value, metric.unit)}',
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right_rounded),
-                ],
               ),
             ),
             if (selected.goal != null && food.constantGoal == null)

@@ -20,6 +20,7 @@ import 'package:movemind/features/home/pages/home_page.dart';
 import 'package:movemind/features/home/providers/home_store.dart';
 import 'package:movemind/features/insights/data/insights_service.dart';
 import 'package:movemind/features/insights/pages/insights_page.dart';
+import 'package:movemind/features/insights/widgets/insights_widgets.dart';
 import 'package:movemind/features/profile/pages/goals_editor_page.dart';
 import 'package:movemind/features/profile/pages/health_editor_page.dart';
 import 'package:movemind/features/profile/pages/priorities_editor_page.dart';
@@ -204,8 +205,8 @@ class _ShellApi {
                 if (i == 0) ...[
                   {
                     'id': 23,
-                    'inicioSono': '${iso(start)}T14:00:00',
-                    'fimSono': '${iso(start)}T14:45:00',
+                    'inicioSono': '${iso(start)}T00:05:00',
+                    'fimSono': '${iso(start)}T00:50:00',
                     'duracaoMinutos': 45,
                     'qualidadeSono': null,
                   },
@@ -547,7 +548,12 @@ void main() {
       );
       await _tap(tester, find.text('Alimentação'));
       await _tap(tester, find.text('Proteínas'));
-      expect(find.text('118 g por dia'), findsOneWidget);
+      final proteinMetric = find.byWidgetPredicate(
+        (widget) => widget is InsightsHeroMetric && widget.value == '118 g',
+      );
+      expect(proteinMetric, findsOneWidget);
+      expect(find.text('Proteínas por dia'), findsOneWidget);
+      expect(find.text('Período · 9 a 15 de novembro'), findsOneWidget);
       expect(
         result.api.insightsRequests.last.url.queryParameters['nutriente'],
         'PROTEINAS_G',
@@ -577,7 +583,7 @@ void main() {
         '2026-11-09',
       );
       await _back(tester);
-      expect(find.text('118 g por dia'), findsOneWidget);
+      expect(proteinMetric, findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -684,6 +690,16 @@ void main() {
       await _tap(tester, find.byKey(const Key('home.nav.Insights')));
       await _tap(tester, find.text('Sono'));
       expect(find.text('Horários de sono'), findsOneWidget);
+      expect(
+        find.text('Deslize na horizontal para ver outros horários'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Ver todo o eixo'));
+      expect(find.text('Voltar ao foco na noite'), findsOneWidget);
+      expect(find.text('00h'), findsNWidgets(2));
+      expect(find.text('Mesmo dia'), findsOneWidget);
+      expect(find.text('Dia seguinte'), findsOneWidget);
+      expect(find.text('7h 30min · Bem'), findsOneWidget);
       expect(find.text('Datas pelo início do sono'), findsOneWidget);
       final nap = tester.getRect(
         find.byKey(const ValueKey('insights.sleep.session.23')),
