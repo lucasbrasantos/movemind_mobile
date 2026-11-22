@@ -8,6 +8,8 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/metric_text.dart';
 import '../../auth/providers/auth_store.dart';
 import '../../meals/widgets/meal_home_summary.dart';
+import '../../push/providers/push_store.dart';
+import '../../push/providers/push_inbox_store.dart';
 import '../../records/models/record_editor_outcome.dart';
 import '../../records/models/quick_record_action.dart';
 import '../../records/models/record_models.dart';
@@ -307,6 +309,9 @@ class _HomeHeader extends StatelessWidget {
         dashboard.home.user?.displayName ??
         context.watch<AuthStore>().user?.displayName;
     final day = dashboard.date;
+    final unread = context.select(
+      (PushInboxStore? inbox) => inbox?.unread ?? 0,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -325,10 +330,26 @@ class _HomeHeader extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Notificações',
-              onPressed: () =>
-                  unawaited(showHomeUnavailable(context, 'Notificações')),
-              icon: const Icon(Icons.notifications_none_rounded),
+              tooltip: switch (unread) {
+                0 => 'Notificações',
+                1 => 'Notificações, 1 não lida',
+                _ => 'Notificações, $unread não lidas',
+              },
+              onPressed: () {
+                if (context.read<PushStore?>() == null) {
+                  unawaited(showHomeUnavailable(context, 'Notificações'));
+                  return;
+                }
+                unawaited(Navigator.pushNamed(context, AppRoutes.pushSettings));
+              },
+              icon: Badge.count(
+                count: unread,
+                maxCount: 9,
+                isLabelVisible: unread > 0,
+                backgroundColor: scheme.primary,
+                textColor: scheme.onPrimary,
+                child: const Icon(Icons.notifications_none_rounded),
+              ),
             ),
           ],
         ),

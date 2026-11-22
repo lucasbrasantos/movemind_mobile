@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/errors/api_exception.dart';
+import '../../../core/firebase/app_firebase.dart';
 
 abstract interface class GoogleAuthService {
   Future<String?> authenticate();
@@ -12,7 +13,7 @@ class FirebaseGoogleAuthService implements GoogleAuthService {
   Future<void> _queue = Future.value();
   Future<void>? _initializing;
   Future<void> _initialize() async {
-    if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+    await initializeAppFirebase();
     await GoogleSignIn.instance.initialize();
   }
 

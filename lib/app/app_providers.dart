@@ -29,6 +29,7 @@ import '../features/onboarding/providers/onboarding_store.dart';
 import '../features/profile/data/profile_service.dart';
 import '../features/profile/providers/profile_store.dart';
 import '../features/profile/providers/nutrition_goals_store.dart';
+import '../features/push/data/push_api_service.dart';
 import '../features/records/providers/records_store.dart';
 import '../features/sleep/data/sleep_service.dart';
 import '../features/water/data/water_service.dart';
@@ -63,6 +64,15 @@ AuthStore createAuthStore() {
   );
   return authStore;
 }
+
+PushApiService createPushApiService(AuthStore authStore) => PushApiService(
+  ApiClient(
+    baseUrl: AppConfig.apiBaseUrl,
+    timeout: AppConfig.apiTimeout,
+    tokenProvider: () => authStore.token,
+    onUnauthorized: authStore.handleUnauthorized,
+  ),
+);
 
 HomeStore createHomeStore(AuthStore authStore) => HomeStore(
   service: HomeService(

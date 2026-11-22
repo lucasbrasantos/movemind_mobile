@@ -8,6 +8,7 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../core/config/app_config.dart';
 import '../../../shared/widgets/tonal_card.dart';
 import '../../auth/providers/auth_store.dart';
+import '../../push/providers/push_store.dart';
 import '../providers/profile_store.dart';
 
 /// A focused route: appearance is local to the device; identity comes from me.
@@ -85,7 +86,8 @@ class _SettingsPageState extends State<SettingsPage> {
       return;
     }
     setState(() => _loggingOut = true);
-    await auth.logout();
+    await context.read<PushStore?>()?.detachForLogout();
+    if (auth.token == token) await auth.logout();
     if (mounted) setState(() => _loggingOut = false);
   }
 
@@ -252,6 +254,18 @@ class _SettingsPageState extends State<SettingsPage> {
               TonalCard(
                 child: Column(
                   children: [
+                    if (context.read<PushStore?>() != null) ...[
+                      _SettingsRow(
+                        label: 'Notificações do aparelho',
+                        icon: Icons.notifications_outlined,
+                        color: scheme.primary,
+                        onTap: () => Navigator.pushNamed(
+                          context,
+                          AppRoutes.pushSettings,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     _SettingsRow(
                       label: 'Lembretes de hábitos',
                       icon: Icons.flag_outlined,
