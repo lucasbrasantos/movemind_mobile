@@ -141,6 +141,25 @@ class _ShellApi {
         'sono': metric('min', 440),
         'alimentacao': metric('kcal', 2010),
       },
+      '/api/v1/me/insights/recomendacoes' => {
+        'periodo': window,
+        'agua': {
+          'metrica': metric('mL', 1800),
+          'titulo': 'Acrescente 200 mL em uma pausa',
+          'texto': 'Experimente na pausa da tarde, nos dias abaixo da meta.',
+          'destaque': '3 de 5 dias na meta',
+        },
+        'sono': {
+          'metrica': metric('min', null),
+          'titulo': 'Registre mais alguns períodos de sono',
+          'texto': 'Com mais registros, você pode comparar seus horários.',
+        },
+        'alimentacao': {
+          'metrica': metric('kcal', 2010),
+          'titulo': 'Confira seus registros de alimentação',
+          'texto': 'Abra o gráfico para ver os nutrientes registrados.',
+        },
+      },
       '/api/v1/me/insights/alimentacao' => {
         'periodo': window,
         'codigoNutriente': nutrient,
@@ -587,6 +606,45 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('weekly suggestions stay separate and the report is disabled', (
+    tester,
+  ) async {
+    final app = await _pumpShell(tester, size: const Size(320, 844));
+    await _tap(tester, find.byKey(const Key('home.nav.Insights')));
+    await _tap(tester, find.text('30 dias'));
+    await _tap(tester, find.text('Recomendações'));
+    expect(find.text('Sua semana em resumo'), findsOneWidget);
+    expect(find.text('Sem registros'), findsWidgets);
+    expect(find.text('1,8 L por dia'), findsOneWidget);
+    expect(find.text('3 de 5 dias na meta'), findsOneWidget);
+    expect(find.text('Acrescente 200 mL em uma pausa'), findsOneWidget);
+    final report = find.widgetWithText(
+      OutlinedButton,
+      'Gerar relatório personalizado',
+    );
+    expect(tester.widget<OutlinedButton>(report).onPressed, isNull);
+    expect(find.text('Em breve'), findsOneWidget);
+    expect(
+      app.api.insightsRequests.last.url.path,
+      '/api/v1/me/insights/recomendacoes',
+    );
+    expect(app.api.insightsRequests.last.url.query, isEmpty);
+    final protein = find.text('Ver evolução da proteína');
+    await tester.ensureVisible(protein);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -190));
+    await tester.pumpAndSettle();
+    await _tap(tester, protein);
+    expect(
+      app.api.insightsRequests.last.url.queryParameters['nutriente'],
+      'PROTEINAS_G',
+    );
+    await _back(tester);
+    await _tap(tester, find.text('Evolução'));
+    expect(app.api.insightsRequests.last.url.queryParameters['periodo'], '30d');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Insights can retry a failed read and switch period', (
     tester,

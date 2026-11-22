@@ -22,6 +22,9 @@ abstract final class AppImages {
   static const waterMolecule = 'assets/images/water-molecule.png';
   static const waterMoleculeFull = 'assets/images/water-molecule-full.png';
   static const waterEditorial = 'assets/images/water-editorial.png';
+  static const insightsWater = 'assets/images/insights-water.svg';
+  static const insightsSleep = 'assets/images/insights-sleep.png';
+  static const insightsFood = 'assets/images/insights-food.png';
 
   static String logoHorizontal(Brightness brightness) =>
       brightness == Brightness.dark ? logoHorizontalDark : logoHorizontalLight;

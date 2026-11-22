@@ -17,8 +17,13 @@ import '../widgets/insights_widgets.dart';
 import 'insights_food_day_page.dart';
 
 class InsightsFoodPage extends StatefulWidget {
-  const InsightsFoodPage({required this.initialPeriod, super.key});
+  const InsightsFoodPage({
+    required this.initialPeriod,
+    this.initialNutrient = InsightsNutrient.energy,
+    super.key,
+  });
   final InsightsPeriod initialPeriod;
+  final InsightsNutrient initialNutrient;
 
   @override
   State<InsightsFoodPage> createState() => _InsightsFoodPageState();
@@ -27,7 +32,7 @@ class InsightsFoodPage extends StatefulWidget {
 class _InsightsFoodPageState extends State<InsightsFoodPage>
     with WidgetsBindingObserver {
   late InsightsPeriod _period;
-  InsightsNutrient _nutrient = InsightsNutrient.energy;
+  late InsightsNutrient _nutrient;
   late Future<InsightsFood> _reading;
   DateTime? _selected;
   bool _moreSources = false;
@@ -38,6 +43,7 @@ class _InsightsFoodPageState extends State<InsightsFoodPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _period = widget.initialPeriod;
+    _nutrient = widget.initialNutrient;
     _reading = _read();
   }
 

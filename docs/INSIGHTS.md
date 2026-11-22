@@ -2,6 +2,18 @@
 
 A aba **Insights** e o botão **Ver evolução** da Home abrem a mesma visão geral. A primeira consulta ocorre ao abrir a aba. O período inicial é **7 dias**. **Hoje** e **30 dias** usam os limites civis retornados pela API. Os três cards abrem os detalhes do hábito, partindo do período selecionado.
 
+## Recomendações
+
+A seção **Recomendações** resume os últimos sete dias completos e mostra uma sugestão de Água, Sono e Alimentação, com atalhos para os gráficos do período. A leitura vem de `GET /api/v1/me/insights/recomendacoes`, separado dos filtros de Evolução. **Gerar relatório personalizado** aparece desabilitado com **Em breve**.
+
+O resumo dispõe os hábitos em linhas separadas. Cada card destaca o fato retornado pela API, quando disponível, e apresenta a ação como título. Ilustrações incluídas como assets locais:
+
+- Água — [Water Bottle Drink](https://www.svgrepo.com/svg/422971/water-bottle-drink), erix subyarko, via SVG Repo, [CC BY](https://www.svgrepo.com/page/licensing/#attribution-cc-by). Enquadramento e cor adaptados.
+- Sono — [Person Sleeping in Bedroom at Night](https://freesvg.org/person-sleeping-in-bedroom-at-night), publicdomainvectors.org, via Free SVG, CC0.
+- Alimentação — [Fresh Vegetable Salad in a Bowl](https://freesvg.org/fresh-vegetable-salad-in-a-bowl), publicdomainvectors.org, via Free SVG, CC0.
+
+As sugestões podem indicar quanto acrescentar em uma pausa, quanto antecipar o horário de dormir ou quanto falta acrescentar de proteína em uma refeição. Quando faltam dados ou uma meta aplicável, o card propõe um próximo registro ou a definição de uma meta. O atalho de Alimentação abre diretamente o gráfico de Proteínas.
+
 ## Alimentação
 
 - Abrir o card leva ao detalhe sem a barra inferior. O período inicial vem da visão geral, e a métrica inicial é Energia.

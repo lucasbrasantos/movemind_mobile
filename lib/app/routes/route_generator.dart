@@ -99,6 +99,8 @@ class RouteGenerator {
       InsightsSleepDayPage(day: settings.arguments as InsightsSleepDay),
     AppRoutes.insightsFood when settings.arguments is InsightsPeriod =>
       InsightsFoodPage(initialPeriod: settings.arguments as InsightsPeriod),
+    AppRoutes.insightsFood when settings.arguments is InsightsFoodRequest =>
+      _insightsFood(settings.arguments as InsightsFoodRequest),
     AppRoutes.insightsFoodDay
         when settings.arguments is InsightsFoodDayRequest =>
       InsightsFoodDayPage(
@@ -163,6 +165,13 @@ class RouteGenerator {
       const DebugScreenPreviewPage(),
     _ => const AppShell(),
   };
+
+  static InsightsFoodPage _insightsFood(InsightsFoodRequest request) =>
+      InsightsFoodPage(
+        initialPeriod: request.period,
+        initialNutrient: request.nutrient,
+      );
+
   static Widget _records(RecordHabit habit, Object? args) => RecordsModulePage(
     habit: habit,
     reviewDate: args is RecordReviewRequest && args.habit == habit

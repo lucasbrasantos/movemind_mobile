@@ -18,6 +18,11 @@ class InsightsService {
   final MealService _meals;
   final String? Function() _token;
 
+  Future<InsightsRecommendations> recommendations() async {
+    final response = await _client.get('/api/v1/me/insights/recomendacoes');
+    return response.decodeObject(InsightsRecommendations.fromJson);
+  }
+
   Future<InsightsSummary> summary(InsightsPeriod period) async {
     final response = await _client.get(
       '/api/v1/me/insights/resumo?periodo=${period.code}',
