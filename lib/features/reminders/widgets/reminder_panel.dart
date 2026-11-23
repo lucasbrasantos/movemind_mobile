@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/routes/app_routes.dart';
+import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/domain_surface.dart';
 import '../../push/widgets/push_habit_icon.dart';
 import '../models/reminder.dart';
 import '../providers/reminder_store.dart';
+import '../../medications/data/medication_store.dart';
+import '../../medications/pages/medications_page.dart';
 
 class ReminderPanel extends StatefulWidget {
   const ReminderPanel({super.key});
@@ -27,7 +30,9 @@ class _ReminderPanelState extends State<ReminderPanel>
   }
 
   void _refresh() {
-    if (mounted) unawaited(context.read<ReminderStore?>()?.refresh());
+    if (!mounted) return;
+    unawaited(context.read<ReminderStore?>()?.refresh());
+    unawaited(context.read<MedicationStore?>()?.refresh());
   }
 
   @override
@@ -61,29 +66,31 @@ class _ReminderPanelState extends State<ReminderPanel>
       return const Center(child: Text('Disponível no Android.'));
     }
     final agenda = store.agenda;
+    final medications = context.watch<MedicationStore?>();
+    final medical =
+        medications?.activeItems
+            ?.where((item) => item.slots.isNotEmpty)
+            .toList() ??
+        [];
+    final enabledCount =
+        (agenda?.reminders.where((item) => item.active).length ?? 0) +
+        medical.where((item) => item.alertsEnabled).length;
     final next = agenda?.next;
+    final nextMedical = medications?.next;
+    final medicationFirst =
+        nextMedical?.next != null &&
+        (next == null || nextMedical!.next!.isBefore(next.nextAt!));
+    final nextAt = medicationFirst ? nextMedical!.next : next?.nextAt;
+    final nextTitle = medicationFirst ? nextMedical!.name : next?.draft.title;
+    final manual = agenda?.reminders ?? const <Reminder>[];
+    final habits = manual
+        .where((item) => item.draft.kind != ReminderKind.custom)
+        .toList();
+    final custom = manual
+        .where((item) => item.draft.kind == ReminderKind.custom)
+        .toList();
     return Column(
       children: [
-        if (agenda != null && (agenda.reminders.isNotEmpty || agenda.paused))
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: store.saving
-                    ? null
-                    : () => store.setPaused(!agenda.paused),
-                icon: Icon(
-                  agenda.paused
-                      ? Icons.play_arrow_rounded
-                      : Icons.pause_rounded,
-                ),
-                label: Text(
-                  agenda.paused ? 'Retomar lembretes' : 'Pausar todos',
-                ),
-              ),
-            ),
-          ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: store.refresh,
@@ -92,6 +99,23 @@ class _ReminderPanelState extends State<ReminderPanel>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
+                if (agenda != null && (enabledCount > 0 || agenda.paused)) ...[
+                  _AgendaPauseControl(
+                    paused: agenda.paused,
+                    enabledCount: enabledCount,
+                    saving: store.saving,
+                    onChanged: (avisosAtivos) async {
+                      if (await store.setPaused(!avisosAtivos) && mounted) {
+                        unawaited(
+                          this.context.read<MedicationStore?>()?.refresh(
+                            force: true,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 if (store.loadError case final error?)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -124,33 +148,26 @@ class _ReminderPanelState extends State<ReminderPanel>
                     ),
                   ),
                 if (agenda != null &&
-                    (agenda.reminders.isNotEmpty || agenda.paused)) ...[
+                    !agenda.paused &&
+                    (manual.isNotEmpty || medical.isNotEmpty)) ...[
                   DomainSurface(
                     accent: scheme.primary,
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Row(
                       children: [
-                        Icon(
-                          agenda.paused
-                              ? Icons.pause_circle_outline_rounded
-                              : Icons.alarm_rounded,
-                          color: scheme.primary,
-                        ),
+                        Icon(Icons.alarm_rounded, color: scheme.primary),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _summary(context, agenda, next),
+                                _summary(context, agenda, nextAt),
                                 style: textTheme.titleSmall,
                               ),
                               const SizedBox(height: AppSpacing.xs),
                               Text(
-                                agenda.paused
-                                    ? 'Retome quando quiser.'
-                                    : next?.draft.title ??
-                                          'Horário de Brasília',
+                                nextTitle ?? 'Horário de Brasília',
                                 style: textTheme.bodySmall?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),
@@ -163,7 +180,7 @@ class _ReminderPanelState extends State<ReminderPanel>
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
-                if (agenda != null && agenda.reminders.isEmpty)
+                if (agenda != null && manual.isEmpty && medical.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: AppSpacing.xl,
@@ -191,34 +208,50 @@ class _ReminderPanelState extends State<ReminderPanel>
                       ],
                     ),
                   ),
-                if (agenda != null && agenda.reminders.isNotEmpty)
-                  Material(
-                    color: scheme.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.card),
-                      side: BorderSide(color: scheme.outlineVariant),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (final (index, reminder)
-                            in agenda.reminders.indexed) ...[
-                          if (index > 0)
-                            const Divider(
-                              height: 1,
-                              indent: AppSpacing.lg,
-                              endIndent: AppSpacing.lg,
+                if (agenda != null)
+                  for (final (label, icon, group) in [
+                    ('Hábitos', Icons.favorite_outline_rounded, habits),
+                    ('Personalizados', Icons.alarm_rounded, custom),
+                  ])
+                    if (group.isNotEmpty)
+                      _AgendaGroup(
+                        label: label,
+                        icon: icon,
+                        children: [
+                          for (final reminder in group)
+                            _ReminderTile(
+                              reminder: reminder,
+                              agendaPaused: agenda.paused,
+                              onEdit: () => _edit(reminder),
+                              onChanged: store.saving
+                                  ? null
+                                  : (value) => store.setActive(reminder, value),
                             ),
-                          _ReminderTile(
-                            reminder: reminder,
-                            onEdit: () => _edit(reminder),
-                            onChanged: store.saving
-                                ? null
-                                : (value) => store.setActive(reminder, value),
-                          ),
                         ],
-                      ],
-                    ),
+                      ),
+                if (agenda != null && medical.isNotEmpty)
+                  _AgendaGroup(
+                    label: 'Medicamentos',
+                    icon: Icons.medication_outlined,
+                    children: [
+                      for (final item in medical)
+                        ListTile(
+                          title: Text(item.name),
+                          subtitle: Text(
+                            '${item.slots.map((slot) => slot.time).join(' · ')}\n'
+                            '${item.days.map((day) => reminderDayLabels[day - 1]).join(', ')}\n'
+                            '${medicationAlertState(item, agenda.paused)}',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => unawaited(
+                            Navigator.pushNamed(
+                              context,
+                              AppRoutes.medicationEditor,
+                              arguments: item,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
               ],
             ),
@@ -245,9 +278,7 @@ class _ReminderPanelState extends State<ReminderPanel>
     );
   }
 
-  String _summary(BuildContext context, ReminderAgenda agenda, Reminder? next) {
-    if (agenda.paused) return 'Lembretes pausados';
-    final at = next?.nextAt;
+  String _summary(BuildContext context, ReminderAgenda agenda, DateTime? at) {
     if (at == null) return 'Nenhum próximo lembrete';
     final l10n = MaterialLocalizations.of(context);
     final day = DateUtils.isSameDay(at, agenda.today)
@@ -257,18 +288,148 @@ class _ReminderPanelState extends State<ReminderPanel>
       TimeOfDay.fromDateTime(at),
       alwaysUse24HourFormat: true,
     );
-    return 'Próximo $day às $time';
+    return 'Próximo aviso · $day às $time';
+  }
+}
+
+class _AgendaPauseControl extends StatelessWidget {
+  const _AgendaPauseControl({
+    required this.paused,
+    required this.enabledCount,
+    required this.saving,
+    required this.onChanged,
+  });
+
+  final bool paused, saving;
+  final int enabledCount;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final warning =
+        theme.extension<AppFeatureColors>()?.meal ?? scheme.tertiary;
+    final accent = paused ? warning : scheme.primary;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMotion.standard;
+    final count = enabledCount == 1
+        ? '1 lembrete em pausa'
+        : '$enabledCount lembretes em pausa';
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: accent),
+      duration: duration,
+      curve: Curves.easeOut,
+      builder: (context, tone, child) =>
+          DomainSurface(accent: tone!, child: child!),
+      child: SwitchListTile(
+        value: !paused,
+        onChanged: saving ? null : onChanged,
+        inactiveThumbColor: warning,
+        inactiveTrackColor: warning.withValues(alpha: .22),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        secondary: AnimatedSwitcher(
+          duration: duration,
+          transitionBuilder: (child, animation) =>
+              ScaleTransition(scale: animation, child: child),
+          child: Icon(
+            paused
+                ? Icons.notifications_paused_rounded
+                : Icons.notifications_active_outlined,
+            key: ValueKey(paused),
+            color: accent,
+          ),
+        ),
+        title: AnimatedSwitcher(
+          duration: duration,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.centerLeft,
+            children: [...previous, ?current],
+          ),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(.09, 0),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: Semantics(
+            key: ValueKey(paused),
+            liveRegion: true,
+            child: Text(
+              paused ? 'Avisos pausados' : 'Avisos ativos',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: accent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        subtitle: Text(
+          saving
+              ? 'Atualizando agenda…'
+              : paused && enabledCount > 0
+              ? '$count · Retomar agenda'
+              : paused
+              ? 'Retomar agenda'
+              : 'Pausar todos',
+        ),
+      ),
+    );
+  }
+}
+
+class _AgendaGroup extends StatelessWidget {
+  const _AgendaGroup({
+    required this.label,
+    required this.icon,
+    required this.children,
+  });
+  final String label;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          key: PageStorageKey(label),
+          initiallyExpanded: true,
+          leading: Icon(icon),
+          title: Text(label, style: theme.textTheme.titleSmall),
+          trailing: null,
+          subtitle: Text(
+            children.length == 1
+                ? '1 lembrete'
+                : '${children.length} lembretes',
+          ),
+          children: children,
+        ),
+      ),
+    );
   }
 }
 
 class _ReminderTile extends StatelessWidget {
   const _ReminderTile({
     required this.reminder,
+    required this.agendaPaused,
     required this.onEdit,
     required this.onChanged,
   });
 
   final Reminder reminder;
+  final bool agendaPaused;
   final VoidCallback onEdit;
   final ValueChanged<bool>? onChanged;
 
@@ -295,11 +456,24 @@ class _ReminderTile extends StatelessWidget {
             style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           Text(_repetition(context, draft)),
+          if (agendaPaused && reminder.active)
+            const Row(
+              children: [
+                Icon(Icons.pause_circle_outline_rounded, size: 16),
+                SizedBox(width: AppSpacing.xs),
+                Expanded(child: Text('Pausado pela agenda')),
+              ],
+            )
+          else if (!reminder.active)
+            const Text('Desativado'),
         ],
       ),
       trailing: Semantics(
         label: 'Ativar ${draft.title}',
-        child: Switch(value: reminder.active, onChanged: onChanged),
+        child: Switch(
+          value: reminder.active && !agendaPaused,
+          onChanged: agendaPaused ? null : onChanged,
+        ),
       ),
     );
   }

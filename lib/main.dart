@@ -55,6 +55,9 @@ Future<void> main() async {
               ChangeNotifierProvider(
                 create: (_) => createReminderStore(authStore),
               ),
+              ChangeNotifierProvider(
+                create: (_) => createMedicationStore(authStore),
+              ),
             ],
             child: app,
           )

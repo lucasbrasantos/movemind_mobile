@@ -16,9 +16,10 @@ import '../widgets/push_habit_icon.dart';
 import '../widgets/push_details_dialog.dart';
 
 class PushSettingsPage extends StatefulWidget {
-  const PushSettingsPage({this.notice, super.key});
+  const PushSettingsPage({this.notice, this.openReminders = false, super.key});
 
   final PushNotice? notice;
+  final bool openReminders;
 
   @override
   State<PushSettingsPage> createState() => _PushSettingsPageState();
@@ -65,6 +66,7 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
       PushDestination.water => (AppRoutes.waterEditor, 'Registrar água'),
       PushDestination.sleep => (AppRoutes.sleepEditor, 'Registrar sono'),
       PushDestination.food => (AppRoutes.mealEntry, 'Registrar refeição'),
+      PushDestination.medication => (AppRoutes.medications, 'Ver medicamentos'),
       _ => (null, null),
     };
     final openRecord = await showDialog<bool>(
@@ -98,6 +100,7 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
       title: 'Notificações',
       child: DefaultTabController(
         length: 2,
+        initialIndex: widget.openReminders ? 1 : 0,
         child: Column(
           children: [
             const Padding(

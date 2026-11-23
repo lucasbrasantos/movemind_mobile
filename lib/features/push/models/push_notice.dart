@@ -1,11 +1,12 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-enum PushDestination { water, sleep, food, custom, test, general }
+enum PushDestination { water, sleep, food, medication, custom, test, general }
 
 PushDestination pushDestination(Object? type) => switch (type) {
   'water_reminder' => PushDestination.water,
   'sleep_reminder' => PushDestination.sleep,
   'food_reminder' => PushDestination.food,
+  'medication_reminder' => PushDestination.medication,
   'custom_reminder' => PushDestination.custom,
   'push_test' => PushDestination.test,
   _ => PushDestination.general,

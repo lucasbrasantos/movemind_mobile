@@ -76,6 +76,8 @@ class Reminder {
 }
 
 class ReminderAgenda {
+  const ReminderAgenda._(this.paused, this.today, this.reminders);
+
   ReminderAgenda.fromJson(Map<String, dynamic> json)
     : paused = json['pausados'] as bool,
       today = DateTime.parse(json['hoje'] as String),
@@ -87,7 +89,11 @@ class ReminderAgenda {
   final DateTime today;
   final List<Reminder> reminders;
 
+  ReminderAgenda withPause(bool paused) =>
+      ReminderAgenda._(paused, today, reminders);
+
   Reminder? get next {
+    if (paused) return null;
     for (final reminder in reminders) {
       if (reminder.nextAt != null) return reminder;
     }

@@ -67,12 +67,18 @@ class ReminderStore extends ChangeNotifier {
   Future<bool> setActive(Reminder reminder, bool active) =>
       _write(() => _api.setActive(reminder.id, active));
 
-  Future<bool> setPaused(bool paused) => _write(() => _api.setPaused(paused));
+  Future<bool> setPaused(bool paused) => _write(
+    () => _api.setPaused(paused),
+    onConfirmed: () => _agenda = _agenda?.withPause(paused),
+  );
 
   Future<bool> remove(Reminder reminder) =>
       _write(() => _api.remove(reminder.id));
 
-  Future<bool> _write(Future<void> Function() operation) async {
+  Future<bool> _write(
+    Future<void> Function() operation, {
+    VoidCallback? onConfirmed,
+  }) async {
     final token = _token;
     if (token == null || _saving || !_isCurrent(token)) return false;
     _saving = true;
@@ -81,6 +87,7 @@ class ReminderStore extends ChangeNotifier {
     try {
       await operation();
       if (!_isCurrent(token)) return false;
+      onConfirmed?.call();
       // Descarte qualquer leitura que começou antes da alteração confirmada.
       await _load(token);
       return _isCurrent(token);

@@ -22,6 +22,7 @@ import '../widgets/home_format.dart';
 import '../widgets/home_habit_cards.dart';
 import '../widgets/home_navigation.dart';
 import '../widgets/home_quick_register.dart';
+import '../widgets/home_agenda_shortcuts.dart';
 import '../widgets/home_inspiration.dart';
 
 class HomePage extends StatefulWidget {
@@ -127,6 +128,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         QuickRecordAction.water => AppRoutes.waterEditor,
         QuickRecordAction.sleep => AppRoutes.sleepEditor,
         QuickRecordAction.meal => AppRoutes.mealEntry,
+        QuickRecordAction.reminders => AppRoutes.reminders,
+        QuickRecordAction.medications => AppRoutes.medications,
       }),
     );
   }
@@ -274,6 +277,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           label: const Text('Ver evolução'),
                         ),
                       ],
+                      const HomeAgendaShortcuts(),
                       const SizedBox(height: AppSpacing.xxl),
                       const HomeInspiration(),
                       HomeLatestMeal(

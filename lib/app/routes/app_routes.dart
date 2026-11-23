@@ -11,6 +11,9 @@ class AppRoutes {
   static const String settings = '/profile/settings';
   static const String pushSettings = '/profile/settings/notifications';
   static const String reminderEditor = '/notifications/reminder';
+  static const String reminders = '/notifications/reminders';
+  static const String medications = '/medications';
+  static const String medicationEditor = '/medications/editor';
   static const String healthEditor = '/profile/health';
   static const String prioritiesEditor = '/profile/priorities';
   static const String goalsEditor = '/profile/goals';

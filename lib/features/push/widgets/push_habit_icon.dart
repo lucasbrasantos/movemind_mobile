@@ -28,6 +28,7 @@ class PushHabitIcon extends StatelessWidget {
       PushDestination.water => Icons.water_drop_outlined,
       PushDestination.sleep => Icons.bedtime_outlined,
       PushDestination.food => Icons.restaurant_rounded,
+      PushDestination.medication => Icons.medication_outlined,
       PushDestination.custom => Icons.alarm_rounded,
       _ => Icons.notifications_none_rounded,
     };

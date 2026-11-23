@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/domain_surface.dart';
+import 'package:provider/provider.dart';
+import '../../medications/data/medication_store.dart';
+import '../../reminders/providers/reminder_store.dart';
 import '../models/push_notice.dart';
 import '../providers/push_inbox_store.dart';
 import '../providers/push_store.dart';
@@ -104,6 +107,12 @@ class _PushPresentationState extends State<PushPresentation>
           expectedId: notice?.notificationId ?? opened?.notificationId,
         ),
       );
+    }
+    final event = notice ?? opened;
+    if (event?.destination == PushDestination.medication) {
+      unawaited(context.read<MedicationStore?>()?.refresh());
+    } else if (event != null && event.destination != PushDestination.test) {
+      unawaited(context.read<ReminderStore?>()?.refresh());
     }
     if (opened != null) {
       final route = _route(opened);

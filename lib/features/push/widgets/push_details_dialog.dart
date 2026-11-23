@@ -30,6 +30,7 @@ class PushDetailsDialog extends StatelessWidget {
       PushDestination.water => 'Água',
       PushDestination.sleep => 'Sono',
       PushDestination.food => 'Alimentação',
+      PushDestination.medication => 'Medicamentos',
       PushDestination.custom => 'Lembrete personalizado',
       PushDestination.test => 'Aviso de teste',
       PushDestination.general => 'Notificação',

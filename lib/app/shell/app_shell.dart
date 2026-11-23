@@ -152,6 +152,8 @@ class _AppShellState extends State<AppShell> {
         QuickRecordAction.water => AppRoutes.waterEditor,
         QuickRecordAction.sleep => AppRoutes.sleepEditor,
         QuickRecordAction.meal => AppRoutes.mealEntry,
+        QuickRecordAction.reminders => AppRoutes.reminders,
+        QuickRecordAction.medications => AppRoutes.medications,
       });
       if (mounted && _sameSession(token) && result is RecordEditorOutcome) {
         showRecordFeedback(context, result);

@@ -31,6 +31,8 @@ import '../../features/push/pages/push_settings_page.dart';
 import '../../features/push/models/push_notice.dart';
 import '../../features/reminders/models/reminder.dart';
 import '../../features/reminders/pages/reminder_editor_page.dart';
+import '../../features/medications/pages/medications_page.dart';
+import '../../features/medications/data/medication_store.dart';
 import '../../features/records/models/record_review_request.dart';
 import '../../features/insights/models/insights_models.dart';
 import '../../features/insights/pages/insights_food_page.dart';
@@ -148,6 +150,13 @@ class RouteGenerator {
     AppRoutes.reminderEditor => ReminderEditorPage(
       reminder: settings.arguments is Reminder
           ? settings.arguments as Reminder
+          : null,
+    ),
+    AppRoutes.reminders => const PushSettingsPage(openReminders: true),
+    AppRoutes.medications => const MedicationsPage(),
+    AppRoutes.medicationEditor => MedicationEditorPage(
+      item: settings.arguments is Medication
+          ? settings.arguments as Medication
           : null,
     ),
     AppRoutes.accessMethods => const AccessMethodsPage(),

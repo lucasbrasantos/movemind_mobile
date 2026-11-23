@@ -44,6 +44,14 @@ Ao tocar na notificação do Android, Água, Sono e Alimentação abrem seus flu
 4. Com a Home aberta, veja o banner e aguarde cinco segundos. O contador permanece no sino. Abra a central, toque no aviso e confirme que o contador baixou. Use **Limpar lidas** e confira que os avisos lidos saíram da lista.
 5. Em segundo plano, confira o aviso do Android. Volte ao app e confirme que o histórico sincronizou. Pause os avisos e repita. Com esse como único aparelho ativo da conta, a API retorna `404` com `push_no_installation`.
 
+## Atalhos e medicamentos
+
+**Registrar → Outros** e a Home abrem a agenda e o cadastro de **Medicamentos**. O sino abre a aba **Recebidas**. A Home mostra os próximos horários que a API retorna.
+
+Ao pausar a agenda, cada lembrete mostra seu estado. **Pausado pela agenda** indica uma pausa temporária. **Desativado** indica a preferência individual.
+
+O cadastro de medicamentos registra nome, descrição opcional, dose padrão e uma rotina com dias da semana e vários horários de Brasília. Cada horário pode ter uma dose específica. O interruptor **Ativar lembretes** controla os avisos, mantendo a rotina disponível no cadastro. A agenda agrupa Hábitos, Personalizados e Medicamentos em seções recolhíveis. Tocar num item de Medicamentos abre o cadastro vinculado. A pausa geral também se aplica a esses avisos. A notificação do Android usa texto genérico.
+
 ## Continuação
 
 - **Sugestões de horários e avisos por hábito.** A agenda manual pode receber um rascunho gerado por IA. Regras automáticas, como consultar se a meta já foi atingida antes do disparo, são evoluções da agenda.

@@ -292,11 +292,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lembretes'));
     await tester.pumpAndSettle();
-    expect(find.text('Levar as chaves'), findsWidgets);
-    await tester.tap(find.text('Pausar todos'));
+    expect(reminders.agenda!.reminders.single.draft.title, 'Levar as chaves');
+    final pause = find.text('Pausar todos');
+    await tester.ensureVisible(pause);
+    await tester.tap(pause);
     await tester.pumpAndSettle();
     expect(paused, isTrue);
-    expect(find.text('Retomar lembretes'), findsOneWidget);
+    expect(find.text('Avisos pausados'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_paused_rounded), findsOneWidget);
+    final resume = find.textContaining('Retomar agenda');
+    final agendaSwitch = find.ancestor(
+      of: resume,
+      matching: find.byType(SwitchListTile),
+    );
+    expect(tester.widget<SwitchListTile>(agendaSwitch).value, isFalse);
+    await tester.ensureVisible(resume);
+    await tester.tap(resume);
+    await tester.pumpAndSettle();
+    expect(paused, isFalse);
+    expect(find.text('Avisos ativos'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active_outlined), findsOneWidget);
     await tester.tap(find.text('Novo lembrete'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Personalizado'));
