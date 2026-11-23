@@ -120,6 +120,7 @@ class _PushPresentationState extends State<PushPresentation>
     if (notice == null || (notice.title == null && notice.body == null)) return;
     _timer?.cancel();
     setState(() => _banner = notice);
+    unawaited(widget.store.playForegroundSound());
     if (!MediaQuery.accessibleNavigationOf(context)) {
       _timer = Timer(const Duration(seconds: 5), _dismiss);
     }

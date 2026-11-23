@@ -29,6 +29,8 @@ import '../../features/profile/pages/food_goals_editor_page.dart';
 import '../../features/profile/pages/settings_page.dart';
 import '../../features/push/pages/push_settings_page.dart';
 import '../../features/push/models/push_notice.dart';
+import '../../features/reminders/models/reminder.dart';
+import '../../features/reminders/pages/reminder_editor_page.dart';
 import '../../features/records/models/record_review_request.dart';
 import '../../features/insights/models/insights_models.dart';
 import '../../features/insights/pages/insights_food_page.dart';
@@ -141,6 +143,11 @@ class RouteGenerator {
     AppRoutes.pushSettings => PushSettingsPage(
       notice: settings.arguments is PushNotice
           ? settings.arguments as PushNotice
+          : null,
+    ),
+    AppRoutes.reminderEditor => ReminderEditorPage(
+      reminder: settings.arguments is Reminder
+          ? settings.arguments as Reminder
           : null,
     ),
     AppRoutes.accessMethods => const AccessMethodsPage(),

@@ -1,19 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
-import '../../../app/app_images.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/app_scaffold.dart';
 import '../../../shared/widgets/domain_surface.dart';
+import '../../reminders/widgets/reminder_panel.dart';
 import '../models/push_inbox.dart';
 import '../models/push_notice.dart';
 import '../providers/push_inbox_store.dart';
 import '../providers/push_store.dart';
 import '../widgets/push_habit_icon.dart';
+import '../widgets/push_details_dialog.dart';
 
 class PushSettingsPage extends StatefulWidget {
   const PushSettingsPage({this.notice, super.key});
@@ -39,77 +39,50 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
       }
       final push = context.read<PushStore?>();
       if (push?.belongsToSession(notice) != true) return;
-      _openNotice(
-        destination: notice.destination,
-        title: notice.title ?? 'Notificação',
-        body: notice.body ?? '',
-        unreadId: notice.notificationId,
+      unawaited(
+        _openNotice(
+          destination: notice.destination,
+          title: notice.title ?? 'Notificação',
+          body: notice.body ?? '',
+          sentAt: notice.sentAt,
+          unreadId: notice.notificationId,
+        ),
       );
     });
   }
 
-  void _openNotice({
+  Future<void> _openNotice({
     required PushDestination destination,
     required String title,
     required String body,
+    required DateTime? sentAt,
     int? unreadId,
-  }) {
+  }) async {
     if (unreadId != null) {
       unawaited(context.read<PushInboxStore>().markRead(unreadId));
     }
-    final route = switch (destination) {
-      PushDestination.water => AppRoutes.waterEditor,
-      PushDestination.sleep => AppRoutes.sleepEditor,
-      PushDestination.food => AppRoutes.mealEntry,
-      _ => null,
+    final (route, label) = switch (destination) {
+      PushDestination.water => (AppRoutes.waterEditor, 'Registrar água'),
+      PushDestination.sleep => (AppRoutes.sleepEditor, 'Registrar sono'),
+      PushDestination.food => (AppRoutes.mealEntry, 'Registrar refeição'),
+      _ => (null, null),
     };
-    unawaited(
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        useSafeArea: true,
-        isScrollControlled: true,
-        builder: (sheetContext) {
-          final theme = Theme.of(sheetContext);
-          final textTheme = theme.textTheme;
-          return SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                0,
-                AppSpacing.xl,
-                AppSpacing.xl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  PushHabitIcon(destination),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(title, style: textTheme.titleLarge),
-                  if (body.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(body, style: textTheme.bodyLarge),
-                  ],
-                  if (route != null) ...[
-                    const SizedBox(height: AppSpacing.xl),
-                    FilledButton(
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        if (mounted) {
-                          unawaited(Navigator.pushNamed(context, route));
-                        }
-                      },
-                      child: const Text('Ir para registro'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
+    final openRecord = await showDialog<bool>(
+      context: context,
+      builder: (_) => PushDetailsDialog(
+        destination: destination,
+        title: title,
+        body: body,
+        sentAt: sentAt,
+        actionLabel: label,
       ),
     );
+    if (mounted &&
+        openRecord == true &&
+        route != null &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      unawaited(Navigator.pushNamed(context, route));
+    }
   }
 
   @override
@@ -147,14 +120,17 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
                 children: [
                   _InboxList(
                     inbox: inbox,
-                    onOpen: (item) => _openNotice(
-                      destination: item.destination,
-                      title: item.title,
-                      body: item.body,
-                      unreadId: item.read ? null : item.id,
+                    onOpen: (item) => unawaited(
+                      _openNotice(
+                        destination: item.destination,
+                        title: item.title,
+                        body: item.body,
+                        sentAt: item.sentAt,
+                        unreadId: item.read ? null : item.id,
+                      ),
                     ),
                   ),
-                  const _RemindersPreview(),
+                  const ReminderPanel(),
                 ],
               ),
             ),
@@ -515,66 +491,6 @@ class _InboxEmpty extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _RemindersPreview extends StatelessWidget {
-  const _RemindersPreview();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-    return ListView(
-      key: const PageStorageKey('notifications-reminders'),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      children: [
-        Text('Lembretes em breve', style: textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Você poderá escolher os dias e horários que combinam com a sua rotina.',
-          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        for (final (habit, asset, title) in const [
-          (PushDestination.water, AppImages.insightsWater, 'Água'),
-          (PushDestination.sleep, AppImages.insightsSleep, 'Sono'),
-          (PushDestination.food, AppImages.insightsFood, 'Alimentação'),
-        ]) ...[
-          DomainSurface(
-            accent: pushAccent(theme, habit),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Expanded(child: Text(title, style: textTheme.titleMedium)),
-                ExcludeSemantics(
-                  child: SizedBox.square(
-                    dimension: 56,
-                    child: habit == PushDestination.water
-                        ? SvgPicture.asset(
-                            asset,
-                            colorFilter: ColorFilter.mode(
-                              pushAccent(theme, habit),
-                              BlendMode.srcIn,
-                            ),
-                          )
-                        : ClipRRect(
-                            borderRadius: BorderRadius.circular(AppSpacing.md),
-                            child: Image.asset(asset, fit: BoxFit.cover),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-      ],
     );
   }
 }

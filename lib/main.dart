@@ -52,6 +52,9 @@ Future<void> main() async {
                 create: (context) =>
                     PushInboxStore(context.read<PushApiService>(), authStore),
               ),
+              ChangeNotifierProvider(
+                create: (_) => createReminderStore(authStore),
+              ),
             ],
             child: app,
           )

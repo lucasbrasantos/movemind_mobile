@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/firebase/app_firebase.dart';
 
@@ -15,6 +16,9 @@ void registerPushBackgroundHandler() {
 }
 
 class FirebasePushService {
+  static const _sound = MethodChannel(
+    'com.movemind.app.movemind/notifications',
+  );
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Future<void>? _starting;
   bool _started = false;
@@ -85,6 +89,16 @@ class FirebasePushService {
     final messaging = FirebaseMessaging.instance;
     await messaging.setAutoInitEnabled(false);
     await messaging.unregister();
+  }
+
+  Future<void> playForegroundSound() async {
+    try {
+      await _sound.invokeMethod<void>('playForegroundSound');
+    } on PlatformException {
+      // O banner continua disponível quando o toque do Android não pode ser reproduzido.
+    } on MissingPluginException {
+      // A ponte é registrada pelo Android.
+    }
   }
 
   Future<void> _cancelListeners() async {

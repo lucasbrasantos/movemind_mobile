@@ -31,6 +31,8 @@ import '../features/profile/providers/profile_store.dart';
 import '../features/profile/providers/nutrition_goals_store.dart';
 import '../features/push/data/push_api_service.dart';
 import '../features/records/providers/records_store.dart';
+import '../features/reminders/data/reminder_api_service.dart';
+import '../features/reminders/providers/reminder_store.dart';
 import '../features/sleep/data/sleep_service.dart';
 import '../features/water/data/water_service.dart';
 import '../core/storage/onboarding_storage.dart';
@@ -72,6 +74,18 @@ PushApiService createPushApiService(AuthStore authStore) => PushApiService(
     tokenProvider: () => authStore.token,
     onUnauthorized: authStore.handleUnauthorized,
   ),
+);
+
+ReminderStore createReminderStore(AuthStore authStore) => ReminderStore(
+  ReminderApiService(
+    ApiClient(
+      baseUrl: AppConfig.apiBaseUrl,
+      timeout: AppConfig.apiTimeout,
+      tokenProvider: () => authStore.token,
+      onUnauthorized: authStore.handleUnauthorized,
+    ),
+  ),
+  authStore,
 );
 
 HomeStore createHomeStore(AuthStore authStore) => HomeStore(

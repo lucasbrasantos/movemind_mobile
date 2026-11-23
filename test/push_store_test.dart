@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -17,7 +18,12 @@ import 'package:movemind/features/push/models/push_notice.dart';
 import 'package:movemind/features/push/pages/push_settings_page.dart';
 import 'package:movemind/features/push/providers/push_inbox_store.dart';
 import 'package:movemind/features/push/providers/push_store.dart';
+import 'package:movemind/features/push/widgets/push_details_dialog.dart';
 import 'package:movemind/features/push/widgets/push_presentation.dart';
+import 'package:movemind/features/reminders/data/reminder_api_service.dart';
+import 'package:movemind/features/reminders/pages/reminder_editor_page.dart';
+import 'package:movemind/features/reminders/providers/reminder_store.dart';
+import 'package:movemind/shared/widgets/domain_surface.dart';
 import 'package:provider/provider.dart';
 
 import 'test_helpers.dart';
@@ -97,11 +103,22 @@ RemoteMessage _water({String user = '7', String id = 'notice'}) =>
     );
 
 void main() {
-  testWidgets('push aberto mostra banner e preserva o aviso até a leitura', (
+  testWidgets('push aberto toca uma vez e abre o detalhe centralizado', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final sounds = <String>[];
+    const soundChannel = MethodChannel(
+      'com.movemind.app.movemind/notifications',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(soundChannel, (call) async {
+      sounds.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(soundChannel, null));
     final auth = buildAuthStore(
       storage: MemorySessionStorage(),
       handler: (_) async => jsonResponse(envelope(authPayload())),
@@ -153,21 +170,67 @@ void main() {
       storage: _Storage(enabled: true),
     );
     final inbox = PushInboxStore(api, auth);
+    var paused = false;
+    final reminders = ReminderStore(
+      ReminderApiService(
+        ApiClient(
+          baseUrl: 'http://localhost:5013',
+          timeout: const Duration(seconds: 2),
+          tokenProvider: () => auth.token,
+          onUnauthorized: () async {},
+          httpClient: MockClient((request) async {
+            if (request.url.path.endsWith('/pausa')) {
+              paused = (jsonDecode(request.body) as Map)['pausados'] as bool;
+              return http.Response('', 204);
+            }
+            return jsonResponse(
+              envelope({
+                'pausados': paused,
+                'hoje': '2026-11-22',
+                'lembretes': [
+                  {
+                    'id': 5,
+                    'tipo': 'personalizado',
+                    'titulo': 'Levar as chaves',
+                    'mensagem': null,
+                    'horarios': ['09:00', '13:00'],
+                    'diasSemana': [1, 2, 3, 4, 5],
+                    'dataUnica': null,
+                    'ativo': true,
+                    'proximoEnvioEmBrasilia': paused
+                        ? null
+                        : '2026-11-23T09:00:00',
+                  },
+                ],
+              }),
+            );
+          }),
+        ),
+      ),
+      auth,
+    );
     final navigator = GlobalKey<NavigatorState>();
     addTearDown(auth.dispose);
     addTearDown(push.dispose);
     addTearDown(inbox.dispose);
+    addTearDown(reminders.dispose);
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: push),
           ChangeNotifierProvider.value(value: inbox),
+          ChangeNotifierProvider.value(value: reminders),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
           navigatorKey: navigator,
-          routes: {AppRoutes.pushSettings: (_) => const PushSettingsPage()},
+          routes: {
+            AppRoutes.pushSettings: (_) => const PushSettingsPage(),
+            AppRoutes.reminderEditor: (_) => const ReminderEditorPage(),
+            AppRoutes.waterEditor: (_) =>
+                const Scaffold(body: Text('Registro de água')),
+          },
           home: const Scaffold(body: Text('Hoje')),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
@@ -186,23 +249,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     sent = true;
-    firebase.foreground(
-      const RemoteMessage(
-        messageId: 'test-31',
-        data: {
-          'type': 'water_reminder',
-          'usuarioId': '7',
-          'notificacaoId': '31',
-        },
-        notification: RemoteNotification(
-          title: 'Um lembrete de água',
-          body: 'Faça uma pausa para se hidratar.',
-        ),
+    const message = RemoteMessage(
+      messageId: 'test-31',
+      data: {'type': 'water_reminder', 'usuarioId': '7', 'notificacaoId': '31'},
+      notification: RemoteNotification(
+        title: 'Um lembrete de água',
+        body: 'Faça uma pausa para se hidratar.',
       ),
     );
+    firebase.foreground(message);
     await tester.pumpAndSettle();
     expect(find.text('Um lembrete de água'), findsOneWidget);
     expect(inbox.unread, 1);
+    firebase.foreground(message);
+    await tester.pumpAndSettle();
+    expect(sounds, ['playForegroundSound']);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.text('Um lembrete de água'), findsNothing);
@@ -213,14 +274,34 @@ void main() {
     expect(find.text('1 não lida'), findsOneWidget);
     await tester.tap(find.text('Um lembrete de água'));
     await tester.pumpAndSettle();
-    expect(find.text('Ir para registro'), findsOneWidget);
+    final dialog = find.byType(PushDetailsDialog);
+    expect(dialog, findsOneWidget);
+    final surface = find.descendant(
+      of: dialog,
+      matching: find.byType(DomainSurface),
+    );
+    expect(tester.getCenter(surface).dy, closeTo(320, 1));
+    expect(find.textContaining('Enviada em'), findsOneWidget);
+    expect(find.text('Registrar água'), findsOneWidget);
     expect(requests, contains('/api/v1/me/push/notificacoes/31/lida'));
     expect(inbox.unread, 0);
+    await tester.tap(find.text('Registrar água'));
+    await tester.pumpAndSettle();
+    expect(find.text('Registro de água'), findsOneWidget);
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lembretes'));
     await tester.pumpAndSettle();
-    expect(find.text('Lembretes em breve'), findsOneWidget);
+    expect(find.text('Levar as chaves'), findsWidgets);
+    await tester.tap(find.text('Pausar todos'));
+    await tester.pumpAndSettle();
+    expect(paused, isTrue);
+    expect(find.text('Retomar lembretes'), findsOneWidget);
+    await tester.tap(find.text('Novo lembrete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Personalizado'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mensagem (opcional)'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -53,6 +53,7 @@ class PushStore extends ChangeNotifier {
   Future<void> refresh() => _refresh();
   Future<void> setEnabled(bool value) => _refresh(enable: value);
   Future<void> requestPermission() => _refresh(request: true);
+  Future<void> playForegroundSound() => _service.playForegroundSound();
 
   Future<void> _refresh({bool? enable, bool request = false}) async {
     if (_busy || _disposed) return;

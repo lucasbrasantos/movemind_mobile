@@ -15,9 +15,10 @@ Color pushAccent(ThemeData theme, PushDestination destination) {
 }
 
 class PushHabitIcon extends StatelessWidget {
-  const PushHabitIcon(this.destination, {super.key});
+  const PushHabitIcon(this.destination, {this.radius = 21, super.key});
 
   final PushDestination destination;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -27,14 +28,15 @@ class PushHabitIcon extends StatelessWidget {
       PushDestination.water => Icons.water_drop_outlined,
       PushDestination.sleep => Icons.bedtime_outlined,
       PushDestination.food => Icons.restaurant_rounded,
+      PushDestination.custom => Icons.alarm_rounded,
       _ => Icons.notifications_none_rounded,
     };
     return ExcludeSemantics(
       child: CircleAvatar(
-        radius: 21,
+        radius: radius,
         backgroundColor: accent.withValues(alpha: .14),
         foregroundColor: accent,
-        child: Icon(icon, size: 22),
+        child: Icon(icon, size: radius + 1),
       ),
     );
   }

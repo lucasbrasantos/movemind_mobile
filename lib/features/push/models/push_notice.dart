@@ -1,11 +1,12 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-enum PushDestination { water, sleep, food, test, general }
+enum PushDestination { water, sleep, food, custom, test, general }
 
 PushDestination pushDestination(Object? type) => switch (type) {
   'water_reminder' => PushDestination.water,
   'sleep_reminder' => PushDestination.sleep,
   'food_reminder' => PushDestination.food,
+  'custom_reminder' => PushDestination.custom,
   'push_test' => PushDestination.test,
   _ => PushDestination.general,
 };
@@ -18,12 +19,14 @@ class PushNotice {
     this.notificationId,
     this.title,
     this.body,
+    this.sentAt,
   });
 
   final int userId;
   final PushDestination destination;
   final String? messageId, title, body;
   final int? notificationId;
+  final DateTime? sentAt;
 
   static PushNotice? fromMessage(RemoteMessage message) {
     final data = message.data;
@@ -45,6 +48,7 @@ class PushNotice {
       notificationId: id != null && id > 0 ? id : null,
       title: message.notification?.title,
       body: message.notification?.body,
+      sentAt: message.sentTime?.toLocal(),
     );
   }
 }
