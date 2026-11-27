@@ -20,6 +20,7 @@ import '../../features/meals/data/meal_photo_picker.dart';
 import '../../features/meals/providers/meal_camera_store.dart';
 import '../../features/meals/models/meal_models.dart';
 import '../../features/onboarding/pages/onboarding_page.dart';
+import '../../features/privacy/pages/privacy_policy_page.dart';
 import '../../features/startup/pages/session_loading_page.dart';
 import '../../features/startup/pages/session_recovery_page.dart';
 import '../../features/profile/pages/health_editor_page.dart';
@@ -55,6 +56,12 @@ class RouteGenerator {
     required AuthStatus authStatus,
     bool onboardingRequired = false,
   }) {
+    if (settings.name == AppRoutes.privacyPolicy) {
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => const PrivacyPolicyPage(),
+      );
+    }
     final page = switch (authStatus) {
       AuthStatus.initializing => const SessionLoadingPage(),
       AuthStatus.initializationFailed => const SessionRecoveryPage(),
@@ -197,8 +204,6 @@ class RouteGenerator {
 
   static Widget _records(RecordHabit habit, Object? args) => RecordsModulePage(
     habit: habit,
-    reviewDate: args is RecordReviewRequest && args.habit == habit
-        ? args.date
-        : null,
+    review: args is RecordReviewRequest && args.habit == habit ? args : null,
   );
 }

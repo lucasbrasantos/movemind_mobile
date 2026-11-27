@@ -270,6 +270,7 @@ void main() {
       expect(rig.reads(_sleepPath).single.url.queryParameters, {
         'inicio': '2026-10-22',
         'fim': '2026-10-22',
+        'porFimSono': 'true',
       });
       expect(rig.requests.every((request) => request.method == 'GET'), isTrue);
     },
@@ -290,6 +291,7 @@ void main() {
       expect(rig.reads(_sleepPath).single.url.queryParameters, {
         'inicio': '2030-01-17',
         'fim': '2030-01-17',
+        'porFimSono': 'true',
       });
       expect(rig.reads(_mealPath), hasLength(1));
     },

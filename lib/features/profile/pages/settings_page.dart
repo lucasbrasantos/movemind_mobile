@@ -344,9 +344,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: AppSpacing.sm),
                     _SettingsRow(
                       label: 'Privacidade',
+                      description: 'Política de Privacidade',
                       icon: Icons.lock_outline_rounded,
                       color: accents.sleep,
-                      onTap: () => _unavailable('Privacidade'),
+                      onTap: () =>
+                          Navigator.pushNamed(context, AppRoutes.privacyPolicy),
                     ),
                     if (AppConfig.mealsPreviewEnabled) ...[
                       const SizedBox(height: AppSpacing.sm),

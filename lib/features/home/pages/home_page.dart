@@ -137,11 +137,18 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   VoidCallback? _review(RecordHabit habit, DateTime? day) => day == null
       ? null
       : () => unawaited(
-          _open(switch (habit) {
-            RecordHabit.water => AppRoutes.waterRecords,
-            RecordHabit.sleep => AppRoutes.sleepRecords,
-            RecordHabit.meal => AppRoutes.mealRecords,
-          }, arguments: RecordReviewRequest(habit, day)),
+          _open(
+            switch (habit) {
+              RecordHabit.water => AppRoutes.waterRecords,
+              RecordHabit.sleep => AppRoutes.sleepRecords,
+              RecordHabit.meal => AppRoutes.mealRecords,
+            },
+            arguments: RecordReviewRequest(
+              habit,
+              day,
+              byWakeDate: habit == RecordHabit.sleep,
+            ),
+          ),
         );
   @override
   void dispose() {
@@ -228,6 +235,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             ),
                           );
                           final sleep = HomeSleepCard(
+                            byWakeDate: true,
                             showRegister: false,
                             summary: dashboard.sleep,
                             date: dashboard.date,

@@ -4,6 +4,7 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../models/meal_models.dart';
 import '../providers/meal_store.dart';
+import '../widgets/meal_photo_privacy_dialog.dart';
 import '../widgets/meal_preview_widgets.dart';
 import '../widgets/nutrition_widgets.dart';
 
@@ -14,6 +15,8 @@ class MealRegisterPage extends StatefulWidget {
 }
 
 class _MealRegisterPageState extends State<MealRegisterPage> {
+  bool _confirmingPhoto = false;
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +66,28 @@ class _MealRegisterPageState extends State<MealRegisterPage> {
     captureCamera: () =>
         Navigator.pushNamed<MealPhoto>(context, AppRoutes.mealCamera),
   );
+
+  Future<void> _analyzePhoto() async {
+    final store = context.read<MealStore>();
+    final photo = store.photo;
+    if (_confirmingPhoto || store.busy || photo == null) return;
+
+    _confirmingPhoto = true;
+    try {
+      final send = await showDialog<bool>(
+        context: context,
+        builder: (_) => const MealPhotoPrivacyDialog(),
+      );
+      if (!mounted || send != true || !identical(store.photo, photo)) return;
+
+      final success = await store.startAnalysis();
+      if (mounted && (success || store.locked)) {
+        Navigator.pushReplacementNamed(context, AppRoutes.mealAnalysis);
+      }
+    } finally {
+      _confirmingPhoto = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,17 +184,7 @@ class _MealRegisterPageState extends State<MealRegisterPage> {
           ),
           if (store.photo != null)
             FilledButton(
-              onPressed: store.busy || store.restoring
-                  ? null
-                  : () async {
-                      final success = await store.startAnalysis();
-                      if (context.mounted && (success || store.locked)) {
-                        Navigator.pushReplacementNamed(
-                          context,
-                          AppRoutes.mealAnalysis,
-                        );
-                      }
-                    },
+              onPressed: store.busy || store.restoring ? null : _analyzePhoto,
               child: Text(
                 store.busy ? 'Preparando e enviando…' : 'Analisar foto',
               ),

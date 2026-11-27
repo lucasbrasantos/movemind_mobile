@@ -137,7 +137,7 @@ void main() {
       expect(store.data!.water!.consumedMl, 1690);
       expect(store.data!.sleep!.totalMinutes, 405);
       final query = requests.last.url.queryParameters;
-      expect(query, {'inicio': date, 'fim': date});
+      expect(query, {'inicio': date, 'fim': date, 'porFimSono': 'true'});
       expect(store.data!.date, DateTime.utc(2030, 1, 17));
     },
   );

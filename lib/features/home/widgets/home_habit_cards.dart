@@ -115,11 +115,12 @@ class HomeSleepCard extends StatelessWidget {
     this.onReview,
     this.compact = false,
     this.showRegister = true,
+    this.byWakeDate = false,
     this.scope = 'home',
     super.key,
   });
 
-  final bool compact, showRegister;
+  final bool compact, showRegister, byWakeDate;
   final String scope;
   final HomeSleepSummary? summary;
   final DateTime? date;
@@ -136,6 +137,11 @@ class HomeSleepCard extends StatelessWidget {
     final textTheme = theme.textTheme;
     final color = theme.extension<AppFeatureColors>()!.sleep;
     final value = summary;
+    final singular = value?.recordCount == 1;
+    final records = singular ? 'registro' : 'registros';
+    final dateLabel = byWakeDate
+        ? 'com despertar no dia'
+        : '${singular ? 'iniciado' : 'iniciados'} neste dia';
     final period = value == null
         ? null
         : _periodForDay(value.goalPeriods, date);
@@ -179,8 +185,8 @@ class HomeSleepCard extends StatelessWidget {
                   value.recordCount == 0
                       ? 'Ainda sem registros'
                       : compact
-                      ? '${value.recordCount} ${value.recordCount == 1 ? 'registro' : 'registros'}'
-                      : '${value.recordCount} ${value.recordCount == 1 ? 'registro iniciado' : 'registros iniciados'} neste dia',
+                      ? '${value.recordCount} $records'
+                      : '${value.recordCount} $records $dateLabel',
                   style: (compact ? textTheme.bodySmall : textTheme.bodyMedium)
                       ?.copyWith(color: scheme.onSurfaceVariant),
                 ),

@@ -31,6 +31,7 @@ class ModuleDaySummary extends StatelessWidget {
       ),
       RecordHabit.sleep => HomeSleepCard(
         scope: 'module',
+        byWakeDate: feed.byWakeDate,
         showRegister: false,
         summary: feed.sleep,
         date: feed.range.start,

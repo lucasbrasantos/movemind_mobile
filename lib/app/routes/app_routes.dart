@@ -1,6 +1,7 @@
 class AppRoutes {
   static const String home = '/';
   static const String login = '/login';
+  static const String privacyPolicy = '/privacidade';
   static const String register = '/auth/register';
   static const String emailConfirmation = '/auth/email/confirm';
   static const String forgotPassword = '/auth/password/forgot';
