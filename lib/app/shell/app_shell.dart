@@ -35,6 +35,7 @@ class _AppShellState extends State<AppShell> {
   late int _selected;
   late bool _profileVisited;
   bool _recordsVisited = false, _insightsVisited = false, _registerOpen = false;
+  int _evolutionRequests = 0;
 
   @override
   void initState() {
@@ -73,6 +74,11 @@ class _AppShellState extends State<AppShell> {
       _selected = 3;
       _insightsVisited = true;
     });
+  }
+
+  void _insightsEvolution() {
+    _evolutionRequests++;
+    _insights();
   }
 
   bool _sameSession(String? token) =>
@@ -146,6 +152,8 @@ class _AppShellState extends State<AppShell> {
         QuickRecordAction.water => AppRoutes.waterEditor,
         QuickRecordAction.sleep => AppRoutes.sleepEditor,
         QuickRecordAction.meal => AppRoutes.mealEntry,
+        QuickRecordAction.reminders => AppRoutes.reminders,
+        QuickRecordAction.medications => AppRoutes.medications,
       });
       if (mounted && _sameSession(token) && result is RecordEditorOutcome) {
         showRecordFeedback(context, result);
@@ -190,7 +198,7 @@ class _AppShellState extends State<AppShell> {
             child: HomePage(
               key: _homeKey,
               onRegister: (action) => unawaited(_openRecord(action)),
-              onInsights: _insights,
+              onInsights: _insightsEvolution,
             ),
           ),
           if (_recordsVisited)
@@ -208,7 +216,10 @@ class _AppShellState extends State<AppShell> {
           else
             const SizedBox.shrink(),
           if (_insightsVisited)
-            InsightsPage(active: _selected == 3)
+            InsightsPage(
+              active: _selected == 3,
+              evolutionRequests: _evolutionRequests,
+            )
           else
             const SizedBox.shrink(),
         ],

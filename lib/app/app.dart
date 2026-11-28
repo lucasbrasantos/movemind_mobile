@@ -11,6 +11,9 @@ import '../features/auth/providers/auth_store.dart';
 import 'shell/app_shell.dart';
 import '../features/onboarding/pages/onboarding_page.dart';
 import '../features/onboarding/providers/onboarding_gate.dart';
+import '../features/push/providers/push_store.dart';
+import '../features/push/providers/push_inbox_store.dart';
+import '../features/push/widgets/push_presentation.dart';
 import '../features/startup/pages/session_loading_page.dart';
 import '../features/startup/pages/session_recovery_page.dart';
 import 'app_provider.dart';
@@ -57,6 +60,8 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     final onboarding = context.watch<OnboardingGate?>();
+    final pushStore = context.read<PushStore?>();
+    final inbox = context.read<PushInboxStore?>();
     return Consumer2<AppProvider, AuthStore>(
       builder: (context, app, auth, _) {
         // Uma nova sessão recebe outra pilha, inclusive se a troca ocorrer
@@ -109,9 +114,22 @@ class _MyAppState extends State<MyApp> {
               : AppMotion.standard,
           builder: (context, child) {
             final theme = Theme.of(context);
+            final content = child ?? const SizedBox.shrink();
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: AppTheme.systemOverlayStyle(theme.brightness),
-              child: child ?? const SizedBox.shrink(),
+              child: pushStore == null || inbox == null
+                  ? content
+                  : PushPresentation(
+                      store: pushStore,
+                      inbox: inbox,
+                      navigatorKey:
+                          visibleStatus == AuthStatus.authenticated &&
+                              !showOnboarding
+                          ? _authenticatedNavigatorKey
+                          : null,
+                      sessionToken: auth.token,
+                      child: content,
+                    ),
             );
           },
           home: switch (visibleStatus) {

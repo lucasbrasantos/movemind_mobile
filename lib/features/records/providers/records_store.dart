@@ -15,7 +15,8 @@ import '../models/record_models.dart';
 enum RecordsStatus { initial, loading, ready, error }
 
 class RecordsFeed {
-  RecordsFeed(this.range, {this.rollingDays = 1});
+  RecordsFeed(this.range, {this.rollingDays = 1, this.byWakeDate = false});
+  final bool byWakeDate;
   int? rollingDays;
   double scrollOffset = 0;
   HomeWaterSummary? water;
@@ -35,6 +36,14 @@ class RecordsFeed {
   int _generation = 0;
   Future<bool>? _pending;
   bool get hasMore => page < totalPages;
+
+  DateTime dateTimeFor(HabitRecord item) =>
+      byWakeDate && item is SleepRecord ? item.end : item.dateTime;
+
+  bool includes(HabitRecord item) {
+    final day = recordDay(dateTimeFor(item));
+    return !day.isBefore(range.start) && !day.isAfter(range.end);
+  }
 }
 
 class RecordMutation<T extends HabitRecord> {
@@ -104,8 +113,16 @@ class RecordsStore extends ChangeNotifier {
     yield* _reviewFeeds[habit] ?? <RecordsFeed>{};
   }
 
-  RecordsFeed openReview(RecordHabit habit, DateTime date) {
-    final view = RecordsFeed(RecordRange(date, date), rollingDays: null);
+  RecordsFeed openReview(
+    RecordHabit habit,
+    DateTime date, {
+    bool byWakeDate = false,
+  }) {
+    final view = RecordsFeed(
+      RecordRange(date, date),
+      rollingDays: null,
+      byWakeDate: habit == RecordHabit.sleep && byWakeDate,
+    );
     (_reviewFeeds[habit] ??= {}).add(view);
     return view;
   }
@@ -241,7 +258,11 @@ class RecordsStore extends ChangeNotifier {
     try {
       final RecordPage<HabitRecord> result = switch (habit) {
         RecordHabit.water => await _water.list(current.range, page: page),
-        RecordHabit.sleep => await _sleep.list(current.range, page: page),
+        RecordHabit.sleep => await _sleep.list(
+          current.range,
+          page: page,
+          byWakeDate: current.byWakeDate,
+        ),
         RecordHabit.meal => await _meals!.list(current.range, page: page),
       };
       if (!valid()) return false;
@@ -249,10 +270,7 @@ class RecordsStore extends ChangeNotifier {
       final items = page == 1 ? <HabitRecord>[] : [...current._items];
       final ids = items.map((item) => item.id).toSet();
       for (final item in result.items) {
-        if (item.dateTime.isBefore(current.range.start) ||
-            !item.dateTime.isBefore(
-              current.range.end.add(const Duration(days: 1)),
-            )) {
+        if (!current.includes(item)) {
           throw invalidRecordData();
         }
         if (ids.add(item.id)) items.add(item);
@@ -329,7 +347,7 @@ class RecordsStore extends ChangeNotifier {
           if (recordDay(value.date) != day) throw invalidRecordData();
           view.water = value;
         case RecordHabit.sleep:
-          final value = await _sleep.summary(day);
+          final value = await _sleep.summary(day, byWakeDate: view.byWakeDate);
           if (!valid()) return false;
           if (recordDay(value.start) != day || recordDay(value.end) != day) {
             throw invalidRecordData();
@@ -507,15 +525,11 @@ class RecordsStore extends ChangeNotifier {
           for (final item in current._items)
             if (item.id != record.id)
               item
-            else if (!deleting &&
-                !record.dateTime.isBefore(current.range.start) &&
-                record.dateTime.isBefore(
-                  current.range.end.add(const Duration(days: 1)),
-                ))
+            else if (!deleting && current.includes(record))
               record,
         ];
         current._items.sort((a, b) {
-          final date = b.dateTime.compareTo(a.dateTime);
+          final date = current.dateTimeFor(b).compareTo(current.dateTimeFor(a));
           return date == 0 ? b.id.compareTo(a.id) : date;
         });
       }

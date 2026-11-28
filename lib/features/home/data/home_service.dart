@@ -1,5 +1,6 @@
 import '../../../core/http/api_client.dart';
 import '../../auth/models/user_model.dart';
+import '../../sleep/data/sleep_service.dart';
 import '../models/home_models.dart';
 
 class HomeService {
@@ -17,14 +18,8 @@ class HomeService {
     HomeWaterSummary.fromJson,
   );
 
-  Future<HomeSleepSummary> sleep(DateTime date) {
-    final day = date.toIso8601String().substring(0, 10);
-    final query = Uri(queryParameters: {'inicio': day, 'fim': day}).query;
-    return _get(
-      '/api/v1/me/registros/sono/resumo?$query',
-      HomeSleepSummary.fromJson,
-    );
-  }
+  Future<HomeSleepSummary> sleep(DateTime date) =>
+      SleepService(_client).summary(date, byWakeDate: true);
 
   Future<T> _get<T>(String path, T Function(Map<String, dynamic>) parse) async {
     final response = await _client.get(path);

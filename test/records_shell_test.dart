@@ -298,7 +298,7 @@ void main() {
       expect(
         tester
             .widget<RecordsModulePage>(find.byType(RecordsModulePage))
-            .reviewDate,
+            .review?.date,
         DateTime.utc(2026, 10, 2),
       );
       expect(

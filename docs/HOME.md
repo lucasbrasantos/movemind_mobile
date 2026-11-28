@@ -19,8 +19,9 @@ A data das métricas continua coordenada pela API; não existe seletor Hoje/Onte
   Sem alvo, trilha neutra e “Sem meta definida”; “Definir metas” abre Perfil → Metas
   alimentares. Não calcula alvos nem calorias restantes. [Contrato e editor](NUTRITION-GOALS.md).
 - **Água**, em azul/ciano: volume do dia, contagem e barra do período da meta.
-- **Sono**, em violeta: lua, duração registrada e barra da meta aplicável. A referência
-  é a data de início do registro, sem chamar o resultado de “última noite”.
+- **Sono**, em violeta: duração total dos sonos encerrados no dia de Brasília e barra
+  da meta aplicável. Um sono das 23h30 às 7h30 conta como 8 h no dia do despertar.
+  Cochilos encerrados no mesmo dia entram no total.
 - **Última refeição**: somente o item mais recente do dia exibido, com descrição,
   hora, kcal e foto privada opcional. Sem foto, representação neutra do domínio;
   sem refeição, o bloco é omitido. Toque abre o detalhe existente.
@@ -68,8 +69,8 @@ rótulos não couberem na escala selecionada. Avisos ficam acima da barra.
 | DomainSurface | Superfície compartilhada efetivamente usada em Home e módulos |
 
 Água sem data fornece o dia do servidor. Se falhar, uma data validada de Alimentação
-pode ancorar Sono. Sono é consultado com `inicio`/`fim` explícitos; sem referência válida,
-permanece indisponível. Alimentação é relida com data explícita quando necessário.
+pode ancorar Sono. Sono é consultado com `inicio`/`fim` explícitos e `porFimSono=true`.
+Sem referência válida, permanece indisponível. Alimentação é relida com data explícita quando necessário.
 Todos os resumos publicados pertencem à mesma sessão/token/dia.
 
 Metas diárias, semanais e mistas conservam vigência, realizado e percentual da API.

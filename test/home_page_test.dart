@@ -856,6 +856,7 @@ void main() {
       final request = route!.arguments! as RecordReviewRequest;
       expect(request.habit, habit);
       expect(recordDate(request.date), '2026-10-02');
+      expect(request.byWakeDate, habit == RecordHabit.sleep);
       expect(find.text('Destino de teste'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

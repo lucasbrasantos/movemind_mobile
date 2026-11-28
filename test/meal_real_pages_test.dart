@@ -13,6 +13,7 @@ import 'package:movemind/features/meals/models/meal_models.dart';
 import 'package:movemind/features/meals/providers/meal_store.dart';
 import 'package:movemind/features/meals/pages/meal_review_page.dart';
 import 'package:movemind/features/meals/pages/meal_detail_page.dart';
+import 'package:movemind/features/meals/widgets/meal_photo_privacy_dialog.dart';
 import 'meal_real_test_helpers.dart';
 import 'records_widget_helpers.dart' show loadRecordFonts;
 
@@ -202,6 +203,47 @@ void main() {
     },
   );
   for (final brightness in Brightness.values) {
+    testWidgets('photo privacy $brightness gates the upload', (tester) async {
+      final rig = await RealMealRig.create();
+      await _open(
+        tester,
+        rig,
+        AppRoutes.mealEntry,
+        brightness: brightness,
+        size: const Size(320, 720),
+        scale: 1.8,
+      );
+      await rig.store.selectPhoto(MealPhotoSource.gallery);
+      await tester.pumpAndSettle();
+      final photo = rig.store.photo;
+
+      final analyze = find.text('Analisar foto');
+      final notice = find.byType(MealPhotoPrivacyDialog);
+      await _tap(tester, analyze);
+      expect(notice, findsOneWidget);
+      expect(rig.service.uploads, 0);
+
+      await _tap(tester, find.text('Ver Política de Privacidade'));
+      expect(find.text('Versão de teste · 1.0'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(notice, findsOneWidget);
+      expect(rig.service.uploads, 0);
+
+      await _tap(
+        tester,
+        find.descendant(of: notice, matching: find.text('Voltar')),
+      );
+      expect(notice, findsNothing);
+      expect(rig.store.photo, same(photo));
+      expect(rig.service.uploads, 0);
+
+      await _tap(tester, analyze);
+      await _tap(tester, find.text('Enviar foto'));
+      expect(rig.service.uploads, 1);
+      expect(notice, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('processing screen $brightness without fabricated progress', (
       tester,
     ) async {

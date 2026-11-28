@@ -68,20 +68,31 @@ class RecordTestApi {
         ),
       );
     }
-    if (request.url.path.endsWith('/sono/resumo')) {
-      return jsonResponse(
-        envelope(
-          homeSleepPayload(date: request.url.queryParameters['inicio']!),
-        ),
-      );
-    }
     final params = request.url.queryParameters;
+    final dateField = isWater
+        ? 'dataHoraRegistro'
+        : params['porFimSono'] == 'true'
+        ? 'fimSono'
+        : 'inicioSono';
     final items = target.where((item) {
-      final date = (item[isWater ? 'dataHoraRegistro' : 'inicioSono'] as String)
-          .substring(0, 10);
+      final date = (item[dateField] as String).substring(0, 10);
       return date.compareTo(params['inicio']!) >= 0 &&
           date.compareTo(params['fim']!) <= 0;
     }).toList();
+    if (request.url.path.endsWith('/sono/resumo')) {
+      return jsonResponse(
+        envelope(
+          homeSleepPayload(
+            date: params['inicio']!,
+            records: items.length,
+            minutes: items.fold(
+              0,
+              (total, item) => total + (item['duracaoMinutos'] as int),
+            ),
+          ),
+        ),
+      );
+    }
     final page = int.parse(params['pagina'] ?? '1');
     final size = int.parse(params['tamanhoPagina'] ?? '20');
     final offset = (page - 1) * size;

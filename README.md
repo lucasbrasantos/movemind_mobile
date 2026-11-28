@@ -265,9 +265,11 @@ força a leitura da Home, invalidando consultas anteriores à gravação.
 Configurações oferece Sistema → Escuro → Claro usando o `AppProvider` existente,
 mostra apenas escolhas habilitadas e permite repetir uma persistência falha sem
 desfazer o tema em memória. Conta tem identidade em leitura, logout confirmado
-e prévia debug conforme configuração. Notificações e Privacidade são linhas com
-popup explicativo, sem switches. Configurações/editores são rotas protegidas sem
-barra inferior; voltar retorna ao Perfil. Logout/401 fecham rotas e dialogs.
+e prévia debug conforme configuração. A Política de Privacidade pode ser
+consultada no login, em Configurações e no aviso antes do envio de uma foto de
+refeição. Na versão de teste, responsável e contato de privacidade estão em
+definição. Configurações/editores são rotas protegidas sem barra inferior;
+voltar retorna ao Perfil. Logout/401 fecham rotas e dialogs.
 
 ## Água, Sono e Registros
 

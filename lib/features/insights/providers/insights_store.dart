@@ -18,16 +18,49 @@ class InsightsStore extends ChangeNotifier {
   InsightsSummary? summary;
   bool loading = false;
   String? error;
+  InsightsRecommendations? recommendations;
+  bool recommendationsLoading = false;
+  String? recommendationsError;
+  int _recommendationsRequest = 0;
 
   void _sessionChanged() {
     if (_auth.isAuthenticated && _auth.token == _token) return;
     _token = _auth.token;
     _request++;
+    _recommendationsRequest++;
     period = InsightsPeriod.week;
     summary = null;
     loading = false;
     error = null;
+    recommendations = null;
+    recommendationsLoading = false;
+    recommendationsError = null;
     notifyListeners();
+  }
+
+  Future<void> refreshRecommendations() async {
+    if (!_auth.isAuthenticated || _token == null) return;
+    final request = ++_recommendationsRequest;
+    recommendationsLoading = true;
+    recommendationsError = null;
+    notifyListeners();
+    try {
+      final result = await _service.recommendations();
+      if (request == _recommendationsRequest) recommendations = result;
+    } catch (failure) {
+      if (request == _recommendationsRequest) {
+        recommendationsError = FailureMessages.message(
+          failure,
+          operation: FailureOperation.load,
+          subject: 'as recomendações',
+        );
+      }
+    } finally {
+      if (request == _recommendationsRequest) {
+        recommendationsLoading = false;
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> select(InsightsPeriod value) async {
@@ -65,6 +98,7 @@ class InsightsStore extends ChangeNotifier {
   @override
   void dispose() {
     _request++;
+    _recommendationsRequest++;
     _auth.removeListener(_sessionChanged);
     super.dispose();
   }

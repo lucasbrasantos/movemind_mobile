@@ -28,11 +28,11 @@ enum _RecordFilter { today, week, month, custom }
 class RecordsPage extends StatefulWidget {
   const RecordsPage({
     this.initialHabit = RecordHabit.water,
-    this.reviewDate,
+    this.review,
     super.key,
   });
   final RecordHabit initialHabit;
-  final DateTime? reviewDate;
+  final RecordReviewRequest? review;
   @override
   State<RecordsPage> createState() => _RecordsPageState();
 }
@@ -57,9 +57,10 @@ class _RecordsPageState extends State<RecordsPage> with WidgetsBindingObserver {
     if (_initialized) return;
     _initialized = true;
     _store = context.read<RecordsStore>();
-    _view = widget.reviewDate == null
+    final review = widget.review;
+    _view = review == null
         ? _store.feed(_habit)
-        : _store.openReview(_habit, widget.reviewDate!);
+        : _store.openReview(_habit, review.date, byWakeDate: review.byWakeDate);
     _scroll = ScrollController(initialScrollOffset: _view.scrollOffset)
       ..addListener(_rememberScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -247,7 +248,7 @@ class _RecordsPageState extends State<RecordsPage> with WidgetsBindingObserver {
     final entries = <Widget>[];
     DateTime? previousDay;
     for (final record in feed.items) {
-      final day = recordDay(record.dateTime);
+      final day = recordDay(feed.dateTimeFor(record));
       if (day != previousDay) {
         entries.add(
           Padding(
@@ -351,6 +352,11 @@ class _RecordsPageState extends State<RecordsPage> with WidgetsBindingObserver {
                           '${recordDateLabel(feed.range.start)} – ${recordDateLabel(feed.range.end)}',
                           style: theme.textTheme.bodyMedium,
                         ),
+                        if (feed.byWakeDate)
+                          Text(
+                            'Datas pelo despertar',
+                            style: theme.textTheme.bodySmall,
+                          ),
                         if (feed.range.start == feed.range.end) ...[
                           const SizedBox(height: AppSpacing.xl),
                           ModuleDaySummary(
@@ -478,7 +484,7 @@ class _RecordsPageState extends State<RecordsPage> with WidgetsBindingObserver {
     if (_initialized) {
       _scroll.removeListener(_rememberScroll);
       _scroll.dispose();
-      if (widget.reviewDate != null) _store.closeReview(_habit, _view);
+      if (widget.review != null) _store.closeReview(_habit, _view);
     }
     super.dispose();
   }
@@ -487,9 +493,9 @@ class _RecordsPageState extends State<RecordsPage> with WidgetsBindingObserver {
 /// A focused module route has no main navigation bar. Its history state remains
 /// owned by RecordsStore; a Home entry receives a separate day-scoped feed.
 class RecordsModulePage extends StatefulWidget {
-  const RecordsModulePage({required this.habit, this.reviewDate, super.key});
+  const RecordsModulePage({required this.habit, this.review, super.key});
   final RecordHabit habit;
-  final DateTime? reviewDate;
+  final RecordReviewRequest? review;
 
   @override
   State<RecordsModulePage> createState() => _RecordsModulePageState();
@@ -551,7 +557,7 @@ class _RecordsModulePageState extends State<RecordsModulePage> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
       ),
-      body: RecordsPage(initialHabit: habit, reviewDate: widget.reviewDate),
+      body: RecordsPage(initialHabit: habit, review: widget.review),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('module.register'),
         backgroundColor: accent,
@@ -570,5 +576,5 @@ class RecordsReviewPage extends StatelessWidget {
   final RecordReviewRequest request;
   @override
   Widget build(BuildContext context) =>
-      RecordsModulePage(habit: request.habit, reviewDate: request.date);
+      RecordsModulePage(habit: request.habit, review: request);
 }

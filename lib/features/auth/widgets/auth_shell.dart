@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../app/app_images.dart';
+import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
 
 class AuthShell extends StatelessWidget {
@@ -179,11 +180,16 @@ class AuthShell extends StatelessWidget {
                           AppSpacing.xl,
                           AppSpacing.xl,
                         ),
-                        child: Text(
-                          'Seus dados permanecem protegidos.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        child: Center(
+                          child: TextButton(
+                            onPressed: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.privacyPolicy,
+                            ),
+                            child: const Text(
+                              'Política de Privacidade',
+                              textAlign: TextAlign.center,
+                            ),
                           ),
                         ),
                       ),

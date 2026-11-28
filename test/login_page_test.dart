@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:movemind/app/app.dart';
 import 'package:movemind/app/app_providers.dart';
+import 'package:movemind/app/routes/route_generator.dart';
 import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/features/auth/pages/login_page.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
@@ -30,7 +31,7 @@ Future<AuthStore> _pumpLogin(
     AppProviders(
       appProvider: buildAppProvider(),
       authStore: store,
-        realMealStore: buildRealMealStore(store),
+      realMealStore: buildRealMealStore(store),
       homeStore: buildHomeStore(store),
       profileStore: buildProfileStore(store),
       child: MaterialApp(
@@ -39,6 +40,8 @@ Future<AuthStore> _pumpLogin(
         themeMode: brightness == Brightness.dark
             ? ThemeMode.dark
             : ThemeMode.light,
+        onGenerateRoute: (settings) =>
+            RouteGenerator.generateRoute(settings, authStatus: store.status),
         home: const LoginPage(),
       ),
     ),
@@ -75,7 +78,7 @@ void main() {
     );
     expect(find.text('Bem-vindo de volta'), findsOneWidget);
     expect(find.text('Entre para continuar seu ritmo.'), findsOneWidget);
-    expect(find.text('Seus dados permanecem protegidos.'), findsOneWidget);
+    expect(find.text('Política de Privacidade'), findsOneWidget);
     expect(find.text('Esqueceu a senha?'), findsNothing);
     expect(find.text('Continuar com Google'), findsOneWidget);
     expect(find.text('Criar conta'), findsOneWidget);
@@ -94,6 +97,14 @@ void main() {
           .text,
       isEmpty,
     );
+
+    await tester.ensureVisible(find.text('Política de Privacidade'));
+    await tester.tap(find.text('Política de Privacidade'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fotos de refeições'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
   });
 
   testWidgets('light login keeps the same layout and uses light brand', (

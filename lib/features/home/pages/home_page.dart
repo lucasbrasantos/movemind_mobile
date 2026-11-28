@@ -8,6 +8,8 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/metric_text.dart';
 import '../../auth/providers/auth_store.dart';
 import '../../meals/widgets/meal_home_summary.dart';
+import '../../push/providers/push_store.dart';
+import '../../push/providers/push_inbox_store.dart';
 import '../../records/models/record_editor_outcome.dart';
 import '../../records/models/quick_record_action.dart';
 import '../../records/models/record_models.dart';
@@ -20,6 +22,7 @@ import '../widgets/home_format.dart';
 import '../widgets/home_habit_cards.dart';
 import '../widgets/home_navigation.dart';
 import '../widgets/home_quick_register.dart';
+import '../widgets/home_agenda_shortcuts.dart';
 import '../widgets/home_inspiration.dart';
 
 class HomePage extends StatefulWidget {
@@ -125,6 +128,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         QuickRecordAction.water => AppRoutes.waterEditor,
         QuickRecordAction.sleep => AppRoutes.sleepEditor,
         QuickRecordAction.meal => AppRoutes.mealEntry,
+        QuickRecordAction.reminders => AppRoutes.reminders,
+        QuickRecordAction.medications => AppRoutes.medications,
       }),
     );
   }
@@ -132,11 +137,18 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   VoidCallback? _review(RecordHabit habit, DateTime? day) => day == null
       ? null
       : () => unawaited(
-          _open(switch (habit) {
-            RecordHabit.water => AppRoutes.waterRecords,
-            RecordHabit.sleep => AppRoutes.sleepRecords,
-            RecordHabit.meal => AppRoutes.mealRecords,
-          }, arguments: RecordReviewRequest(habit, day)),
+          _open(
+            switch (habit) {
+              RecordHabit.water => AppRoutes.waterRecords,
+              RecordHabit.sleep => AppRoutes.sleepRecords,
+              RecordHabit.meal => AppRoutes.mealRecords,
+            },
+            arguments: RecordReviewRequest(
+              habit,
+              day,
+              byWakeDate: habit == RecordHabit.sleep,
+            ),
+          ),
         );
   @override
   void dispose() {
@@ -223,6 +235,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             ),
                           );
                           final sleep = HomeSleepCard(
+                            byWakeDate: true,
                             showRegister: false,
                             summary: dashboard.sleep,
                             date: dashboard.date,
@@ -272,6 +285,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           label: const Text('Ver evolução'),
                         ),
                       ],
+                      const HomeAgendaShortcuts(),
                       const SizedBox(height: AppSpacing.xxl),
                       const HomeInspiration(),
                       HomeLatestMeal(
@@ -307,6 +321,9 @@ class _HomeHeader extends StatelessWidget {
         dashboard.home.user?.displayName ??
         context.watch<AuthStore>().user?.displayName;
     final day = dashboard.date;
+    final unread = context.select(
+      (PushInboxStore? inbox) => inbox?.unread ?? 0,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -325,10 +342,26 @@ class _HomeHeader extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Notificações',
-              onPressed: () =>
-                  unawaited(showHomeUnavailable(context, 'Notificações')),
-              icon: const Icon(Icons.notifications_none_rounded),
+              tooltip: switch (unread) {
+                0 => 'Notificações',
+                1 => 'Notificações, 1 não lida',
+                _ => 'Notificações, $unread não lidas',
+              },
+              onPressed: () {
+                if (context.read<PushStore?>() == null) {
+                  unawaited(showHomeUnavailable(context, 'Notificações'));
+                  return;
+                }
+                unawaited(Navigator.pushNamed(context, AppRoutes.pushSettings));
+              },
+              icon: Badge.count(
+                count: unread,
+                maxCount: 9,
+                isLabelVisible: unread > 0,
+                backgroundColor: scheme.primary,
+                textColor: scheme.onPrimary,
+                child: const Icon(Icons.notifications_none_rounded),
+              ),
             ),
           ],
         ),

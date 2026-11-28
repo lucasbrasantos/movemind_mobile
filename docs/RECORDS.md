@@ -14,8 +14,10 @@ Voltar retorna à origem (menu, Home ou editor que abriu uma consulta de recuper
 | Alimentação (âmbar) | kcal, macros, metas do dia e completude/estimativas | Nome, hora, kcal, foto opcional e detalhe |
 
 Registrar abre os formulários existentes. Menus preservam Editar/Excluir e a exclusão
-continua exigindo confirmação. Sono é agrupado pela data de início, inclusive ao atravessar
-meia-noite. Duração e progresso são fornecidos pelo servidor.
+continua exigindo confirmação. O histórico de Sono usa a data de início por padrão.
+Pelo card Sono da Home, a consulta temporária usa a data do despertar para filtrar,
+ordenar e agrupar, com `porFimSono=true` na lista e no resumo. Duração e progresso
+são fornecidos pelo servidor.
 
 ## Consultas e filtros
 

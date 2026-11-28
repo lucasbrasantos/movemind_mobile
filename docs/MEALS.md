@@ -24,6 +24,8 @@ servidor antigo conserva a operação pendente, sem autorizar reenvio automátic
    **Registros → Alimentação → Registrar**. Todos usam a mesma entrada protegida pela sessão.
 4. Fotografe/escolha uma foto, confira e toque **Analisar foto**. A captura usa
    o sensor nativo na tela do MoveMind; a galeria usa o seletor do sistema.
+   O aviso explica o uso da IA do Google Gemini e dá acesso à Política de
+   Privacidade. **Enviar foto** inicia o envio. Voltar preserva a foto selecionada.
    O envio termina antes do Gemini; a tela acompanha a análise.
 5. Confira a sugestão principal e os gramas de cada alimento. **Trocar** abre as
    alternativas persistidas e a busca. Um alimento pendente não bloqueia a edição

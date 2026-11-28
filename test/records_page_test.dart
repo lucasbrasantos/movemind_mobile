@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:movemind/app/routes/app_routes.dart';
 import 'package:movemind/features/records/models/record_models.dart';
+import 'package:movemind/features/records/models/record_review_request.dart';
 import 'package:movemind/features/records/pages/records_page.dart';
 import 'package:movemind/features/water/pages/water_editor_page.dart';
 
@@ -60,10 +62,53 @@ void main() {
         api: api,
       );
       await tapRecord(tester, find.byKey(const Key('records.filter.week')));
+      expect(api.reads.last.url.queryParameters['porFimSono'], isNull);
       expect(find.text('01/10/2026'), findsOneWidget);
       expect(find.text('Dormiu: 01/10/2026 · 23:00'), findsOneWidget);
       expect(find.text('Acordou: 02/10/2026 · 06:00'), findsOneWidget);
       expect(find.text('7 h 0 min'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'Home sleep review shows and groups overnight sleep on wake date',
+    (tester) async {
+      final api = RecordTestApi();
+      final date = DateTime.utc(2026, 10, 2);
+      final store = await pumpRecordWidget(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.pushNamed(
+              context,
+              AppRoutes.sleepRecords,
+              arguments: RecordReviewRequest(
+                RecordHabit.sleep,
+                date,
+                byWakeDate: true,
+              ),
+            ),
+            child: const Text('Ver sono da Home'),
+          ),
+        ),
+        api: api,
+        editor: false,
+      );
+      await tapRecord(tester, find.text('Ver sono da Home'));
+
+      expect(api.reads, hasLength(2));
+      for (final read in api.reads) {
+        expect(read.url.queryParameters, containsPair('porFimSono', 'true'));
+      }
+      final list = api.reads.singleWhere(
+        (read) => read.url.path.endsWith('/sono'),
+      );
+      expect(list.url.queryParameters['ordenarPor'], 'fimSono');
+      expect(find.text('1 registro com despertar no dia'), findsOneWidget);
+      expect(find.text('02/10/2026'), findsOneWidget);
+      expect(find.text('01/10/2026'), findsNothing);
+      expect(find.text('Dormiu: 01/10/2026 · 23:00'), findsOneWidget);
+      expect(find.text('Acordou: 02/10/2026 · 06:00'), findsOneWidget);
+      expect(store.feed(RecordHabit.sleep).items, isEmpty);
     },
   );
   testWidgets('empty and failed list offer retry without writes', (

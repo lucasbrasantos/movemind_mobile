@@ -100,6 +100,39 @@ class InsightsSummary {
   final InsightsMetric water, sleep, food;
 }
 
+class InsightsRecommendations {
+  InsightsRecommendations.fromJson(InsightsJson json)
+    : window = InsightsWindow.fromJson(
+        recordObject(json['periodo']),
+        InsightsPeriod.week,
+      ),
+      water = InsightsSuggestion.fromJson(recordObject(json['agua']), 'mL'),
+      sleep = InsightsSuggestion.fromJson(recordObject(json['sono']), 'min'),
+      food = InsightsSuggestion.fromJson(
+        recordObject(json['alimentacao']),
+        'kcal',
+      );
+
+  final InsightsWindow window;
+  final InsightsSuggestion water, sleep, food;
+}
+
+class InsightsSuggestion {
+  InsightsSuggestion.fromJson(InsightsJson json, String unit)
+    : metric = InsightsMetric.fromJson(
+        recordObject(json['metrica']),
+        unit,
+        InsightsPeriod.week.days,
+      ),
+      title = _text(json, 'titulo'),
+      text = _text(json, 'texto'),
+      highlight = json['destaque'] == null ? null : _text(json, 'destaque');
+
+  final InsightsMetric metric;
+  final String title, text;
+  final String? highlight;
+}
+
 class InsightsFoodDay {
   InsightsFoodDay.fromJson(InsightsJson json)
     : date = _date(json, 'data'),
@@ -156,6 +189,13 @@ class InsightsFood {
     final goal = days.first.goal;
     return days.every((day) => day.goal == goal) ? goal : null;
   }
+}
+
+class InsightsFoodRequest {
+  const InsightsFoodRequest(this.period, this.nutrient);
+
+  final InsightsPeriod period;
+  final InsightsNutrient nutrient;
 }
 
 class InsightsFoodDayRequest {

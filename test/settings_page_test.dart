@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:movemind/app/app_provider.dart';
 import 'package:movemind/app/routes/app_routes.dart';
+import 'package:movemind/app/routes/route_generator.dart';
 import 'package:movemind/app/theme/app_theme.dart';
 import 'package:movemind/core/storage/session_storage.dart';
 import 'package:movemind/features/auth/providers/auth_store.dart';
@@ -88,6 +89,8 @@ Future<({AppProvider app, AuthStore auth, ProfileStore profile})> _pump(
               AppRoutes.debugPreview: (_) =>
                   const Scaffold(body: Text('Prévia de teste')),
             },
+            onGenerateRoute: (settings) =>
+                RouteGenerator.generateRoute(settings, authStatus: auth.status),
           ),
         ),
       ),
@@ -373,11 +376,7 @@ void main() {
     expect(find.text('real@movemind.local'), findsOneWidget);
     expect(find.textContaining('Em breve'), findsNothing);
     expect(find.byType(Switch), findsNothing);
-    for (final label in [
-      'Lembretes de hábitos',
-      'Resumo do dia',
-      'Privacidade',
-    ]) {
+    for (final label in ['Lembretes de hábitos', 'Resumo do dia']) {
       await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
@@ -469,9 +468,9 @@ void main() {
             await tester.ensureVisible(find.text('Privacidade'));
             await tester.tap(find.text('Privacidade'));
             await tester.pumpAndSettle();
-            expect(find.text('Ainda não implementado'), findsOneWidget);
+            expect(find.text('Versão de teste · 1.0'), findsOneWidget);
             expect(tester.takeException(), isNull);
-            await tester.tap(find.text('Entendi'));
+            await tester.pageBack();
             await tester.pumpAndSettle();
             await tester.ensureVisible(
               find.byKey(const Key('settings.logout')),

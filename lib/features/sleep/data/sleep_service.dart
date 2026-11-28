@@ -7,23 +7,36 @@ import '../models/sleep_record.dart';
 class SleepService {
   const SleepService(this._client);
   final ApiClient _client;
-  Future<HomeSleepSummary> summary(DateTime date) async => parseRecordResponse(
-    await _client.get(
-      '$_path/resumo?inicio=${recordDate(date)}&fim=${recordDate(date)}',
-    ),
-    HomeSleepSummary.fromJson,
-  );
   static const _path = '/api/v1/me/registros/sono';
+
+  Future<HomeSleepSummary> summary(
+    DateTime date, {
+    bool byWakeDate = false,
+  }) async {
+    final day = recordDate(date);
+    final query = Uri(
+      queryParameters: {
+        'inicio': day,
+        'fim': day,
+        if (byWakeDate) 'porFimSono': 'true',
+      },
+    ).query;
+    final response = await _client.get('$_path/resumo?$query');
+    return response.decodeObject(HomeSleepSummary.fromJson);
+  }
+
   Future<RecordPage<SleepRecord>> list(
     RecordRange range, {
     int page = 1,
+    bool byWakeDate = false,
   }) async {
     final query = Uri(
       queryParameters: {
         ...range.query,
         'pagina': '$page',
         'tamanhoPagina': '20',
-        'ordenarPor': 'inicioSono',
+        if (byWakeDate) 'porFimSono': 'true',
+        'ordenarPor': byWakeDate ? 'fimSono' : 'inicioSono',
         'direcao': 'desc',
       },
     ).query;
