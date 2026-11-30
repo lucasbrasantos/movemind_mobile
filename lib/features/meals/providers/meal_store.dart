@@ -14,6 +14,8 @@ import '../data/meal_service.dart';
 import '../models/meal_models.dart';
 import '../models/nutrition_models.dart';
 
+typedef MealReadyNotice = ({int analysisId, String result});
+
 /// Real flow. A draft is local intent; only a server receipt is a meal.
 class MealStore extends ChangeNotifier {
   int _mutationRevision = 0;
@@ -48,6 +50,9 @@ class MealStore extends ChangeNotifier {
   int _generation = 0, _previewGeneration = 0;
   bool _disposed = false, _restored = false, _polling = false;
   bool _visible = false, _resumed = true, _checkedCapture = false;
+  bool _notifyWhenReady = false;
+  MealReadyNotice? _readyNotice;
+  DateTime? _pollRetryAt;
   Timer? _poll, _previewTimer;
   MealDraft? draft;
   MealPhoto? photo, _uploadPhoto;
@@ -128,6 +133,8 @@ class MealStore extends ChangeNotifier {
     preview = completed = null;
     editConflict = false;
     _notifiedVersion = null;
+    _readyNotice = null;
+    _pollRetryAt = null;
     error = storageWarning = previewError = refreshWarning = null;
     _restored = false;
     _restoring = null;
@@ -288,7 +295,7 @@ class MealStore extends ChangeNotifier {
       if (!await persist()) return false;
       final result = await service.upload(normalized.path, draft!.uploadId!);
       if (!_current(g)) return false;
-      await _acceptUpload(result);
+      await _acceptUpload(result, g);
       return _current(g);
     } catch (e) {
       if (_current(g)) {
@@ -316,45 +323,76 @@ class MealStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _acceptUpload(MealAnalysis result) async {
+  Future<void> _acceptUpload(MealAnalysis result, int generation) async {
     analysis = result;
+    _pollRetryAt = null;
     draft!.analysisId = result.id;
     draft!.operation = null;
     await persist();
+    if (!_current(generation)) return;
     _applyAnalysis();
     await persist();
   }
 
   void setVisible(bool value) {
     _visible = value;
-    if (!value) {
-      _poll?.cancel();
-      return;
+    if (value && _canPoll && _pollRetryAt == null) {
+      unawaited(refreshAnalysis());
+    } else {
+      _schedulePoll();
     }
-    if (_resumed && analysis?.processing == true) unawaited(refreshAnalysis());
   }
 
   void setResumed(bool value) {
+    if (_resumed == value) return;
     _resumed = value;
-    if (!value) {
-      _poll?.cancel();
-    } else if (_visible) {
+    if (_canPoll && _pollRetryAt == null) {
       unawaited(refreshAnalysis());
+    } else {
+      _schedulePoll();
     }
   }
 
+  void setAnalysisNotificationsEnabled(bool value) {
+    if (_notifyWhenReady == value) return;
+    _notifyWhenReady = value;
+    if (!value) _readyNotice = null;
+    _schedulePoll();
+  }
+
+  bool canOpenReadyNotice(MealReadyNotice notice) =>
+      _current(_generation) &&
+      !locked &&
+      draft?.analysisId == notice.analysisId &&
+      draft?.appliedResult == notice.result &&
+      analysis?.id == notice.analysisId &&
+      analysis?.state == MealAnalysisState.awaitingConfirmation;
+
+  MealReadyNotice? takeReadyNotice() {
+    if (busy || restoring) return null;
+    final notice = _readyNotice;
+    _readyNotice = null;
+    return notice != null && canOpenReadyNotice(notice) ? notice : null;
+  }
+
+  bool get _canPoll =>
+      _resumed &&
+      (_visible || _notifyWhenReady) &&
+      !_polling &&
+      analysis?.processing == true &&
+      (error == null || _notifyWhenReady && _pollRetryAt != null) &&
+      !locked &&
+      !busy;
+
   void _schedulePoll() {
     _poll?.cancel();
-    if (!_visible ||
-        !_resumed ||
-        _polling ||
-        analysis?.processing != true ||
-        error != null ||
-        locked ||
-        busy) {
-      return;
-    }
-    _poll = Timer(const Duration(seconds: 2), refreshAnalysis);
+    if (!_canPoll) return;
+    const interval = Duration(seconds: 2);
+    final backoff = _pollRetryAt?.difference(DateTime.now());
+    _poll = Timer(
+      backoff != null && backoff > interval ? backoff : interval,
+      refreshAnalysis,
+    );
   }
 
   Future<void> refreshAnalysis() async {
@@ -367,22 +405,35 @@ class MealStore extends ChangeNotifier {
     final g = _generation,
         id = draft!.analysisId!,
         revision = _analysisRevision;
+    bool currentRead() =>
+        _current(g) && draft?.analysisId == id && revision == _analysisRevision;
     _polling = true;
     try {
       final value = await service.analysis(id);
-      if (!_current(g) ||
-          draft?.analysisId != id ||
-          revision != _analysisRevision) {
-        return;
-      }
+      if (!currentRead()) return;
+      if (value.id != id) throw invalidRecordData();
       analysis = value;
       error = null;
+      _pollRetryAt = null;
       _applyAnalysis();
       await persist();
     } catch (e) {
-      if (_current(g)) {
+      if (currentRead()) {
         error = _message(e);
-        if (e is ApiException) retryAt = e.retryAt();
+        _pollRetryAt = null;
+        if (e is ApiException) {
+          retryAt = e.retryAt();
+          if (switch (e.type) {
+            ApiErrorType.server ||
+            ApiErrorType.timeout ||
+            ApiErrorType.connection ||
+            ApiErrorType.rateLimited => true,
+            _ => false,
+          }) {
+            _pollRetryAt =
+                retryAt ?? DateTime.now().add(const Duration(seconds: 15));
+          }
+        }
       }
     } finally {
       if (_current(g)) {
@@ -426,6 +477,9 @@ class MealStore extends ChangeNotifier {
         ),
     ];
     current.appliedResult = stamp;
+    if (_notifyWhenReady && current.analysisId == value.id) {
+      _readyNotice = (analysisId: value.id, result: stamp);
+    }
     if (!current.metadataEdited) {
       current.category =
           value.json['categoriaSugerida'] as String? ?? current.category;
@@ -489,6 +543,8 @@ class MealStore extends ChangeNotifier {
       draft!.operation = null;
       preview = null;
       retryAt = null;
+      _pollRetryAt = null;
+      _applyAnalysis();
       await persist();
     } catch (e) {
       if (_current(g)) {
@@ -793,7 +849,7 @@ class MealStore extends ChangeNotifier {
         }
       } else if (current.uploadId != null) {
         final value = await service.analysisByRequest(current.uploadId!);
-        if (_current(g)) await _acceptUpload(value);
+        if (_current(g)) await _acceptUpload(value, g);
       } else {
         _schedulePreview();
       }
@@ -855,7 +911,7 @@ class MealStore extends ChangeNotifier {
           _uploadPhoto!.path,
           draft!.uploadId!,
         );
-        if (_current(g)) await _acceptUpload(value);
+        if (_current(g)) await _acceptUpload(value, g);
       } else if (draft!.operation == 'reprocess') {
         final value = await service.reprocess(
           draft!.analysisId!,
@@ -866,6 +922,8 @@ class MealStore extends ChangeNotifier {
           draft!.operation = null;
           draft!.appliedResult = null;
           draft!.items.clear();
+          _pollRetryAt = null;
+          _applyAnalysis();
           await persist();
         }
       } else if (draft!.operation == 'cancel') {

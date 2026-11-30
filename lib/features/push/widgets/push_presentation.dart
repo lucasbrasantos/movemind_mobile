@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
-import '../../../shared/widgets/domain_surface.dart';
+import '../../../shared/widgets/in_app_notice_banner.dart';
 import 'package:provider/provider.dart';
 import '../../medications/data/medication_store.dart';
 import '../../reminders/providers/reminder_store.dart';
@@ -159,6 +159,7 @@ class _PushPresentationState extends State<PushPresentation>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final banner = _banner;
     return Stack(
       fit: StackFit.expand,
@@ -179,9 +180,12 @@ class _PushPresentationState extends State<PushPresentation>
                     : AppMotion.standard,
                 child: banner == null
                     ? const SizedBox.shrink()
-                    : _PushBanner(
-                        banner,
+                    : InAppNoticeBanner(
                         key: ObjectKey(banner),
+                        title: banner.title ?? 'Nova notificação',
+                        body: banner.body,
+                        icon: PushHabitIcon(banner.destination),
+                        accent: pushAccent(theme, banner.destination),
                         onOpen: () => _openInbox(banner),
                         onClose: _dismiss,
                       ),
@@ -190,76 +194,6 @@ class _PushPresentationState extends State<PushPresentation>
           ),
         ),
       ],
-    );
-  }
-}
-
-class _PushBanner extends StatelessWidget {
-  const _PushBanner(
-    this.notice, {
-    required this.onOpen,
-    required this.onClose,
-    super.key,
-  });
-  final PushNotice notice;
-  final VoidCallback onOpen, onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-    return Semantics(
-      liveRegion: true,
-      child: DomainSurface(
-        accent: pushAccent(theme, notice.destination),
-        padding: const EdgeInsets.only(
-          left: AppSpacing.md,
-          right: AppSpacing.xs,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: InkWell(
-                onTap: onOpen,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  child: Row(
-                    children: [
-                      PushHabitIcon(notice.destination),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              notice.title ?? 'Nova notificação',
-                              style: textTheme.titleSmall,
-                            ),
-                            if (notice.body case final body?)
-                              Text(
-                                body,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.bodySmall,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Semantics(
-              label: 'Dispensar aviso',
-              child: IconButton(
-                onPressed: onClose,
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

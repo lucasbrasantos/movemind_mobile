@@ -359,6 +359,55 @@ void main() {
     expect(rig.service.reads, 2);
     rig.store.setVisible(false);
   });
+  testWidgets('enabled notices follow an off-screen analysis once', (
+    tester,
+  ) async {
+    final rig = await RealMealRig.create();
+    rig.service.analysisValue = analysisTestPayload(state: 3);
+    rig.store.setAnalysisNotificationsEnabled(true);
+    await rig.photo();
+
+    rig.store.setResumed(false);
+    rig.service.analysisValue = analysisTestPayload();
+    await tester.pump(const Duration(seconds: 4));
+    expect(rig.service.reads, 0);
+    expect(rig.store.takeReadyNotice(), isNull);
+
+    rig.store.setResumed(true);
+    await tester.pump();
+    final notice = rig.store.takeReadyNotice()!;
+    expect(notice.analysisId, 44);
+    expect(rig.store.canOpenReadyNotice(notice), isTrue);
+    expect(rig.service.reads, 1);
+
+    await rig.store.refreshAnalysis();
+    expect(rig.store.takeReadyNotice(), isNull);
+    await rig.auth.logout();
+    expect(rig.store.canOpenReadyNotice(notice), isFalse);
+  });
+
+  testWidgets('disabling notices silences a result already being read', (
+    tester,
+  ) async {
+    final rig = await RealMealRig.create();
+    rig.service.analysisValue = analysisTestPayload(state: 3);
+    rig.store.setAnalysisNotificationsEnabled(true);
+    await rig.photo();
+    final response = Completer<MealAnalysis>();
+    rig.service.pendingRead = response;
+    await tester.pump(const Duration(seconds: 2));
+    expect(rig.service.reads, 1);
+
+    rig.store.setAnalysisNotificationsEnabled(false);
+    response.complete(MealAnalysis(analysisTestPayload()));
+    await tester.pump();
+    expect(rig.store.analysis?.state, MealAnalysisState.awaitingConfirmation);
+    expect(rig.store.draft?.items, isNotEmpty);
+    expect(rig.store.takeReadyNotice(), isNull);
+    rig.store.setAnalysisNotificationsEnabled(true);
+    expect(rig.store.takeReadyNotice(), isNull);
+    await tester.pump(const Duration(milliseconds: 400));
+  });
   test('manual trace, absent and zero have distinct JSON meanings', () {
     final item = MealDraftItem(
       key: 'a',

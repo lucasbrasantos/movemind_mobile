@@ -8,6 +8,7 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../core/config/app_config.dart';
 import '../../../shared/widgets/tonal_card.dart';
 import '../../auth/providers/auth_store.dart';
+import '../../meals/providers/meal_notice_settings.dart';
 import '../../push/providers/push_store.dart';
 import '../providers/profile_store.dart';
 
@@ -112,6 +113,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final textTheme = theme.textTheme;
     final accents = theme.extension<AppFeatureColors>()!;
     final app = context.watch<AppProvider>();
+    final mealNotices = context.watch<MealNoticeSettings?>();
     final profile = context.watch<ProfileStore>();
     final user = profile.data?.user;
     final showSaveError = _failedTheme == app.themeMode;
@@ -254,6 +256,28 @@ class _SettingsPageState extends State<SettingsPage> {
               TonalCard(
                 child: Column(
                   children: [
+                    if (mealNotices != null) ...[
+                      SwitchListTile(
+                        key: const Key('settings.notifications.mealAnalysis'),
+                        title: const Text('Análises nutricionais prontas'),
+                        subtitle: const Text(
+                          'Aviso com som dentro do MoveMind.',
+                        ),
+                        value: mealNotices.enabled,
+                        onChanged: mealNotices.loaded && !mealNotices.saving
+                            ? mealNotices.setEnabled
+                            : null,
+                      ),
+                      if (mealNotices.saveFailed)
+                        TextButton(
+                          onPressed: () =>
+                              mealNotices.setEnabled(mealNotices.enabled),
+                          child: const Text(
+                            'Preferência não salva. Tentar novamente',
+                          ),
+                        ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     if (context.read<PushStore?>() != null) ...[
                       _SettingsRow(
                         label: 'Notificações do aparelho',

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../models/meal_models.dart';
+import '../providers/meal_notice_settings.dart';
 import '../providers/meal_store.dart';
 import '../widgets/meal_preview_widgets.dart';
 import '../widgets/nutrition_widgets.dart';
@@ -56,6 +57,14 @@ class _MealProcessingPageState extends State<MealProcessingPage>
     _navigationQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (store.locked ||
+          store.busy ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          (store.analysis?.state != MealAnalysisState.awaitingConfirmation &&
+              store.completed == null)) {
+        _navigationQueued = false;
+        return;
+      }
       Navigator.pushReplacementNamed(
         context,
         store.completed == null ? AppRoutes.mealReview : AppRoutes.mealDetail,
@@ -93,6 +102,7 @@ class _MealProcessingPageState extends State<MealProcessingPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final store = context.watch<MealStore>();
+    final willNotify = context.watch<MealNoticeSettings?>()?.enabled == true;
     final a = store.analysis;
     final running = a?.processing == true;
     final reduced = MediaQuery.disableAnimationsOf(context);
@@ -119,9 +129,11 @@ class _MealProcessingPageState extends State<MealProcessingPage>
           ),
         ),
         Text(
-          running
-              ? 'Pode continuar usando o aplicativo. Seu prato ainda não foi registrado.'
-              : 'A análise e suas correções podem ser retomadas nesta conta.',
+          !running
+              ? 'A análise e suas correções podem ser retomadas nesta conta.'
+              : willNotify
+              ? 'Pode continuar usando o aplicativo. Avisaremos quando a análise estiver pronta para revisão.'
+              : 'Pode continuar usando o aplicativo. Seu prato ainda não foi registrado.',
           textAlign: TextAlign.center,
         ),
         const MealFlowMessages(),
@@ -151,6 +163,8 @@ class _MealProcessingPageState extends State<MealProcessingPage>
                       'A foto deixará de ser analisada. Nenhuma refeição será registrada.',
                     )) {
                       await store.cancelAnalysis();
+                    } else {
+                      _changed();
                     }
                   },
             child: const Text('Cancelar análise'),

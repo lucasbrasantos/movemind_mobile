@@ -42,9 +42,9 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SOUND_CHANNEL)
             .setMethodCallHandler { call, result ->
-                if (call.method == "playForegroundSound") {
+                if (call.method == "playForegroundSound" || call.method == "playMealNoticeSound") {
                     try {
-                        playForegroundSound()
+                        playForegroundSound(useReminderChannel = call.method == "playForegroundSound")
                         result.success(null)
                     } catch (_: RuntimeException) {
                         result.error("notification_sound_unavailable", null, null)
@@ -55,16 +55,17 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun playForegroundSound() {
+    private fun playForegroundSound(useReminderChannel: Boolean) {
         val notifications = getSystemService(NotificationManager::class.java)
         val audio = getSystemService(AudioManager::class.java)
-        if (!notifications.areNotificationsEnabled() || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+        if ((useReminderChannel && !notifications.areNotificationsEnabled()) ||
+            audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
             audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) == 0
         ) {
             return
         }
 
-        val sound = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val sound = if (useReminderChannel && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = notifications.getNotificationChannel(REMINDER_CHANNEL) ?: return
             if (channel.importance < NotificationManager.IMPORTANCE_DEFAULT) return
             val filter = notifications.currentInterruptionFilter

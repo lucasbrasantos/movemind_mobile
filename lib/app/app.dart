@@ -8,6 +8,9 @@ import 'package:provider/provider.dart';
 import '../features/auth/pages/auth_flow_page.dart';
 import '../features/auth/pages/session_expired_page.dart';
 import '../features/auth/providers/auth_store.dart';
+import '../features/meals/providers/meal_notice_settings.dart';
+import '../features/meals/providers/meal_store.dart';
+import '../features/meals/widgets/meal_ready_presentation.dart';
 import 'shell/app_shell.dart';
 import '../features/onboarding/pages/onboarding_page.dart';
 import '../features/onboarding/providers/onboarding_gate.dart';
@@ -33,6 +36,7 @@ class _MyAppState extends State<MyApp> {
   final _startupNavigatorKey = GlobalKey<NavigatorState>();
   final _loginNavigatorKey = GlobalKey<NavigatorState>();
   var _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+  var _mealNoticeNavigation = MealNoticeNavigation();
   var _messengerKey = GlobalKey<ScaffoldMessengerState>();
   String? _navigatorSessionToken;
   var _onboardingNavigatorKey = GlobalKey<NavigatorState>();
@@ -69,6 +73,7 @@ class _MyAppState extends State<MyApp> {
         if (_navigatorSessionToken != auth.token) {
           _navigatorSessionToken = auth.token;
           _authenticatedNavigatorKey = GlobalKey<NavigatorState>();
+          _mealNoticeNavigation = MealNoticeNavigation();
           _onboardingNavigatorKey = GlobalKey<NavigatorState>();
           _messengerKey = GlobalKey<ScaffoldMessengerState>();
         }
@@ -108,13 +113,31 @@ class _MyAppState extends State<MyApp> {
           themeMode: app.themeMode,
           navigatorKey: navigatorKey,
           scaffoldMessengerKey: _messengerKey,
+          navigatorObservers: [
+            if (navigatorKey == _authenticatedNavigatorKey)
+              _mealNoticeNavigation,
+          ],
           themeAnimationDuration:
               (MediaQuery.maybeOf(context)?.disableAnimations ?? false)
               ? Duration.zero
               : AppMotion.standard,
           builder: (context, child) {
             final theme = Theme.of(context);
-            final content = child ?? const SizedBox.shrink();
+            final page = child ?? const SizedBox.shrink();
+            final authenticated = navigatorKey == _authenticatedNavigatorKey;
+            final meals = authenticated ? context.read<MealStore?>() : null;
+            final mealNotices = authenticated
+                ? context.read<MealNoticeSettings?>()
+                : null;
+            final content = meals != null && mealNotices != null
+                ? MealReadyPresentation(
+                    key: ObjectKey(navigatorKey),
+                    meals: meals,
+                    settings: mealNotices,
+                    navigation: _mealNoticeNavigation,
+                    child: page,
+                  )
+                : page;
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: AppTheme.systemOverlayStyle(theme.brightness),
               child: pushStore == null || inbox == null

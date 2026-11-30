@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../models/meal_models.dart';
+import '../providers/meal_notice_settings.dart';
 import '../providers/meal_store.dart';
 import '../widgets/meal_photo_privacy_dialog.dart';
 import '../widgets/meal_preview_widgets.dart';
@@ -20,9 +21,9 @@ class _MealRegisterPageState extends State<MealRegisterPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => context.read<MealStore>().restore(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<MealStore>().restore();
+    });
   }
 
   Future<void> _continue() async {
@@ -93,6 +94,7 @@ class _MealRegisterPageState extends State<MealRegisterPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final store = context.watch<MealStore>();
+    final willNotify = context.watch<MealNoticeSettings?>()?.enabled == true;
     return MealFrame(
       title: 'Registrar refeição',
       children: [
@@ -182,13 +184,19 @@ class _MealRegisterPageState extends State<MealRegisterPage> {
             icon: const Icon(Icons.photo_library_outlined),
             label: const Text('Escolher da galeria'),
           ),
-          if (store.photo != null)
+          if (store.photo != null) ...[
+            if (willNotify)
+              const Text(
+                'Você receberá um aviso com som no app quando a análise estiver pronta para revisão.',
+                key: Key('meal.register.notificationHint'),
+              ),
             FilledButton(
               onPressed: store.busy || store.restoring ? null : _analyzePhoto,
               child: Text(
                 store.busy ? 'Preparando e enviando…' : 'Analisar foto',
               ),
             ),
+          ],
           const Divider(),
           TextButton.icon(
             onPressed: store.busy || store.restoring

@@ -18,6 +18,7 @@ import '../features/meals/data/meal_photo_picker.dart';
 import '../features/meals/data/simulated_meal_analysis_service.dart';
 import '../features/meals/models/meal_models.dart';
 import '../features/meals/providers/meal_flow_store.dart';
+import '../features/meals/providers/meal_notice_settings.dart';
 import '../features/meals/providers/meal_store.dart';
 import '../features/meals/data/meal_service.dart';
 import '../features/meals/data/meal_draft_storage.dart';
@@ -276,6 +277,7 @@ class AppProviders extends StatelessWidget {
               context.read<MealPhotoPicker>(),
             ),
           ),
+        ChangeNotifierProvider(create: (_) => MealNoticeSettings()..load()),
         ChangeNotifierProvider(
           create: (context) => HomeDashboardStore(
             home: homeStore,

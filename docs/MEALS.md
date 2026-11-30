@@ -26,7 +26,8 @@ servidor antigo conserva a operação pendente, sem autorizar reenvio automátic
    o sensor nativo na tela do MoveMind; a galeria usa o seletor do sistema.
    O aviso explica o uso da IA do Google Gemini e dá acesso à Política de
    Privacidade. **Enviar foto** inicia o envio. Voltar preserva a foto selecionada.
-   O envio termina antes do Gemini; a tela acompanha a análise.
+   O envio termina antes do Gemini. **Continuar depois** deixa a análise em
+   andamento enquanto você usa outras telas do MoveMind.
 5. Confira a sugestão principal e os gramas de cada alimento. **Trocar** abre as
    alternativas persistidas e a busca. Um alimento pendente não bloqueia a edição
    dos demais; resolva-o ou remova-o explicitamente antes de confirmar.
@@ -118,9 +119,22 @@ os dados e preserva a retomada protegida após autenticação da mesma conta.
 Respostas de sessão anterior não voltam a preencher a interface. IDs de itens
 de uma nova análise não são associados a resultados antigos pelo nome.
 
-O polling faz GET a cada dois segundos, sem sobreposição, somente com a tela
-ativa e o app em primeiro plano. Retomar consulta a execução existente. Falhas
-HTTP e falhas de análise dentro de HTTP 200 são apresentadas separadamente.
+## Aviso de análise pronta
+
+**Perfil → Configurações → Notificações → Análises nutricionais prontas** vem
+ligado por padrão e guarda a preferência neste aparelho. Ao selecionar uma foto,
+a tela de registro explica o aviso quando a opção está ativa. Assim que a API
+indica que a análise está pronta para revisão, um banner com som aparece dentro
+do MoveMind. Tocar nele abre a revisão do rascunho correspondente.
+
+Em primeiro plano, o app consulta a análise pendente a cada dois segundos, sem
+sobrepor consultas. Com o aviso ligado, o acompanhamento continua em outras telas
+e consultas temporariamente indisponíveis aguardam `Retry-After` ou 15 segundos.
+Ao voltar ao app, o acompanhamento é retomado. Desligar o aviso limita o polling
+à tela de análise. O som do Android respeita o volume, o silencioso e o modo Não
+Perturbe. O banner é local e associado à sessão e ao resultado aplicado no rascunho.
+
+Falhas HTTP e falhas de análise dentro de HTTP 200 são apresentadas separadamente.
 Reprocessamento é explícito e respeita `podeReprocessar` e `Retry-After`/prazo.
 
 ## Contrato novo no backend
