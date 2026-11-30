@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import '../theme/app_navigation_theme.dart';
 import '../theme/app_tokens.dart';
 
+const _itemsTopPadding = 6.0;
+const _indicatorGap = 2.0;
+const _indicatorHeight = 2.0;
+const _regularControlHeight =
+    AppNavigationMetrics.registerProjection + AppNavigationMetrics.iconDiameter;
+
 class AppNavigation extends StatelessWidget {
   const AppNavigation({
     required this.onHome,
@@ -91,16 +97,13 @@ class AppNavigation extends StatelessWidget {
                   .map((size) => size.height)
                   .reduce((a, b) => a > b ? a : b)
             : 0.0;
-        const labelTop =
-            AppNavigationMetrics.registerProjection +
-            AppNavigationMetrics.iconDiameter +
-            AppSpacing.xs;
         final height =
-            (showLabels
-                ? labelTop + labelHeight
-                : AppNavigationMetrics.registerProjection +
-                      AppNavigationMetrics.iconDiameter) +
-            AppSpacing.sm +
+            _itemsTopPadding +
+            _regularControlHeight +
+            (showLabels ? AppSpacing.xs + labelHeight : 0) +
+            _indicatorGap +
+            _indicatorHeight +
+            AppSpacing.xs +
             safeBottom;
 
         final panel = DecoratedBox(
@@ -150,7 +153,7 @@ class AppNavigation extends StatelessWidget {
                 padding: const EdgeInsets.only(
                   left: AppSpacing.sm,
                   right: AppSpacing.sm,
-                  top: 6,
+                  top: _itemsTopPadding,
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,15 +292,12 @@ class _AppNavigationItem extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(
-                height: emphasized
-                    ? AppNavigationMetrics.registerProjection +
-                          AppNavigationMetrics.iconDiameter +
-                          AppSpacing.xs -
-                          AppNavigationMetrics.registerDiameter
-                    : AppSpacing.xs,
-              ),
-              if (showLabel)
+              if (showLabel) ...[
+                SizedBox(
+                  height:
+                      AppSpacing.xs +
+                      (emphasized ? _regularControlHeight - diameter : 0),
+                ),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onTap,
@@ -309,14 +309,15 @@ class _AppNavigationItem extends StatelessWidget {
                     style: labelStyle.copyWith(color: color),
                   ),
                 ),
+              ],
               if (selected) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: _indicatorGap),
                 Container(
                   width: 14,
-                  height: 2,
+                  height: _indicatorHeight,
                   decoration: BoxDecoration(
                     color: color,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(_indicatorHeight),
                   ),
                 ),
               ],

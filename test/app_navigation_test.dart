@@ -9,6 +9,7 @@ Future<void> _navigation(
   required VoidCallback onRegister,
   double width = 390,
   double scale = 1,
+  double safeBottom = 0,
   bool highContrast = false,
   VoidCallback? onRecords,
   bool recordsSelected = false,
@@ -25,7 +26,7 @@ Future<void> _navigation(
           size: Size(width, 720),
           textScaler: TextScaler.linear(scale),
           highContrast: highContrast,
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.only(bottom: safeBottom),
         ),
         child: Scaffold(
           extendBody: true,
@@ -50,15 +51,19 @@ void main() {
     'Registrar receives taps on its raised part and keeps a 64dp target',
     (tester) async {
       var calls = 0;
-      await _navigation(tester, onRegister: () => calls++);
+      await _navigation(tester, width: 360, onRegister: () => calls++);
       final button = tester.getRect(
         find.byKey(const Key('home.nav.Registrar')),
       );
       final panel = tester.getRect(
         find.byKey(const Key('app.navigation.glass')),
       );
+      final bounds = tester.getRect(
+        find.byKey(const Key('app.navigation.bounds')),
+      );
       expect(button.size, const Size.square(64));
-      expect(panel.top - button.top, AppNavigationMetrics.registerProjection);
+      expect(panel.top - bounds.top, AppNavigationMetrics.registerProjection);
+      expect(button.top + 8, lessThan(panel.top));
       await tester.tapAt(button.topCenter + const Offset(0, 8));
       await tester.pumpAndSettle();
       expect(calls, 1);
@@ -83,14 +88,14 @@ void main() {
       final records = find.byWidgetPredicate(
         (widget) =>
             widget is Semantics &&
-            widget.properties.label == 'Registros' &&
+            widget.properties.label == 'Histórico' &&
             widget.properties.button == true,
       );
       expect(
         tester.getSemantics(records).flagsCollection.isSelected.toBoolOrNull(),
         isTrue,
       );
-      final target = find.byKey(const Key('home.nav.Registros'));
+      final target = find.byKey(const Key('home.nav.Histórico'));
       expect(tester.getSize(target).shortestSide, greaterThanOrEqualTo(48));
       await tester.tap(target);
       await tester.pumpAndSettle();
@@ -104,7 +109,12 @@ void main() {
   testWidgets('high contrast uses an opaque panel without backdrop blur', (
     tester,
   ) async {
-    await _navigation(tester, highContrast: true, onRegister: () {});
+    await _navigation(
+      tester,
+      highContrast: true,
+      safeBottom: 24,
+      onRegister: () {},
+    );
     final panel = tester.widget<DecoratedBox>(
       find.byKey(const Key('app.navigation.glass')),
     );
