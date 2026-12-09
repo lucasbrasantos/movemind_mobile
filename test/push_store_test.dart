@@ -26,6 +26,7 @@ import 'package:movemind/features/reminders/providers/reminder_store.dart';
 import 'package:movemind/shared/widgets/domain_surface.dart';
 import 'package:provider/provider.dart';
 
+import 'meal_real_test_helpers.dart';
 import 'test_helpers.dart';
 
 class _PushService extends FirebasePushService {
@@ -103,6 +104,133 @@ RemoteMessage _water({String user = '7', String id = 'notice'}) =>
     );
 
 void main() {
+  testWidgets(
+    'aviso de análise abre revisão e depois o registro correspondente',
+    (tester) async {
+      final rig = await RealMealRig.create();
+      const completedAt = '2026-10-21T15:00:00.1234567Z';
+      const title = 'Análise pronta para revisão';
+      rig.service.analysisValue = analysisTestPayload(stamp: completedAt);
+      final api = PushApiService(
+        ApiClient(
+          baseUrl: 'https://fixtures.example.test',
+          timeout: const Duration(seconds: 3),
+          tokenProvider: () => rig.auth.token,
+          onUnauthorized: rig.auth.handleUnauthorized,
+          httpClient: MockClient(
+            (_) async => jsonResponse(
+              envelope({
+                'itens': [
+                  {
+                    'id': 51,
+                    'tipo': 'meal_analysis_ready',
+                    'titulo': title,
+                    'mensagem':
+                        'A análise nutricional da sua refeição ficou pronta.',
+                    'enviadaEm': completedAt,
+                    'lidaEm': completedAt,
+                    'analiseRefeicaoId': 44,
+                    'analiseFinalizadaEmUtc': completedAt,
+                  },
+                ],
+                'naoLidas': 0,
+                'proximoCursor': null,
+              }),
+            ),
+          ),
+        ),
+      );
+      final inbox = PushInboxStore(api, rig.auth);
+      final push = PushStore(
+        _PushService(),
+        rig.auth,
+        api,
+        storage: _Storage(),
+      );
+      addTearDown(inbox.dispose);
+      addTearDown(push.dispose);
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: rig.store),
+            ChangeNotifierProvider.value(value: inbox),
+            ChangeNotifierProvider.value(value: push),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            navigatorKey: navigator,
+            home: const PushSettingsPage(),
+            routes: {
+              AppRoutes.mealReview: (_) =>
+                  const Scaffold(body: Text('Tela de revisão')),
+              AppRoutes.mealDetail: (context) => Scaffold(
+                body: Text(
+                  'Detalhe ${ModalRoute.of(context)!.settings.arguments}',
+                ),
+              ),
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final item = find.text(title);
+      final review = find.text('Revisar refeição');
+      final detail = find.text('Ver refeição registrada');
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(review, findsOneWidget);
+      expect(detail, findsNothing);
+      expect(rig.store.hasDraft, isFalse);
+
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Tela de revisão'), findsOneWidget);
+      expect(rig.store.draft?.analysisId, 44);
+      expect(rig.store.draft?.items, isNotEmpty);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(review, findsOneWidget);
+      final confirmed = {
+        ...analysisTestPayload(state: 5, stamp: completedAt),
+        'registroRefeicaoId': 77,
+      };
+      rig.service.analysisValue = confirmed;
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(find.text('Tela de revisão'), findsNothing);
+      expect(find.text('Detalhe 77'), findsOneWidget);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(review, findsNothing);
+      expect(detail, findsOneWidget);
+      await tester.tap(detail);
+      await tester.pumpAndSettle();
+      expect(find.text('Detalhe 77'), findsOneWidget);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+
+      rig.service.analysisValue = analysisTestPayload(
+        stamp: '2026-10-21T16:00:00Z',
+      );
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(review, findsNothing);
+      expect(detail, findsNothing);
+      expect(
+        find.text('Esta análise não está mais disponível.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('push aberto toca uma vez e abre o detalhe centralizado', (
     tester,
   ) async {

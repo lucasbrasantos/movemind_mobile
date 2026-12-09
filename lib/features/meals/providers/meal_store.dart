@@ -14,7 +14,11 @@ import '../data/meal_service.dart';
 import '../models/meal_models.dart';
 import '../models/nutrition_models.dart';
 
-typedef MealReadyNotice = ({int analysisId, String result});
+typedef MealReadyNotice = ({
+  int analysisId,
+  String result,
+  String? completedAtUtc,
+});
 
 /// Real flow. A draft is local intent; only a server receipt is a meal.
 class MealStore extends ChangeNotifier {
@@ -444,7 +448,58 @@ class MealStore extends ChangeNotifier {
     }
   }
 
-  void _applyAnalysis() {
+  Future<MealAnalysis?> readAnalysisForNotice(
+    int id,
+    String completedAtUtc, {
+    bool restoreDraft = false,
+  }) async {
+    final generation = _generation;
+    if (!_current(generation)) return null;
+    if (restoreDraft) await (_restoring ?? restore());
+    if (!_current(generation)) return null;
+    try {
+      final result = await service.analysis(id);
+      if (!_current(generation)) return null;
+      if (result.id != id) throw invalidRecordData();
+      return result.state == MealAnalysisState.confirmed ||
+              result.completedAtUtc == completedAtUtc
+          ? result
+          : null;
+    } catch (error) {
+      if (!_current(generation) ||
+          _notFound(error, 'meal_analysis_not_found')) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<bool> prepareAnalysisReview(MealAnalysis result) async {
+    final generation = _generation;
+    if (!_current(generation) ||
+        !ready ||
+        busy ||
+        locked ||
+        result.state != MealAnalysisState.awaitingConfirmation ||
+        (hasDraft && draft?.analysisId != result.id)) {
+      return false;
+    }
+
+    ++_analysisRevision;
+    _poll?.cancel();
+    _newDraft();
+    draft!.analysisId = result.id;
+    analysis = result;
+    error = null;
+    _applyAnalysis(sendNotice: false);
+    final appliedDraft = draft;
+    await persist();
+    if (!_current(generation) || !identical(draft, appliedDraft)) return false;
+    _notify();
+    return true;
+  }
+
+  void _applyAnalysis({bool sendNotice = true}) {
     final value = analysis, current = draft;
     if (value == null ||
         current == null ||
@@ -452,8 +507,9 @@ class MealStore extends ChangeNotifier {
       return;
     }
     // The server item UUIDs identify this result. Names are never identity keys.
+    final finalizedAt = value.completedAtUtc;
     final stamp = jsonEncode([
-      value.json['finalizadaEmUtc'],
+      finalizedAt,
       value.foods.map((i) => i.itemId).toList(),
     ]);
     if (current.appliedResult == stamp) return;
@@ -477,8 +533,12 @@ class MealStore extends ChangeNotifier {
         ),
     ];
     current.appliedResult = stamp;
-    if (_notifyWhenReady && current.analysisId == value.id) {
-      _readyNotice = (analysisId: value.id, result: stamp);
+    if (sendNotice && _notifyWhenReady && current.analysisId == value.id) {
+      _readyNotice = (
+        analysisId: value.id,
+        result: stamp,
+        completedAtUtc: finalizedAt,
+      );
     }
     if (!current.metadataEdited) {
       current.category =

@@ -233,6 +233,7 @@ class InsightsRecommendationsContent extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.sm),
+        /*
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
@@ -259,6 +260,7 @@ class InsightsRecommendationsContent extends StatelessWidget {
             child: const Text('Créditos das ilustrações'),
           ),
         ),
+        */
       ],
     );
   }

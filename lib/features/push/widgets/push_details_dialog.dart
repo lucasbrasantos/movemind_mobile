@@ -12,6 +12,7 @@ class PushDetailsDialog extends StatelessWidget {
     required this.body,
     required this.sentAt,
     this.actionLabel,
+    this.footer,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class PushDetailsDialog extends StatelessWidget {
   final String title, body;
   final DateTime? sentAt;
   final String? actionLabel;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,7 @@ class PushDetailsDialog extends StatelessWidget {
     final category = switch (destination) {
       PushDestination.water => 'Água',
       PushDestination.sleep => 'Sono',
-      PushDestination.food => 'Alimentação',
+      PushDestination.food || PushDestination.mealReady => 'Alimentação',
       PushDestination.medication => 'Medicamentos',
       PushDestination.custom => 'Lembrete personalizado',
       PushDestination.test => 'Aviso de teste',
@@ -112,6 +114,10 @@ class PushDetailsDialog extends StatelessWidget {
                   icon: const Icon(Icons.arrow_forward_rounded, size: 19),
                   label: Text(label, textAlign: TextAlign.center),
                 ),
+              ],
+              if (footer case final content?) ...[
+                const SizedBox(height: AppSpacing.lg),
+                content,
               ],
             ],
           ),

@@ -7,6 +7,7 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/app_scaffold.dart';
 import '../../../shared/widgets/domain_surface.dart';
+import '../../meals/providers/meal_store.dart';
 import '../../reminders/widgets/reminder_panel.dart';
 import '../models/push_inbox.dart';
 import '../models/push_notice.dart';
@@ -14,6 +15,7 @@ import '../providers/push_inbox_store.dart';
 import '../providers/push_store.dart';
 import '../widgets/push_habit_icon.dart';
 import '../widgets/push_details_dialog.dart';
+import '../widgets/meal_notice_details_dialog.dart';
 
 class PushSettingsPage extends StatefulWidget {
   const PushSettingsPage({this.notice, this.openReminders = false, super.key});
@@ -87,6 +89,38 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
     }
   }
 
+  Future<void> _openInboxItem(PushInboxItem item) async {
+    final meals = item.destination == PushDestination.mealReady
+        ? context.read<MealStore?>()
+        : null;
+    if (meals == null) {
+      await _openNotice(
+        destination: item.destination,
+        title: item.title,
+        body: item.body,
+        sentAt: item.sentAt,
+        unreadId: item.read ? null : item.id,
+      );
+      return;
+    }
+    if (!item.read) unawaited(context.read<PushInboxStore>().markRead(item.id));
+    final destination = await showDialog<RouteSettings>(
+      context: context,
+      builder: (_) => MealNoticeDetailsDialog(notice: item, meals: meals),
+    );
+    if (mounted &&
+        destination != null &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      unawaited(
+        Navigator.pushNamed(
+          context,
+          destination.name!,
+          arguments: destination.arguments,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final inbox = context.watch<PushInboxStore?>();
@@ -123,15 +157,7 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
                 children: [
                   _InboxList(
                     inbox: inbox,
-                    onOpen: (item) => unawaited(
-                      _openNotice(
-                        destination: item.destination,
-                        title: item.title,
-                        body: item.body,
-                        sentAt: item.sentAt,
-                        unreadId: item.read ? null : item.id,
-                      ),
-                    ),
+                    onOpen: (item) => unawaited(_openInboxItem(item)),
                   ),
                   const ReminderPanel(),
                 ],

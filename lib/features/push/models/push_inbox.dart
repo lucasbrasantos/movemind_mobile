@@ -8,6 +8,8 @@ class PushInboxItem {
     required this.body,
     required this.sentAt,
     required this.read,
+    this.analysisId,
+    this.analysisCompletedAtUtc,
   });
 
   factory PushInboxItem.fromJson(Object? value) {
@@ -19,6 +21,8 @@ class PushInboxItem {
       body: json['mensagem'] as String,
       sentAt: DateTime.parse(json['enviadaEm'] as String).toLocal(),
       read: json['lidaEm'] != null,
+      analysisId: json['analiseRefeicaoId'] as int?,
+      analysisCompletedAtUtc: json['analiseFinalizadaEmUtc'] as String?,
     );
   }
 
@@ -27,6 +31,8 @@ class PushInboxItem {
   final String title, body;
   final DateTime sentAt;
   final bool read;
+  final int? analysisId;
+  final String? analysisCompletedAtUtc;
 }
 
 class PushInboxPage {

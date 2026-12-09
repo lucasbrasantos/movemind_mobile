@@ -135,6 +135,7 @@ class _MyAppState extends State<MyApp> {
                     meals: meals,
                     settings: mealNotices,
                     navigation: _mealNoticeNavigation,
+                    inbox: inbox,
                     child: page,
                   )
                 : page;

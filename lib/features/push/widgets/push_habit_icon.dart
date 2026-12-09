@@ -8,7 +8,7 @@ Color pushAccent(ThemeData theme, PushDestination destination) {
   return switch (destination) {
         PushDestination.water => colors?.water,
         PushDestination.sleep => colors?.sleep,
-        PushDestination.food => colors?.meal,
+        PushDestination.food || PushDestination.mealReady => colors?.meal,
         _ => null,
       } ??
       theme.colorScheme.primary;
@@ -27,7 +27,8 @@ class PushHabitIcon extends StatelessWidget {
     final icon = switch (destination) {
       PushDestination.water => Icons.water_drop_outlined,
       PushDestination.sleep => Icons.bedtime_outlined,
-      PushDestination.food => Icons.restaurant_rounded,
+      PushDestination.food ||
+      PushDestination.mealReady => Icons.restaurant_rounded,
       PushDestination.medication => Icons.medication_outlined,
       PushDestination.custom => Icons.alarm_rounded,
       _ => Icons.notifications_none_rounded,

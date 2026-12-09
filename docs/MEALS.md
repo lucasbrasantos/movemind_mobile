@@ -126,6 +126,12 @@ ligado por padrão e guarda a preferência neste aparelho. Ao selecionar uma fot
 a tela de registro explica o aviso quando a opção está ativa. Assim que a API
 indica que a análise está pronta para revisão, um banner com som aparece dentro
 do MoveMind. Tocar nele abre a revisão do rascunho correspondente.
+No Android, o aviso também aparece em **Notificações → Recebidas**. Um toque no
+banner marca a notificação como lida e a mantém na lista até **Limpar lidas**.
+Nos detalhes do aviso, **Revisar refeição** abre a análise enquanto ela aguarda
+confirmação. Após o registro, **Ver refeição registrada** abre o detalhe da
+refeição correspondente. O app consulta o estado antes de abrir o destino e
+preserva outros rascunhos em andamento.
 
 Em primeiro plano, o app consulta a análise pendente a cada dois segundos, sem
 sobrepor consultas. Com o aviso ligado, o acompanhamento continua em outras telas

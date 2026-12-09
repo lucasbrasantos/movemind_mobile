@@ -17,6 +17,20 @@ class PushApiService {
     await _client.post('$_inbox/$id/lida', bearer: bearer);
   }
 
+  Future<void> recordMealReady(
+    int analysisId,
+    String completedAtUtc,
+    String bearer, {
+    required bool read,
+  }) async {
+    final response = await _client.post(
+      '$_inbox/analises/$analysisId',
+      bearer: bearer,
+      body: {'finalizadaEmUtc': completedAtUtc, 'lida': read},
+    );
+    response.decodePayload((_) {});
+  }
+
   Future<void> updateInbox(
     int throughId,
     String bearer, {

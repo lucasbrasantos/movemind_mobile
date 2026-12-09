@@ -6,6 +6,7 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_feature_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../shared/widgets/in_app_notice_banner.dart';
+import '../../push/providers/push_inbox_store.dart';
 import '../data/meal_notice_sound.dart';
 import '../providers/meal_notice_settings.dart';
 import '../providers/meal_store.dart';
@@ -25,12 +26,14 @@ class MealReadyPresentation extends StatefulWidget {
     required this.settings,
     required this.navigation,
     required this.child,
+    this.inbox,
     super.key,
   });
 
   final MealStore meals;
   final MealNoticeSettings settings;
   final MealNoticeNavigation navigation;
+  final PushInboxStore? inbox;
   final Widget child;
 
   @override
@@ -85,6 +88,7 @@ class _MealReadyPresentationState extends State<MealReadyPresentation>
     if (ready == null) return;
     _dismissTimer?.cancel();
     setState(() => _banner = ready);
+    _recordInInbox(ready);
     unawaited(playMealNoticeSound());
     if (!MediaQuery.accessibleNavigationOf(context)) {
       _dismissTimer = Timer(const Duration(seconds: 8), _dismiss);
@@ -96,12 +100,26 @@ class _MealReadyPresentationState extends State<MealReadyPresentation>
     if (_banner != null) setState(() => _banner = null);
   }
 
+  void _recordInInbox(MealReadyNotice notice, {bool read = false}) {
+    final completedAtUtc = notice.completedAtUtc;
+    if (completedAtUtc != null) {
+      unawaited(
+        widget.inbox?.recordMealReady(
+          notice.analysisId,
+          completedAtUtc,
+          read: read,
+        ),
+      );
+    }
+  }
+
   void _open(MealReadyNotice notice) {
     if (!_isResumed ||
         !widget.settings.enabled ||
         !widget.meals.canOpenReadyNotice(notice)) {
       return;
     }
+    _recordInInbox(notice, read: true);
     _dismiss();
     final navigation = widget.navigation;
     final navigator = navigation.navigator;

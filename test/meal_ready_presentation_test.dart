@@ -1,19 +1,27 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:movemind/app/routes/app_routes.dart';
 import 'package:movemind/app/routes/route_generator.dart';
 import 'package:movemind/app/theme/app_theme.dart';
+import 'package:movemind/core/http/api_client.dart';
 import 'package:movemind/features/meals/models/meal_models.dart';
 import 'package:movemind/features/meals/pages/meal_review_page.dart';
 import 'package:movemind/features/meals/providers/meal_notice_settings.dart';
 import 'package:movemind/features/meals/widgets/meal_ready_presentation.dart';
+import 'package:movemind/features/push/data/push_api_service.dart';
+import 'package:movemind/features/push/models/push_notice.dart';
+import 'package:movemind/features/push/providers/push_inbox_store.dart';
 
 import 'meal_real_test_helpers.dart';
+import 'test_helpers.dart';
 
 class _MemoryPreferences implements SharedPreferencesAsync {
   final values = <String, bool>{};
@@ -62,6 +70,57 @@ void main() {
 
       final rig = await RealMealRig.create();
       rig.service.analysisValue = analysisTestPayload(state: 3);
+      const completedAtUtc = '2026-10-21T15:00:00.1234567Z';
+      final firstWrite = Completer<void>();
+      final posted = <bool>[];
+      bool? read;
+      final inbox = PushInboxStore(
+        PushApiService(
+          ApiClient(
+            baseUrl: 'https://fixtures.example.test',
+            timeout: const Duration(seconds: 5),
+            tokenProvider: () => rig.auth.token,
+            onUnauthorized: rig.auth.handleUnauthorized,
+            httpClient: MockClient((request) async {
+              if (request.method == 'POST') {
+                expect(
+                  request.url.path,
+                  '/api/v1/me/push/notificacoes/analises/44',
+                );
+                final body = jsonDecode(request.body) as Map<String, dynamic>;
+                expect(body['finalizadaEmUtc'], completedAtUtc);
+                posted.add(body['lida'] as bool);
+                if (posted.length == 1) {
+                  await firstWrite.future;
+                  return http.Response('', 503);
+                }
+                read = posted.last || read == true;
+                return http.Response('', 204);
+              }
+              return jsonResponse(
+                envelope({
+                  'itens': [
+                    if (read != null)
+                      {
+                        'id': 51,
+                        'tipo': 'meal_analysis_ready',
+                        'titulo': 'Análise pronta para revisão',
+                        'mensagem':
+                            'A análise nutricional da sua refeição ficou pronta.',
+                        'enviadaEm': completedAtUtc,
+                        'lidaEm': read == true ? completedAtUtc : null,
+                      },
+                  ],
+                  'naoLidas': read == false ? 1 : 0,
+                  'proximoCursor': null,
+                }),
+              );
+            }),
+          ),
+        ),
+        rig.auth,
+      );
+      addTearDown(inbox.dispose);
       final settings = MealNoticeSettings(preferences: _MemoryPreferences());
       addTearDown(settings.dispose);
       await settings.load();
@@ -89,6 +148,7 @@ void main() {
                 meals: rig.store,
                 settings: settings,
                 navigation: navigation,
+                inbox: inbox,
                 child: child!,
               ),
             ),
@@ -115,12 +175,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Outra tela do app'), findsOneWidget);
 
-      rig.service.analysisValue = analysisTestPayload();
+      rig.service.analysisValue = analysisTestPayload(stamp: completedAtUtc);
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       final banner = find.text('Análise pronta para revisão');
       expect(banner, findsOneWidget);
       expect(sounds, ['playMealNoticeSound']);
+      expect(posted, [false]);
       await tester.tap(banner);
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 400));
@@ -128,6 +189,16 @@ void main() {
       expect(rig.store.draft?.analysisId, 44);
       expect(sounds, ['playMealNoticeSound']);
       expect(banner, findsNothing);
+
+      firstWrite.complete();
+      await tester.pumpAndSettle();
+      await inbox.refresh();
+      expect(posted, [false, true]);
+      final item = inbox.items.single;
+      expect(item.title, 'Análise pronta para revisão');
+      expect(item.destination, PushDestination.mealReady);
+      expect(item.read, isTrue);
+      expect(inbox.unread, 0);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

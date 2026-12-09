@@ -184,6 +184,7 @@ class MealAnalysis {
   }
   final Json json;
   int get id => json['id'] as int;
+  String? get completedAtUtc => json['finalizadaEmUtc'] as String?;
   MealAnalysisState get state =>
       MealAnalysisState.values[(json['estado'] as int) - 1];
   bool get processing => state.index <= MealAnalysisState.processing.index;
